@@ -7,6 +7,7 @@ local GameInfo = require(ReplicatedStorage.Shared.Config.GameInfo)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
 local BackpackController = require(Controllers:WaitForChild("BackpackController"))
+local HudController = require(Controllers:WaitForChild("HudController"))
 local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsController"))
 local NotificationController = require(Controllers:WaitForChild("NotificationController"))
 local ShardController = require(Controllers:WaitForChild("ShardController"))
@@ -14,6 +15,7 @@ local ToolController = require(Controllers:WaitForChild("ToolController"))
 
 -- Effects show everyone's melting and drops, so they start straight away.
 NotificationController.Start()
+HudController.Start() -- shows "..." until the player's values arrive
 MeltEffectsController.Start()
 ShardController.Start()
 

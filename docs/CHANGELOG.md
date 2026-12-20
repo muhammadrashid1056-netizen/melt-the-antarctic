@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.8 · 2026-12-21 · Milestone 2: basic HUD
+- **Added:** HudController. Top-left: Meltwater (short numbers like 1.23K, with a pop when it goes up) and the backpack fill bar, which turns orange when nearly full and red when full. Top-centre: the zone's shared melt bar ("Frozen Shore · 5.0% melted"). Scales with screen height, phones first.
+- **Added:** `Shared/Util/Format` for short numbers and percentages.
+- **Changed:** Notification banners now sit below the melt bar.
+
 ## 0.2.7 · 2026-12-20 · Milestone 2: selling at the deposit
 - **Added:** DepositService. Each zone has a base deposit pad beside the spawn; standing on it sells your whole backpack. The server checks who is on a pad 4 times a second, with a 1-second cooldown. Price per shard = shard value × zone multiplier × refreeze boost (+50% per refreeze). Uses `ServerStorage.DepositModel` if it exists, else a placeholder pad with a "SELL SHARDS" sign. Deposits are a list, ready for placeable deposits in milestone 3.
 - **Added:** CurrencyService, the one place Meltwater changes (`Add`, `Spend`), keeping the `Meltwater` player attribute up to date. `Stats.ShardsSold` and `Stats.MeltwaterEarned` now count.

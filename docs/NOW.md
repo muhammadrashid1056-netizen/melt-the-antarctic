@@ -24,7 +24,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - [x] Shard drops and auto-pickup within Pickup Range (the server checks, the client plays the flying effect)
 - [x] InventoryService: backpack size, and a "Backpack full" message
 - [x] DepositService: the base deposit sells shards for Meltwater
-- [ ] Basic HUD: Meltwater, backpack fill, zone melt %
+- [x] Basic HUD: Meltwater, backpack fill, zone melt %
 - [ ] Zone reset at 100% (placeholder for the zone event)
 - [ ] Playtest: melt, collect, sell, leave, rejoin, and check the save
 - [ ] Mobile check in Studio's device emulator
@@ -47,3 +47,4 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-20 · Shard drops and pickup: ShardService keeps drops as server data (2 Ice shards per Zone 1 block at start), any player collects within their Pickup Range if the backpack has room, partial pickup when nearly full, despawn after 60s. Clients draw drops and the flying effect (ShardController). Backpack basics added to InventoryService. Tested: out-of-range drops wait, walking in collects them, a full backpack (50/50) leaves the rest on the ground. Save reset after.
 - 2026-12-20 · Backpack full message: client NotificationController (timed and pinned banners, top centre, phone-sized) and BackpackController, which pins "Backpack full!" while BackpackCount ≥ BackpackCapacity. Tested: banner shows at 50/50 and goes away when emptied. Save reset after.
 - 2026-12-20 · DepositService: base deposit pad beside the spawn sells the whole backpack when you stand on it (server checks 4×/s, 1s cooldown), price = shard value × zone multiplier × refreeze boost. New CurrencyService owns Meltwater and the Meltwater attribute; ToolService buys through it. Tested: melt → collect → sell (+2), full backpack sold on the pad (+50), Meltwater kept after rejoin, Blowtorch refused at 52 and bought at 802. Fixed the placeholder deposit coming out rotated 90°. Save reset after.
+- 2026-12-21 · Basic HUD: HudController shows Meltwater (short numbers, pops on gain) and the backpack bar (orange near full, red when full) top-left, and the zone melt bar top-centre; scales with screen height. Notifications moved below the melt bar. Shared Format util for numbers. Tested on desktop with 1.23K Meltwater, 42/50 backpack, 5% melted. Phone layout is checked in the mobile task.

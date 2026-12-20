@@ -119,7 +119,7 @@ function NotificationController.Start()
 	container.Name = "Container"
 	container.BackgroundTransparency = 1
 	container.AnchorPoint = Vector2.new(0.5, 0)
-	container.Position = UDim2.new(0.5, 0, 0, 12)
+	container.Position = UDim2.new(0.5, 0, 0, 80) -- below the HUD's melt bar
 	container.Size = UDim2.new(0.6, 0, 0, 0)
 	container.AutomaticSize = Enum.AutomaticSize.Y
 	container.Parent = gui
