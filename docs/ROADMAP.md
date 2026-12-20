@@ -46,7 +46,7 @@ Frozen Forest, Ice Lakes and Glacier Fields (built from Creator Store models), p
 Creature thaw, Yeti abduction, ice-lake rescue, supply drop, Golden Glacier, Penguin Thief, Blizzard and Aurora Night.
 
 ## 8. Monetization, retention and polish
-Game passes, developer products, PolicyService checks for paid eggs, daily rewards, quests, codes, the tutorial, Low Performance mode, mobile UI and sound.
+Game passes, developer products, PolicyService checks for paid eggs, daily rewards, quests, codes, the tutorial, Low Performance mode, mobile UI and sound, and the art and button style pass over every screen and placeholder model built in milestones 2–7.
 
 ## 9. Launch
 A private test with friends, fixes, the public release, and registering the leaderboard store in Creator Hub.

@@ -15,8 +15,9 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 **Done when:** Zone 2 can be unlocked by normal play, and upgrades feel meaningful.
 
 ### Tasks
-- [ ] Triage the Server Authority change request below (decide before Move Speed)
-- [ ] UpgradeService: buy the 6 upgrades with Meltwater (server-checked, saved) and apply them: Mining Yield, Melt Power, Backpack Size, Pickup Range, Move Speed (Character Controller Library), Deposit Slots
+- [x] Triage the Server Authority change request below: **Do now** (see the next task)
+- [ ] Decide and build movement for Move Speed: Server Authority (Workspace.AuthorityMode = Server, needs the user to set it) with the Character Controller Library; read the `rbx-server-authority` skill first
+- [x] UpgradeService: buy the 6 upgrades with Meltwater (server-checked, saved). Mining Yield, Melt Power, Backpack Size and Pickup Range are applied. Move Speed applies in the movement task; Deposit Slots in Placeable deposits
 - [ ] Tool levels: level up the equipped tool with Meltwater
 - [ ] Shop UI: upgrades and tools, phone first, with prices and current values
 - [ ] Placeable deposits: place extra deposits up to your Deposit Slots
@@ -30,7 +31,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-20 · Consider Roblox Server Authority (Workspace.AuthorityMode = Server) · best practices recommend it against speed and fly hacks; it changes how movement and gameplay scripts are built, so decide before the Move Speed upgrade (milestone 3)
 
 ### Parked (not this milestone)
-- _(none yet)_
+- 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
 - 2026-12-20 · Planning done (game design document). Project scaffold created.
@@ -48,3 +49,5 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-21 · Milestone 2 playtest passed: real mouse hold melted 3 blocks in 8s, collected 6 shards, sold for 6 Meltwater (HUD and banner matched), left (save: 6 Meltwater, 3 melted, 6 sold, lock released, userIds set), rejoined with 6 Meltwater. Save reset after. Only the mobile check is left.
 - 2026-12-21 · Mobile check (iPhone 17 Pro landscape and portrait, Galaxy A06 landscape): touch shows the Melt button (and Swap once you own 2 tools); holding Melt melted a block and tapping Swap switched tools. Fixed: HUD text too small in landscape (scale floor 0.75 → 0.9, larger labels), and in portrait the melt bar overlapped the Meltwater panel (now stacks under it; banners move lower and wider). Studio device settings and the save put back after. **Milestone 2 done.**
 - 2026-12-21 · Milestone 3 tasks loaded.
+- 2026-12-21 · Server Authority request triaged: Do now, as its own movement task before Move Speed. UpgradeService built: BuyUpgrade remote, server-checked, saved at once, Upgrade_/Value_ attributes. Tested in Studio: poor, junk and wrong-type requests refused; two buys charged 30+36; level 3 kept after rejoin; Backpack capacity went 50 → 70 → 80 live (fixed: capacity attribute now refreshes). Tested with a temporary +100 Meltwater line (removed). Save reset after (a temporary reset line in UpgradeService, since Studio's edit mode can't reach the data store; removed): rejoin shows 0 Meltwater and all upgrades at level 0.
+- 2026-12-21 · Workspace.PlayerScriptsUseInputActionSystem is Enabled (done by the user). Decision: systems first with placeholder looks; the art and button style pass waits for milestone 8.

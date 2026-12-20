@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.1 · 2026-12-21 · Milestone 3: UpgradeService
+- **Added:** UpgradeService with a `BuyUpgrade(upgradeId)` remote. The server checks the id, the max level and the price, spends Meltwater, raises the level and saves straight away. Buying is rate limited per player.
+- **Added:** Player attributes `Upgrade_<Id>` (level) and `Value_<Id>` (current value) for the shop and HUD. Saved levels are clamped to the config on load.
+- **Fixed:** Backpack capacity now updates the moment Backpack Size is bought. Melt Power, Mining Yield and Pickup Range already read the level when used.
+- **Design:** Server Authority change request: Do now. Move Speed and the movement approach are decided as their own task before Move Speed is applied. Deposit Slots only stores its level until placeable deposits exist.
+
 ## 0.2.11 · 2026-12-21 · Milestone 2 done: mobile check
 - **Fixed:** HUD text was too small on phones in landscape. The HUD now scales with the screen's short side and never below 0.9, and the backpack and melt labels are a little larger.
 - **Fixed:** In portrait, the melt bar overlapped the Meltwater panel. It now stacks under the panel in portrait, and banners sit lower and wider to match.
