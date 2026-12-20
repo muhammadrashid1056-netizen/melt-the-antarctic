@@ -124,10 +124,23 @@ function NotificationController.Start()
 	container.Name = "Container"
 	container.BackgroundTransparency = 1
 	container.AnchorPoint = Vector2.new(0.5, 0)
-	container.Position = UDim2.new(0.5, 0, 0, 80) -- below the HUD's melt bar
-	container.Size = UDim2.new(0.6, 0, 0, 0)
 	container.AutomaticSize = Enum.AutomaticSize.Y
 	container.Parent = gui
+
+	-- Below the HUD: in portrait the HUD stacks two panels, so the banners go lower and wider.
+	local camera = workspace.CurrentCamera
+	local function layout()
+		local size = camera.ViewportSize
+		if size.Y > size.X then
+			container.Position = UDim2.new(0.5, 0, 0, 150)
+			container.Size = UDim2.new(0.9, 0, 0, 0)
+		else
+			container.Position = UDim2.new(0.5, 0, 0, 80)
+			container.Size = UDim2.new(0.6, 0, 0, 0)
+		end
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	layout()
 
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MinSize = Vector2.new(260, 0)

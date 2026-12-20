@@ -6,6 +6,15 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.11 · 2026-12-21 · Milestone 2 done: mobile check
+- **Fixed:** HUD text was too small on phones in landscape. The HUD now scales with the screen's short side and never below 0.9, and the backpack and melt labels are a little larger.
+- **Fixed:** In portrait, the melt bar overlapped the Meltwater panel. It now stacks under the panel in portrait, and banners sit lower and wider to match.
+- **Design:** Checked on an iPhone 17 Pro (landscape and portrait) and a Galaxy A06 in Studio's device emulator. The touch Melt button melts while held, and the Swap button shows once you own two tools and switches them.
+- **Design:** Milestone 2 (Core melt and inventory) is done. Milestone 3 (Upgrades and progression) is next.
+
+## 0.2.10 · 2026-12-21 · Milestone 2: playtest
+- **Design:** Playtested the milestone 2 loop end to end in Studio: melt with a real mouse hold, collect, sell at the deposit, leave, check the stored save, rejoin. Progress was kept. No code changes.
+
 ## 0.2.9 · 2026-12-21 · Milestone 2: zone reset at 100%
 - **Added:** ZoneEventService, a placeholder for the zone event. When a zone reaches 100%, everyone sees "Frozen Shore is fully melted! It refreezes in 10 seconds."; then leftover drops are cleared, the field refreezes from its template, anyone standing inside the field is lifted on top of the new ice, and "Frozen Shore has refrozen!" is shown. It can't trigger twice at once.
 - **Added:** `Announce` remote for banners to every player, with an Info or Celebrate colour.

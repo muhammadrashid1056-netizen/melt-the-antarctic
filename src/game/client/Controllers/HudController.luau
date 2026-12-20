@@ -97,15 +97,11 @@ function HudController.Start()
 	gui.Name = "Hud"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
+	-- ScreenInsets stays at the default, CoreUISafeInsets: clear of phone notches AND Roblox's top bar.
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local scale = Instance.new("UIScale")
 	scale.Parent = gui
-	local function rescale()
-		scale.Scale = math.clamp(camera.ViewportSize.Y / DESIGN_HEIGHT, 0.75, 1.3)
-	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-	rescale()
 
 	-- Top-left: Meltwater and backpack -------------------------------------------
 	local stats = panel(gui, "Stats", UDim2.fromOffset(210, 84), UDim2.fromOffset(12, 12), Vector2.zero)
@@ -123,15 +119,32 @@ function HudController.Start()
 	local waterScale = Instance.new("UIScale")
 	waterScale.Parent = water
 
-	local backpackText = label(stats, "BackpackText", UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 34), 14)
+	local backpackText = label(stats, "BackpackText", UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 34), 16)
 	backpackText.TextColor3 = Color3.fromRGB(200, 225, 245)
 	local _, backpackFill = bar(stats, "BackpackBar", UDim2.new(1, 0, 0, 12), UDim2.fromOffset(0, 54), FILL_COLOR)
 
 	-- Top-centre: zone melt bar -------------------------------------------------
 	local melt = panel(gui, "MeltBar", UDim2.fromOffset(300, 54), UDim2.new(0.5, 0, 0, 12), Vector2.new(0.5, 0))
-	local meltText = label(melt, "Text", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 0), 15)
+	local meltText = label(melt, "Text", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 0), 16)
 	meltText.TextXAlignment = Enum.TextXAlignment.Center
 	local _, meltFill = bar(melt, "Bar", UDim2.new(1, 0, 0, 12), UDim2.fromOffset(0, 24), MELT_COLOR)
+
+	-- Layout: scale with the screen's short side; in portrait there is no room
+	-- beside the stats panel, so the melt bar goes under it.
+	local function layout()
+		local size = camera.ViewportSize
+		-- Not below 0.9: smaller makes the labels unreadable on phones.
+		scale.Scale = math.clamp(math.min(size.X, size.Y) / DESIGN_HEIGHT, 0.9, 1.3)
+		if size.Y > size.X then
+			melt.AnchorPoint = Vector2.zero
+			melt.Position = UDim2.fromOffset(12, 104)
+		else
+			melt.AnchorPoint = Vector2.new(0.5, 0)
+			melt.Position = UDim2.new(0.5, 0, 0, 12)
+		end
+	end
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	layout()
 
 	-- Updates ---------------------------------------------------------------------
 	local lastWater: number? = nil

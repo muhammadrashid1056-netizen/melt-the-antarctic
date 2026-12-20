@@ -10,24 +10,20 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ---
 
-## Active milestone: 2 · Core melt and inventory
+## Active milestone: 3 · Upgrades and progression
 
-**Done when:** you can melt Zone 1 ice, collect shards, sell them at the base deposit and rejoin without losing progress.
+**Done when:** Zone 2 can be unlocked by normal play, and upgrades feel meaningful.
 
 ### Tasks
-- [x] Open this folder in Claude Code and confirm it reads CLAUDE.md
-- [x] Config modules: ZoneConfig (Zone 1), ToolConfig (Lighter, Blowtorch), ShardConfig, UpgradeConfig (start values)
-- [x] DataService: load and save per player (`User_` .. UserId), autosave, save on leave, starts on Presence Connected
-- [x] Zone 1 ice field: a grid of ice blocks with HP attributes, plus a template so the zone can reset
-- [x] IceService: the server applies melt damage (checking range and fire rate), breaks blocks and updates the shared melt bar
-- [x] ToolService plus the client tool: Lighter and Blowtorch with aim, input (Input Action System) and melt effects
-- [x] Shard drops and auto-pickup within Pickup Range (the server checks, the client plays the flying effect)
-- [x] InventoryService: backpack size, and a "Backpack full" message
-- [x] DepositService: the base deposit sells shards for Meltwater
-- [x] Basic HUD: Meltwater, backpack fill, zone melt %
-- [x] Zone reset at 100% (placeholder for the zone event)
-- [ ] Playtest: melt, collect, sell, leave, rejoin, and check the save
-- [ ] Mobile check in Studio's device emulator
+- [ ] Triage the Server Authority change request below (decide before Move Speed)
+- [ ] UpgradeService: buy the 6 upgrades with Meltwater (server-checked, saved) and apply them: Mining Yield, Melt Power, Backpack Size, Pickup Range, Move Speed (Character Controller Library), Deposit Slots
+- [ ] Tool levels: level up the equipped tool with Meltwater
+- [ ] Shop UI: upgrades and tools, phone first, with prices and current values
+- [ ] Placeable deposits: place extra deposits up to your Deposit Slots
+- [ ] Zone 2 config and the gate: Zone 2 opens through normal play
+- [ ] Refreeze (rebirth): reset progress for a permanent sell boost, with a confirm step
+- [ ] Balance pass: time from a fresh save to unlocking Zone 2
+- [ ] Playtest: fresh save to Zone 2, and a mobile check of the shop
 
 ### Change requests (inbox)
 <!-- Add new ideas or changes here as: - YYYY-MM-DD · what · why -->
@@ -49,3 +45,6 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-20 · DepositService: base deposit pad beside the spawn sells the whole backpack when you stand on it (server checks 4×/s, 1s cooldown), price = shard value × zone multiplier × refreeze boost. New CurrencyService owns Meltwater and the Meltwater attribute; ToolService buys through it. Tested: melt → collect → sell (+2), full backpack sold on the pad (+50), Meltwater kept after rejoin, Blowtorch refused at 52 and bought at 802. Fixed the placeholder deposit coming out rotated 90°. Save reset after.
 - 2026-12-21 · Basic HUD: HudController shows Meltwater (short numbers, pops on gain) and the backpack bar (orange near full, red when full) top-left, and the zone melt bar top-centre; scales with screen height. Notifications moved below the melt bar. Shared Format util for numbers. Tested on desktop with 1.23K Meltwater, 42/50 backpack, 5% melted. Phone layout is checked in the mobile task.
 - 2026-12-21 · Zone reset: ZoneEventService announces the melt to everyone (Announce remote, purple banner), waits ResetDelay (10s), clears drops, refreezes from the template and lifts anyone inside the field on top of the ice. Tested by breaking the last block through the melt remote: 100% → banner → 400 blocks back at 0%, player on top (not stuck), 0 drops. Save reset after.
+- 2026-12-21 · Milestone 2 playtest passed: real mouse hold melted 3 blocks in 8s, collected 6 shards, sold for 6 Meltwater (HUD and banner matched), left (save: 6 Meltwater, 3 melted, 6 sold, lock released, userIds set), rejoined with 6 Meltwater. Save reset after. Only the mobile check is left.
+- 2026-12-21 · Mobile check (iPhone 17 Pro landscape and portrait, Galaxy A06 landscape): touch shows the Melt button (and Swap once you own 2 tools); holding Melt melted a block and tapping Swap switched tools. Fixed: HUD text too small in landscape (scale floor 0.75 → 0.9, larger labels), and in portrait the melt bar overlapped the Meltwater panel (now stacks under it; banners move lower and wider). Studio device settings and the save put back after. **Milestone 2 done.**
+- 2026-12-21 · Milestone 3 tasks loaded.
