@@ -7,10 +7,12 @@ local GameInfo = require(ReplicatedStorage.Shared.Config.GameInfo)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
 local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsController"))
+local ShardController = require(Controllers:WaitForChild("ShardController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 
--- Effects show everyone's melting, so they start straight away.
+-- Effects show everyone's melting and drops, so they start straight away.
 MeltEffectsController.Start()
+ShardController.Start()
 
 -- The tool needs the player's data (equipped and owned tools).
 local player = Players.LocalPlayer

@@ -8,6 +8,7 @@ export type Zone = {
 	Name: string,
 	BlockHp: number, -- HP of one ice block for a solo player
 	ShardsPerHp: number, -- shards dropped per block = BlockHp * ShardsPerHp * Mining Yield
+	DropShard: string, -- ShardConfig id dropped by this zone's ice
 	SellMultiplier: number, -- multiplies every shard's base value in this zone
 	GridSize: Vector2, -- blocks across (X) and deep (Z)
 	BlockSize: number, -- studs, cube edge
@@ -29,6 +30,7 @@ ZoneConfig.Zones = {
 		Name = "Frozen Shore",
 		BlockHp = 10,
 		ShardsPerHp = 0.2, -- 2 shards per block at Mining Yield 1
+		DropShard = "Ice",
 		SellMultiplier = 1,
 		GridSize = Vector2.new(20, 20),
 		BlockSize = 6,

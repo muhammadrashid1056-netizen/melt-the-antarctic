@@ -21,8 +21,8 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - [x] Zone 1 ice field: a grid of ice blocks with HP attributes, plus a template so the zone can reset
 - [x] IceService: the server applies melt damage (checking range and fire rate), breaks blocks and updates the shared melt bar
 - [x] ToolService plus the client tool: Lighter and Blowtorch with aim, input (Input Action System) and melt effects
-- [ ] Shard drops and auto-pickup within Pickup Range (the server checks, the client plays the flying effect)
-- [ ] InventoryService: backpack size, and a "Backpack full" message
+- [x] Shard drops and auto-pickup within Pickup Range (the server checks, the client plays the flying effect)
+- [ ] InventoryService: backpack size, and a "Backpack full" message _(capacity, Add/TakeAll and BackpackCount/BackpackCapacity attributes done with shard pickup; the message is left)_
 - [ ] DepositService: the base deposit sells shards for Meltwater
 - [ ] Basic HUD: Meltwater, backpack fill, zone melt %
 - [ ] Zone reset at 100% (placeholder for the zone event)
@@ -44,3 +44,4 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-20 · Zone 1 ice field: ZoneService builds a 20×20 grid (400 blocks, 10 HP) from ZoneConfig at server start, keeps a template in ServerStorage and resets from it. Tested build and reset in a playtest. Tip: Rojo can miss a second quick edit to the same file, so check Studio has the change before playtesting.
 - 2026-12-20 · IceService: MeltBlock remote with server checks (ready, real ice, owned tool, range, fire rate), damage = tool × Melt Power, breaks blocks, updates BlocksLeft/MeltPercent, counts BlocksMelted, and has OnBlockBroken/OnZoneMelted hooks for shards and the reset. Tested from the client: damage, burst limit, range, junk arguments and breaking all work.
 - 2026-12-20 · ToolService + client tool: EquipTool/BuyTool remotes, placeholder tool models in the right hand, Input Action System PlayContext (Melt: mouse/R2/touch button; SwitchTool: Q/Y/touch button), cursor or nearest-block aim, flame beam, fade/steam/break effects for everyone. Tested with real mouse and keyboard input: Lighter about 1 block per 2.5s, Blowtorch 6 blocks in 4s, buying and Q switching work. Save reset after. Touch buttons untested until the mobile check. Ask: set Workspace.PlayerScriptsUseInputActionSystem to Enabled (scripts can't).
+- 2026-12-20 · Shard drops and pickup: ShardService keeps drops as server data (2 Ice shards per Zone 1 block at start), any player collects within their Pickup Range if the backpack has room, partial pickup when nearly full, despawn after 60s. Clients draw drops and the flying effect (ShardController). Backpack basics added to InventoryService. Tested: out-of-range drops wait, walking in collects them, a full backpack (50/50) leaves the rest on the ground. Save reset after.

@@ -6,6 +6,13 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.5 · 2026-12-20 · Milestone 2: shard drops and pickup
+- **Added:** ShardService. Broken blocks drop `BlockHp × ShardsPerHp × Mining Yield` shards (2 per Zone 1 block at start), scattered around the block. Drops are server data only; `ShardsDropped`, `ShardsCollected` and `ShardsRemoved` remotes tell clients what to draw.
+- **Added:** Server-side auto-pickup 5 times a second: any player within their Pickup Range collects a drop if their backpack has room; only part of a drop is taken when the backpack is nearly full. Drops despawn after 60 seconds, and late joiners see drops already on the ground.
+- **Added:** InventoryService backpack basics: capacity from the Backpack Size upgrade, `Add`, `TakeAll`, and the `BackpackCount` and `BackpackCapacity` player attributes.
+- **Added:** Client ShardController: shards pop out of the block, bob and spin on the ground, and fly to the player who collects them.
+- **Changed:** ZoneConfig gained `DropShard`; ShardConfig gained `PickupTick`, `PickupDelay` and `ScatterRadius`.
+
 ## 0.2.4 · 2026-12-20 · Milestone 2: tools and melting
 - **Added:** ToolService with `EquipTool` and `BuyTool` remotes (server-checked: owned, price, zone, switch cooldown). The equipped tool is shown in the right hand, from `ServerStorage.ToolModels` if a model exists there, else a placeholder. `EquippedTool` and `OwnedTools` player attributes.
 - **Added:** Client ToolController using the Input Action System: `PlayContext` with Melt (mouse left / R2 / touch Melt button) and SwitchTool (Q / Y / touch Swap button). Aims at the block under the cursor, or the nearest block in range on touch and gamepad. Local flame beam while melting.

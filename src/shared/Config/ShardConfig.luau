@@ -15,6 +15,9 @@ local ShardConfig = {}
 ShardConfig.BaseValue = 1 -- Meltwater for one Ice shard in Zone 1
 ShardConfig.DespawnTime = 60 -- seconds an uncollected drop stays in the world
 ShardConfig.MaxDropsPerBlock = 10 -- extra shards are merged into fewer, bigger drops
+ShardConfig.PickupTick = 0.2 -- seconds between the server's pickup checks
+ShardConfig.PickupDelay = 0.4 -- seconds after dropping before a shard can be collected (lets it land)
+ShardConfig.ScatterRadius = 3 -- studs from the block's centre that drops land
 
 ShardConfig.Shards = {
 	Snow = {
