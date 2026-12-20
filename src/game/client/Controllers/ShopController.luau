@@ -281,6 +281,7 @@ function ShopController.Start()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "Shop"
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 1 -- above the deposit buttons
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- Open button: left edge, middle of the screen, clear of the HUD and the touch melt buttons.

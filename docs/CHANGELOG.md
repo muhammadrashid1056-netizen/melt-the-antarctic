@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.5 · 2026-12-21 · Milestone 3: placeable deposits
+- **Added:** `PlaceDeposit` and `PickUpDeposit` remotes in DepositService. You can have as many deposits out as your Deposit Slots (1 at the start, up to 4). The server picks the spot from your character, keeps deposits 18 studs apart and 3 studs clear of the ice field, and removes your deposits when you leave. Anyone can sell at a placed deposit. They are not saved.
+- **Added:** DepositController with "Place deposit n/m" and "Pick up" buttons under the Shop button (placeholder looks).
+- **Added:** Placeable-deposit tuning in `EconomyConfig` (spacing, field margin, pick-up range).
+
 ## 0.3.4 · 2026-12-21 · Milestone 3: shop UI
 - **Added:** ShopController, a phone-first shop with placeholder looks. A "Shop" button on the left edge (or the B key) opens a panel with an Upgrades tab (level, current > next value, price, Buy) and a Tools tab (Buy, Level up, Equip). Buttons grey out when you can't afford them or the item is maxed. Refusals from the server show as a banner.
 - **Design:** The art and button style pass for the shop waits for milestone 8, like the rest of the UI.

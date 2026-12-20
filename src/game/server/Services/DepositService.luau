@@ -3,8 +3,10 @@
 --
 -- A deposit is a pad on the ground. A player standing on it sells their whole backpack; the server
 -- checks who is on which pad every DepositTick, so nothing depends on the client.
--- Each zone has a base deposit beside the spawn (EconomyConfig.BaseDeposits). Placeable deposits
--- (milestone 3) will be added to the same list.
+-- Each zone has a base deposit beside the spawn (EconomyConfig.BaseDeposits). Players can also place
+-- deposits, up to their Deposit Slots; they are in the same list, so anyone can sell at them.
+-- Remotes: PlaceDeposit() -> ok, why and PickUpDeposit() -> ok, why (RemoteFunctions). Player
+-- attribute DepositsPlaced = how many the player has out.
 --
 -- Model: ServerStorage.DepositModel (a Model with a PrimaryPart, pivot at the pad's centre on the
 -- ground) if it exists, else a placeholder pad with a SELL sign.
@@ -20,6 +22,7 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
+local UpgradeService = require(script.Parent.UpgradeService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -27,12 +30,14 @@ type Deposit = {
 	ZoneId: number,
 	Position: Vector3, -- centre of the pad, on the ground
 	Model: Model,
+	Owner: Player?, -- who placed it; nil for the base deposits
 }
 
 local DepositService = {}
 
 local deposits: { Deposit } = {}
 local lastSaleAt: { [Player]: number } = {}
+local lastPlaceAt: { [Player]: number } = {}
 local soldRemote: RemoteEvent
 
 local function buildPlaceholder(): Model
@@ -96,7 +101,7 @@ local function buildPlaceholder(): Model
 	return model
 end
 
-local function createDeposit(zoneId: number, position: Vector3): Deposit
+local function createDeposit(zoneId: number, position: Vector3, owner: Player?): Deposit
 	local template = ServerStorage:FindFirstChild("DepositModel")
 	local model: Model
 	if template and template:IsA("Model") and template.PrimaryPart then
@@ -106,9 +111,136 @@ local function createDeposit(zoneId: number, position: Vector3): Deposit
 	end
 	model.Name = "Deposit"
 	model:PivotTo(CFrame.new(position))
+	if owner then
+		model:SetAttribute("OwnerUserId", owner.UserId)
+	end
 	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
 	model.Parent = zoneFolder or workspace
-	return { ZoneId = zoneId, Position = position, Model = model }
+	return { ZoneId = zoneId, Position = position, Model = model, Owner = owner }
+end
+
+local function countOwned(player: Player): number
+	local n = 0
+	for _, deposit in deposits do
+		if deposit.Owner == player then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function publishPlaced(player: Player)
+	player:SetAttribute("DepositsPlaced", countOwned(player))
+end
+
+local function removeDeposit(deposit: Deposit)
+	local index = table.find(deposits, deposit)
+	if index then
+		table.remove(deposits, index)
+	end
+	deposit.Model:Destroy()
+	if deposit.Owner then
+		publishPlaced(deposit.Owner)
+	end
+end
+
+-- The zone whose ice field is closest to a point.
+local function nearestZoneId(position: Vector3): number
+	local best, bestDistance = 1, math.huge
+	for zoneId, zone in ZoneConfig.Zones do
+		local distance = (zone.Origin - position).Magnitude
+		if distance < bestDistance then
+			best, bestDistance = zoneId, distance
+		end
+	end
+	return best
+end
+
+local function placeCooldownOk(player: Player): boolean
+	local now = os.clock()
+	local last = lastPlaceAt[player]
+	if last and now - last < EconomyConfig.PlaceCooldown then
+		return false
+	end
+	lastPlaceAt[player] = now
+	return true
+end
+
+-- PlaceDeposit(): puts a deposit on the ground under the caller. The position is taken on the
+-- server from the character, never from the client.
+local function onPlaceDeposit(player: Player): (boolean, string?)
+	if not placeCooldownOk(player) then
+		return false, "Too fast"
+	end
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not data or not character or not root or not root:IsA("BasePart") then
+		return false, "Still loading"
+	end
+
+	local slots = math.floor(UpgradeService.GetValue(player, "DepositSlots"))
+	if countOwned(player) >= slots then
+		return false, if slots == 1 then "You can only have 1 deposit out" else `You can only have {slots} deposits out`
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = { character }
+	local zonesFolder = workspace:FindFirstChild("Zones")
+	if zonesFolder then
+		table.insert(ignore, zonesFolder)
+	end
+	params.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -(EconomyConfig.PlaceGroundReach + 3), 0), params)
+	if not hit then
+		return false, "Stand on the ground to place a deposit"
+	end
+	local position = hit.Position
+
+	local zoneId = nearestZoneId(position)
+	local min, max = ZoneService.GetFieldBounds(zoneId)
+	local margin = EconomyConfig.PlaceFieldMargin
+	if position.X > min.X - margin and position.X < max.X + margin and position.Z > min.Z - margin and position.Z < max.Z + margin then
+		return false, "Too close to the ice"
+	end
+	for _, deposit in deposits do
+		local offset = deposit.Position - position
+		if Vector3.new(offset.X, 0, offset.Z).Magnitude < EconomyConfig.PlaceMinSpacing then
+			return false, "Too close to another deposit"
+		end
+	end
+
+	table.insert(deposits, createDeposit(zoneId, position, player))
+	publishPlaced(player)
+	return true, nil
+end
+
+-- PickUpDeposit(): removes the caller's nearest deposit within PickupRange.
+local function onPickUpDeposit(player: Player): (boolean, string?)
+	if not placeCooldownOk(player) then
+		return false, "Too fast"
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false, "Still loading"
+	end
+	local best: Deposit? = nil
+	local bestDistance = EconomyConfig.PickupRange
+	for _, deposit in deposits do
+		if deposit.Owner == player then
+			local distance = (deposit.Position - root.Position).Magnitude
+			if distance <= bestDistance then
+				best, bestDistance = deposit, distance
+			end
+		end
+	end
+	if not best then
+		return false, "No deposit of yours nearby"
+	end
+	removeDeposit(best)
+	return true, nil
 end
 
 local function isOnDeposit(position: Vector3, deposit: Deposit): boolean
@@ -161,9 +293,9 @@ end
 
 -- Public API ----------------------------------------------------------------
 
--- Adds a deposit pad. Used for the base deposits now and placeable deposits later.
+-- Adds a base deposit pad (no owner, never removed).
 function DepositService.AddDeposit(zoneId: number, position: Vector3): Model
-	local deposit = createDeposit(zoneId, position)
+	local deposit = createDeposit(zoneId, position, nil)
 	table.insert(deposits, deposit)
 	return deposit.Model
 end
@@ -175,8 +307,18 @@ function DepositService.Start()
 		DepositService.AddDeposit(zoneId, position)
 	end
 
+	Remotes.Function("PlaceDeposit").OnServerInvoke = onPlaceDeposit
+	Remotes.Function("PickUpDeposit").OnServerInvoke = onPickUpDeposit
+
+	-- Placed deposits are not saved: they disappear with their owner.
 	Players.PlayerRemoving:Connect(function(player)
 		lastSaleAt[player] = nil
+		lastPlaceAt[player] = nil
+		for i = #deposits, 1, -1 do
+			if deposits[i].Owner == player then
+				removeDeposit(deposits[i])
+			end
+		end
 	end)
 
 	task.spawn(function()

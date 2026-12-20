@@ -10,6 +10,7 @@ local BackpackController = require(Controllers:WaitForChild("BackpackController"
 local HudController = require(Controllers:WaitForChild("HudController"))
 local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsController"))
 local NotificationController = require(Controllers:WaitForChild("NotificationController"))
+local DepositController = require(Controllers:WaitForChild("DepositController"))
 local ShardController = require(Controllers:WaitForChild("ShardController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
@@ -30,5 +31,6 @@ end
 ToolController.Start()
 BackpackController.Start()
 ShopController.Start()
+DepositController.Start()
 
 print(`[{GameInfo.Name}] Game client started.`)
