@@ -1,0 +1,61 @@
+# Roadmap: Melt The Antarctic
+
+The big picture: every milestone from setup to launch and beyond. Change this file only when a milestone's scope, order or status changes. Day-to-day work lives in `NOW.md`.
+
+Full design: [Game design document](https://claude.ai/artifact/AftBCRTkUXAn7ZVNY96p1u)
+
+**Status key:** ⬜ Not started · 🟨 In progress · ✅ Done · ⏸️ Paused
+
+| # | Milestone | Status | Est. sessions |
+|---|-----------|--------|---------------|
+| 1 | Setup | 🟨 | 1 |
+| 2 | Core melt and inventory | ⬜ | 3–4 |
+| 3 | Upgrades and progression | ⬜ | 2–3 |
+| 4 | Lobby and parties | ⬜ | 2–3 |
+| 5 | Pets | ⬜ | 2 |
+| 6 | Zones 2–4, vehicles and tools | ⬜ | 4–6 |
+| 7 | Events | ⬜ | 3–4 |
+| 8 | Monetization, retention and polish | ⬜ | 3 |
+| 9 | Launch | ⬜ | 1–2 |
+
+---
+
+## 1. Setup
+Rokit, Rojo, Git, a GitHub repo, the Lobby and Game places in one experience, the folder layout, config modules and CLAUDE.md.
+**Done when:** both places sync from the repo, and the first commit is on GitHub.
+
+## 2. Core melt and inventory
+Zone 1 ice blocks (with HP), the Lighter and Blowtorch, shard drops, auto-pickup within range, the backpack, the base deposit, Meltwater, the shared melt bar, save and load.
+**Done when:** you can melt, collect, sell and rejoin without losing progress.
+
+## 3. Upgrades and progression
+The 6 player upgrades (Mining Yield, Melt Power, Backpack Size, Pickup Range, Move Speed, Deposit Slots), placeable deposits, tool levels, the shop UI, the gate to Zone 2, and refreeze (rebirth).
+**Done when:** Zone 2 can be unlocked by normal play, and upgrades feel meaningful.
+
+## 4. Lobby and parties
+Party pads for 1 to 8 players, Open or Friends only, host kick, the countdown and Start button, teleport to a reserved server, reconnect, and Roblox Party grouping.
+**Done when:** two friends can launch together into a private map.
+
+## 5. Pets
+Frozen eggs, the first 4 pets, equip slots, auto-melt, merging, and odds shown on every egg.
+
+## 6. Zones 2–4, vehicles and tools
+Frozen Forest, Ice Lakes and Glacier Fields (built from Creator Store models), plus zone hazards. The Bicycle, ATV, Snowplow and Steamroller. The Solar Lens, Flamethrower, Thermite grenades, Plasma Drill and Lava cannon.
+
+## 7. Events
+Creature thaw, Yeti abduction, ice-lake rescue, supply drop, Golden Glacier, Penguin Thief, Blizzard and Aurora Night.
+
+## 8. Monetization, retention and polish
+Game passes, developer products, PolicyService checks for paid eggs, daily rewards, quests, codes, the tutorial, Low Performance mode, mobile UI and sound.
+
+## 9. Launch
+A private test with friends, fixes, the public release, and registering the leaderboard store in Creator Hub.
+
+---
+
+## After launch (backlog)
+- Zones 5–7: Ice Caves, Mountain Peaks, The Frozen Lab
+- Fusion core and Meteor Caller
+- Geyser eruption, Frozen shipwreck, Mammoth stampede, Avalanche, Frost Wyrm boss, Global Melt Goal
+- Trading
+- Christmas event (winter 2027): Evil Santa raid, Turkey to the rescue, Sleigh, Hot Cocoa Cannon

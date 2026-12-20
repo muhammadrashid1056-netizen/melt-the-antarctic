@@ -1,0 +1,19 @@
+# Roblox place files (the map lives in Roblox's cloud saves, not in Git)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Rojo / tooling output
+sourcemap.json
+build/
+
+# OS / editor clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/settings.json
+
+# Secrets (never commit API keys)
+.env
+*.key
