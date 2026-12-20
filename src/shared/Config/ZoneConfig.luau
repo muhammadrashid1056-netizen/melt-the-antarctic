@@ -1,0 +1,47 @@
+--!strict
+-- Zone tuning. Each zone's ice has about 8 to 10x the HP of the last, and its shards
+-- are worth about 8 to 10x more (design doc, "Progression math"). Start values: tune in playtests.
+
+export type Zone = {
+	Id: number,
+	Name: string,
+	BlockHp: number, -- HP of one ice block for a solo player
+	ShardsPerHp: number, -- shards dropped per block = BlockHp * ShardsPerHp * Mining Yield
+	SellMultiplier: number, -- multiplies every shard's base value in this zone
+	GridSize: Vector2, -- blocks across (X) and deep (Z)
+	BlockSize: number, -- studs, cube edge
+	ResetDelay: number, -- seconds between 100% melted and the zone refreezing
+}
+
+local ZoneConfig = {}
+
+-- Ice HP scales with party size so a solo player and a party of 8 clear a zone in a similar time.
+-- HP = BlockHp * (1 + PartyHpScale * (partySize - 1))
+ZoneConfig.PartyHpScale = 0.6
+
+ZoneConfig.Zones = {
+	[1] = {
+		Id = 1,
+		Name = "Frozen Shore",
+		BlockHp = 10,
+		ShardsPerHp = 0.2, -- 2 shards per block at Mining Yield 1
+		SellMultiplier = 1,
+		GridSize = Vector2.new(20, 20),
+		BlockSize = 6,
+		ResetDelay = 10,
+	},
+} :: { [number]: Zone }
+
+function ZoneConfig.Get(zoneId: number): Zone
+	local zone = ZoneConfig.Zones[zoneId]
+	assert(zone, `ZoneConfig: no zone {zoneId}`)
+	return zone
+end
+
+function ZoneConfig.GetBlockHp(zoneId: number, partySize: number): number
+	local zone = ZoneConfig.Get(zoneId)
+	local size = math.max(partySize, 1)
+	return math.ceil(zone.BlockHp * (1 + ZoneConfig.PartyHpScale * (size - 1)))
+end
+
+return ZoneConfig

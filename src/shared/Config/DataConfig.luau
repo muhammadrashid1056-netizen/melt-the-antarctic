@@ -1,0 +1,57 @@
+--!strict
+-- Player save settings and the default save. New fields added to Template are filled in
+-- automatically for old saves when they load, so adding a field never needs a migration.
+
+export type PlayerData = {
+	Meltwater: number,
+	Backpack: { [string]: number }, -- shard id -> count carried
+	Upgrades: { [string]: number }, -- upgrade id -> level (0 = not bought)
+	Tools: {
+		Equipped: string,
+		Levels: { [string]: number }, -- tool id -> level; owning a tool = having a level
+	},
+	Refreezes: number,
+	Stats: {
+		BlocksMelted: number,
+		ShardsSold: number,
+		MeltwaterEarned: number,
+	},
+}
+
+local DataConfig = {}
+
+DataConfig.StoreName = "PlayerData_v1"
+DataConfig.KeyPrefix = "User_" -- key = "User_" .. UserId, for Roblox's right-to-be-forgotten deletion
+DataConfig.SchemaVersion = 1
+
+DataConfig.AutosaveInterval = 120 -- seconds
+DataConfig.LoadAttempts = 6 -- tries before giving up (or before waiting out another server's lock)
+DataConfig.SaveAttempts = 4
+DataConfig.RetryDelay = 2 -- seconds, doubled after each failed try (capped at 8)
+DataConfig.SessionLockTimeout = 600 -- seconds; a lock older than this is treated as abandoned
+DataConfig.CloseTimeout = 25 -- seconds BindToClose waits for final saves
+
+DataConfig.Template = {
+	Meltwater = 0,
+	Backpack = {},
+	Upgrades = {
+		MiningYield = 0,
+		MeltPower = 0,
+		BackpackSize = 0,
+		PickupRange = 0,
+		MoveSpeed = 0,
+		DepositSlots = 0,
+	},
+	Tools = {
+		Equipped = "Lighter",
+		Levels = { Lighter = 1 },
+	},
+	Refreezes = 0,
+	Stats = {
+		BlocksMelted = 0,
+		ShardsSold = 0,
+		MeltwaterEarned = 0,
+	},
+} :: PlayerData
+
+return DataConfig
