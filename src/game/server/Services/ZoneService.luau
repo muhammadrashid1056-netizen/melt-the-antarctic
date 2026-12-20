@@ -1,0 +1,142 @@
+--!strict
+-- ZoneService: builds each zone's ice field from ZoneConfig and resets it from a template.
+--
+-- Layout in the Game place (made at runtime):
+--   Workspace.Zones.Zone1            Folder. Attributes: ZoneId, BlocksTotal, BlocksLeft, MeltPercent
+--   Workspace.Zones.Zone1.Ice        Folder of anchored ice blocks. Attributes: Hp, MaxHp, ZoneId
+--   ServerStorage.ZoneTemplates.Zone1  The untouched field, cloned on every reset
+--
+-- The grid is generated from config so it stays in Git and is easy to retune. Scenery around the
+-- field is built in Studio. IceService (next task) applies damage and updates BlocksLeft/MeltPercent.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+
+local ZoneService = {}
+
+local partySize = 1 -- set from the party's size once the lobby sends parties (milestone 4)
+local zonesFolder: Folder
+local templatesFolder: Folder
+
+local function getOrCreateFolder(parent: Instance, name: string): Folder
+	local existing = parent:FindFirstChild(name)
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
+end
+
+local function zoneName(zoneId: number): string
+	return `Zone{zoneId}`
+end
+
+-- Builds the untouched ice field for a zone, outside the DataModel.
+local function buildTemplate(zone: ZoneConfig.Zone): Folder
+	local ice = Instance.new("Folder")
+	ice.Name = "Ice"
+
+	local step = zone.BlockSize + zone.BlockGap
+	local countX, countZ = zone.GridSize.X, zone.GridSize.Y
+	-- Offset so the grid is centred on Origin.
+	local startX = zone.Origin.X - (countX - 1) * step / 2
+	local startZ = zone.Origin.Z - (countZ - 1) * step / 2
+	local y = zone.Origin.Y + zone.BlockSize / 2
+
+	for ix = 1, countX do
+		for iz = 1, countZ do
+			local block = Instance.new("Part")
+			block.Name = `Ice_{ix}_{iz}`
+			block.Size = Vector3.one * zone.BlockSize
+			block.Position = Vector3.new(startX + (ix - 1) * step, y, startZ + (iz - 1) * step)
+			block.Anchored = true
+			block.CanTouch = false
+			block.CastShadow = false
+			block.Material = Enum.Material.Ice
+			block.Color = zone.IceColor
+			block.TopSurface = Enum.SurfaceType.Smooth
+			block.BottomSurface = Enum.SurfaceType.Smooth
+			block:SetAttribute("ZoneId", zone.Id)
+			block.Parent = ice
+		end
+	end
+	return ice
+end
+
+-- Puts a fresh copy of the template into the zone, with HP for the current party size.
+local function spawnField(zoneId: number)
+	local zone = ZoneConfig.Get(zoneId)
+	local name = zoneName(zoneId)
+	local zoneFolder = getOrCreateFolder(zonesFolder, name)
+
+	local old = zoneFolder:FindFirstChild("Ice")
+	if old then
+		old:Destroy()
+	end
+
+	local template = templatesFolder:FindFirstChild(name)
+	assert(template, `ZoneService: no template for {name}`)
+
+	local ice = template:Clone()
+	ice.Name = "Ice" -- the template itself is named after the zone
+	local hp = ZoneConfig.GetBlockHp(zoneId, partySize)
+	local count = 0
+	for _, block in ice:GetChildren() do
+		block:SetAttribute("MaxHp", hp)
+		block:SetAttribute("Hp", hp)
+		count += 1
+	end
+	ice.Parent = zoneFolder
+
+	zoneFolder:SetAttribute("ZoneId", zone.Id)
+	zoneFolder:SetAttribute("BlocksTotal", count)
+	zoneFolder:SetAttribute("BlocksLeft", count)
+	zoneFolder:SetAttribute("MeltPercent", 0)
+end
+
+-- Public API ----------------------------------------------------------------
+
+function ZoneService.GetZoneFolder(zoneId: number): Folder?
+	local folder = zonesFolder:FindFirstChild(zoneName(zoneId))
+	return if folder and folder:IsA("Folder") then folder else nil
+end
+
+function ZoneService.GetIceFolder(zoneId: number): Folder?
+	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
+	local ice = zoneFolder and zoneFolder:FindFirstChild("Ice")
+	return if ice and ice:IsA("Folder") then ice else nil
+end
+
+function ZoneService.GetPartySize(): number
+	return partySize
+end
+
+-- Used by the lobby hand-off later. Takes effect at the next reset.
+function ZoneService.SetPartySize(size: number)
+	partySize = math.clamp(math.floor(size), 1, 8)
+end
+
+-- Refreezes a zone: every block comes back at full HP.
+function ZoneService.Reset(zoneId: number)
+	spawnField(zoneId)
+	print(`[ZoneService] {zoneName(zoneId)} reset`)
+end
+
+function ZoneService.Start()
+	zonesFolder = getOrCreateFolder(workspace, "Zones")
+	templatesFolder = getOrCreateFolder(ServerStorage, "ZoneTemplates")
+
+	for zoneId, zone in ZoneConfig.Zones do
+		local template = buildTemplate(zone)
+		template.Name = zoneName(zoneId)
+		template.Parent = templatesFolder
+		spawnField(zoneId)
+		print(`[ZoneService] Built {zone.Name}: {#template:GetChildren()} blocks`)
+	end
+end
+
+return ZoneService

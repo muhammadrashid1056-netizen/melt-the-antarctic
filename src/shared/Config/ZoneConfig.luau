@@ -1,6 +1,7 @@
 --!strict
 -- Zone tuning. Each zone's ice has about 8 to 10x the HP of the last, and its shards
 -- are worth about 8 to 10x more (design doc, "Progression math"). Start values: tune in playtests.
+-- ZoneService builds each zone's ice grid from these values at server start.
 
 export type Zone = {
 	Id: number,
@@ -10,6 +11,9 @@ export type Zone = {
 	SellMultiplier: number, -- multiplies every shard's base value in this zone
 	GridSize: Vector2, -- blocks across (X) and deep (Z)
 	BlockSize: number, -- studs, cube edge
+	BlockGap: number, -- studs between blocks, so they read as separate chunks
+	Origin: Vector3, -- centre of the field's bottom face
+	IceColor: Color3,
 	ResetDelay: number, -- seconds between 100% melted and the zone refreezing
 }
 
@@ -28,6 +32,9 @@ ZoneConfig.Zones = {
 		SellMultiplier = 1,
 		GridSize = Vector2.new(20, 20),
 		BlockSize = 6,
+		BlockGap = 0.2,
+		Origin = Vector3.new(0, 0, 80), -- in front of the spawn, on the baseplate
+		IceColor = Color3.fromRGB(175, 220, 245),
 		ResetDelay = 10,
 	},
 } :: { [number]: Zone }

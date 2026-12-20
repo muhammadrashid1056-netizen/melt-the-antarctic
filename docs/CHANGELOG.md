@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.2 · 2026-12-20 · Milestone 2: Zone 1 ice field
+- **Added:** ZoneService builds Zone 1 (Frozen Shore) at server start: a 20×20 grid of anchored ice blocks in front of the spawn, each with `Hp`, `MaxHp` and `ZoneId` attributes. The zone folder carries `BlocksTotal`, `BlocksLeft` and `MeltPercent`.
+- **Added:** An untouched copy of the field is kept in ServerStorage, and `ZoneService.Reset` refreezes the zone from it. Block HP scales with party size (party size is 1 until milestone 4).
+- **Changed:** ZoneConfig gained `BlockGap`, `Origin` and `IceColor`.
+
 ## 0.2.1 · 2026-12-20 · Milestone 2: configs and save data
 - **Added:** Config modules for Zone 1 (Frozen Shore), the Lighter and Blowtorch, the 5 shard types and the 6 upgrades, with helper functions for HP, damage, costs and values.
 - **Added:** DataConfig (save template and timings) and DataService: one `User_` key per player with userIds, a session lock so two servers never overwrite each other, retries, a 2-minute autosave, saving on leave and on shutdown, and `OnPlayerReady` once data is loaded and the player is Connected.
