@@ -13,6 +13,7 @@ local InventoryService = require(Services.InventoryService)
 local ShardService = require(Services.ShardService)
 local CurrencyService = require(Services.CurrencyService)
 local DepositService = require(Services.DepositService)
+local ZoneEventService = require(Services.ZoneEventService)
 
 ZoneService.Start() -- first: building the map doesn't yield, DataService's Studio check does
 IceService.Start()
@@ -21,6 +22,7 @@ InventoryService.Start()
 ShardService.Start()
 CurrencyService.Start()
 DepositService.Start()
+ZoneEventService.Start()
 DataService.Start()
 
 print(`[{GameInfo.Name}] Game server started (v{GameInfo.Version}).`)

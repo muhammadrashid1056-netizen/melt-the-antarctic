@@ -111,6 +111,17 @@ function ZoneService.GetIceFolder(zoneId: number): Folder?
 	return if ice and ice:IsA("Folder") then ice else nil
 end
 
+-- The field's box: min and max corners, from the ground to the top of the blocks.
+function ZoneService.GetFieldBounds(zoneId: number): (Vector3, Vector3)
+	local zone = ZoneConfig.Get(zoneId)
+	local step = zone.BlockSize + zone.BlockGap
+	local halfX = ((zone.GridSize.X - 1) * step + zone.BlockSize) / 2
+	local halfZ = ((zone.GridSize.Y - 1) * step + zone.BlockSize) / 2
+	local min = Vector3.new(zone.Origin.X - halfX, zone.Origin.Y, zone.Origin.Z - halfZ)
+	local max = Vector3.new(zone.Origin.X + halfX, zone.Origin.Y + zone.BlockSize, zone.Origin.Z + halfZ)
+	return min, max
+end
+
 function ZoneService.GetPartySize(): number
 	return partySize
 end

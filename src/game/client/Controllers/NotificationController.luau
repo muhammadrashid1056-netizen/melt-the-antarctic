@@ -5,6 +5,7 @@
 -- Sized for phones first: scales with the screen, capped on large screens.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local NotificationController = {}
@@ -13,6 +14,10 @@ local player = Players.LocalPlayer
 
 local DEFAULT_DURATION = 2.5
 local DEFAULT_COLOR = Color3.fromRGB(30, 60, 100)
+local KIND_COLORS: { [string]: Color3 } = {
+	Info = DEFAULT_COLOR,
+	Celebrate = Color3.fromRGB(120, 60, 170),
+}
 
 local container: Frame
 local pinned: { [string]: Frame } = {}
@@ -134,6 +139,20 @@ function NotificationController.Start()
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = container
+
+	-- Server announcements for everyone, such as a zone melting.
+	task.spawn(function()
+		local remotes = ReplicatedStorage:WaitForChild("Remotes")
+		local announce = remotes:WaitForChild("Announce") :: RemoteEvent
+		announce.OnClientEvent:Connect(function(text: unknown, duration: unknown, kind: unknown)
+			if type(text) ~= "string" then
+				return
+			end
+			local seconds = if type(duration) == "number" then duration else nil
+			local color = if type(kind) == "string" then KIND_COLORS[kind] else nil
+			NotificationController.Show(text, seconds, color)
+		end)
+	end)
 end
 
 return NotificationController

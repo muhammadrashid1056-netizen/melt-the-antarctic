@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.9 · 2026-12-21 · Milestone 2: zone reset at 100%
+- **Added:** ZoneEventService, a placeholder for the zone event. When a zone reaches 100%, everyone sees "Frozen Shore is fully melted! It refreezes in 10 seconds."; then leftover drops are cleared, the field refreezes from its template, anyone standing inside the field is lifted on top of the new ice, and "Frozen Shore has refrozen!" is shown. It can't trigger twice at once.
+- **Added:** `Announce` remote for banners to every player, with an Info or Celebrate colour.
+- **Added:** `ZoneService.GetFieldBounds`.
+
 ## 0.2.8 · 2026-12-21 · Milestone 2: basic HUD
 - **Added:** HudController. Top-left: Meltwater (short numbers like 1.23K, with a pop when it goes up) and the backpack fill bar, which turns orange when nearly full and red when full. Top-centre: the zone's shared melt bar ("Frozen Shore · 5.0% melted"). Scales with screen height, phones first.
 - **Added:** `Shared/Util/Format` for short numbers and percentages.
