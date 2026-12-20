@@ -21,6 +21,10 @@ ToolConfig.DamagePerLevel = 0.15 -- +15% damage per level above 1
 ToolConfig.LevelCostGrowth = 1.2
 ToolConfig.StartingTool = "Lighter"
 
+-- Server checks on each melt hit. Leeway covers network lag and the character moving.
+ToolConfig.RangeLeeway = 4 -- extra studs allowed beyond the tool's Range
+ToolConfig.FireRateLeeway = 0.75 -- a hit may come this fraction of the normal interval after the last one
+
 ToolConfig.Tools = {
 	Lighter = {
 		Id = "Lighter",

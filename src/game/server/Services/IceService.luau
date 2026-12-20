@@ -1,0 +1,191 @@
+--!strict
+-- IceService: the server side of melting.
+--
+-- Clients fire Remotes.MeltBlock(block) while they hold their tool on a block. The server checks
+-- every hit (player ready, real ice, tool owned, in range, not faster than the tool's fire rate),
+-- applies damage to the block's Hp attribute and breaks the block at 0. Each zone folder's
+-- BlocksLeft and MeltPercent attributes are the shared melt bar; they replicate to every client.
+--
+-- Clients play effects by watching the Hp attribute and the block being removed.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
+local DataService = require(script.Parent.DataService)
+local ZoneService = require(script.Parent.ZoneService)
+
+export type BrokenBlock = {
+	ZoneId: number,
+	Position: Vector3,
+	MaxHp: number,
+}
+
+local IceService = {}
+
+local lastHitAt: { [Player]: number } = {}
+local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
+local zoneMeltedCallbacks: { (number) -> () } = {}
+
+local function getRemotesFolder(): Folder
+	local existing = ReplicatedStorage:FindFirstChild("Remotes")
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Remotes"
+	folder.Parent = ReplicatedStorage
+	return folder
+end
+
+-- Distance from a point to the nearest point on a block (0 if inside it).
+local function distanceToBlock(point: Vector3, block: BasePart): number
+	local localPoint = block.CFrame:PointToObjectSpace(point)
+	local half = block.Size / 2
+	local clamped = Vector3.new(
+		math.clamp(localPoint.X, -half.X, half.X),
+		math.clamp(localPoint.Y, -half.Y, half.Y),
+		math.clamp(localPoint.Z, -half.Z, half.Z)
+	)
+	return (localPoint - clamped).Magnitude
+end
+
+-- Returns the block's zone id if it is a live ice block in a zone's current field.
+local function getZoneOfBlock(block: BasePart): number?
+	local zoneId = block:GetAttribute("ZoneId")
+	if type(zoneId) ~= "number" then
+		return nil
+	end
+	local ice = ZoneService.GetIceFolder(zoneId)
+	if not ice or block.Parent ~= ice then
+		return nil
+	end
+	return zoneId
+end
+
+local function updateMeltBar(zoneId: number)
+	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
+	local ice = ZoneService.GetIceFolder(zoneId)
+	if not zoneFolder or not ice then
+		return
+	end
+	local total = zoneFolder:GetAttribute("BlocksTotal")
+	local left = #ice:GetChildren()
+	zoneFolder:SetAttribute("BlocksLeft", left)
+	if type(total) == "number" and total > 0 then
+		local percent = math.floor((total - left) / total * 1000 + 0.5) / 10 -- one decimal place
+		zoneFolder:SetAttribute("MeltPercent", percent)
+		if left == 0 then
+			for _, callback in zoneMeltedCallbacks do
+				task.spawn(callback, zoneId)
+			end
+		end
+	end
+end
+
+local function breakBlock(player: Player, block: BasePart, zoneId: number)
+	local broken: BrokenBlock = {
+		ZoneId = zoneId,
+		Position = block.Position,
+		MaxHp = (block:GetAttribute("MaxHp") :: number?) or 0,
+	}
+	block:Destroy()
+
+	local data = DataService.GetData(player)
+	if data then
+		data.Stats.BlocksMelted += 1
+	end
+
+	updateMeltBar(zoneId)
+	for _, callback in brokenCallbacks do
+		task.spawn(callback, player, broken)
+	end
+end
+
+local function onMeltBlock(player: Player, block: unknown)
+	-- Never trust remote arguments: check the type first.
+	if typeof(block) ~= "Instance" or not (block :: Instance):IsA("BasePart") then
+		return
+	end
+	local part = block :: BasePart
+
+	if not DataService.IsReady(player) then
+		return
+	end
+	local data = DataService.GetData(player)
+	if not data then
+		return
+	end
+
+	local zoneId = getZoneOfBlock(part)
+	if not zoneId then
+		return
+	end
+	local hp = part:GetAttribute("Hp")
+	if type(hp) ~= "number" or hp <= 0 then
+		return
+	end
+
+	-- The equipped tool must be one the player owns.
+	local toolId = data.Tools.Equipped
+	local toolLevel = data.Tools.Levels[toolId]
+	local tool = ToolConfig.Tools[toolId]
+	if not tool or not toolLevel then
+		return
+	end
+
+	-- Fire rate.
+	local now = os.clock()
+	local minInterval = (1 / tool.HitsPerSecond) * ToolConfig.FireRateLeeway
+	local last = lastHitAt[player]
+	if last and now - last < minInterval then
+		return
+	end
+
+	-- Range, measured from the character to the block's nearest face.
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	if distanceToBlock(root.Position, part) > tool.Range + ToolConfig.RangeLeeway then
+		return
+	end
+
+	lastHitAt[player] = now
+
+	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower)
+	local newHp = math.max(hp - damage, 0)
+	if newHp <= 0 then
+		breakBlock(player, part, zoneId)
+	else
+		part:SetAttribute("Hp", newHp)
+	end
+end
+
+-- Public API ----------------------------------------------------------------
+
+-- callback(player, block) runs after a player breaks a block. ShardService uses this for drops.
+function IceService.OnBlockBroken(callback: (Player, BrokenBlock) -> ())
+	table.insert(brokenCallbacks, callback)
+end
+
+-- callback(zoneId) runs when a zone reaches 100%. Used by the zone reset/event.
+function IceService.OnZoneMelted(callback: (number) -> ())
+	table.insert(zoneMeltedCallbacks, callback)
+end
+
+function IceService.Start()
+	local remotes = getRemotesFolder()
+	local meltBlock = Instance.new("RemoteEvent")
+	meltBlock.Name = "MeltBlock"
+	meltBlock.Parent = remotes
+	meltBlock.OnServerEvent:Connect(onMeltBlock)
+
+	Players.PlayerRemoving:Connect(function(player)
+		lastHitAt[player] = nil
+	end)
+end
+
+return IceService

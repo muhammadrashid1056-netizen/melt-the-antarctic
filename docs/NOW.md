@@ -19,7 +19,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - [x] Config modules: ZoneConfig (Zone 1), ToolConfig (Lighter, Blowtorch), ShardConfig, UpgradeConfig (start values)
 - [x] DataService: load and save per player (`User_` .. UserId), autosave, save on leave, starts on Presence Connected
 - [x] Zone 1 ice field: a grid of ice blocks with HP attributes, plus a template so the zone can reset
-- [ ] IceService: the server applies melt damage (checking range and fire rate), breaks blocks and updates the shared melt bar
+- [x] IceService: the server applies melt damage (checking range and fire rate), breaks blocks and updates the shared melt bar
 - [ ] ToolService plus the client tool: Lighter and Blowtorch with aim, input (Input Action System) and melt effects
 - [ ] Shard drops and auto-pickup within Pickup Range (the server checks, the client plays the flying effect)
 - [ ] InventoryService: backpack size, and a "Backpack full" message
@@ -31,7 +31,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ### Change requests (inbox)
 <!-- Add new ideas or changes here as: - YYYY-MM-DD · what · why -->
-- _(none yet)_
+- 2026-12-20 · Consider Roblox Server Authority (Workspace.AuthorityMode = Server) · best practices recommend it against speed and fly hacks; it changes how movement and gameplay scripts are built, so decide before the Move Speed upgrade (milestone 3)
 
 ### Parked (not this milestone)
 - _(none yet)_
@@ -42,3 +42,4 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-20 · Milestone 2 started: ZoneConfig, ToolConfig, ShardConfig, UpgradeConfig, DataConfig and DataService (session lock, autosave, Presence-gated ready). Loads in Studio with the unsaved fallback; turn on Studio API access to test real saves.
 - 2026-12-20 · Studio API access on. Tested a real save: changed data, stopped (saved on shutdown and on leave, lock released, userIds set), rejoined and got it back. Test values reset. Cross-server locking is untested, because every Studio server uses the same "Studio" id; test it with the party teleport in milestone 4.
 - 2026-12-20 · Zone 1 ice field: ZoneService builds a 20×20 grid (400 blocks, 10 HP) from ZoneConfig at server start, keeps a template in ServerStorage and resets from it. Tested build and reset in a playtest. Tip: Rojo can miss a second quick edit to the same file, so check Studio has the change before playtesting.
+- 2026-12-20 · IceService: MeltBlock remote with server checks (ready, real ice, owned tool, range, fire rate), damage = tool × Melt Power, breaks blocks, updates BlocksLeft/MeltPercent, counts BlocksMelted, and has OnBlockBroken/OnZoneMelted hooks for shards and the reset. Tested from the client: damage, burst limit, range, junk arguments and breaking all work.

@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.3 · 2026-12-20 · Milestone 2: IceService
+- **Added:** IceService and the `Remotes.MeltBlock` RemoteEvent. The server checks every hit (player ready, real ice block, owned tool, within range plus leeway, not faster than the tool's fire rate) and applies tool damage × Melt Power to the block's `Hp`.
+- **Added:** Broken blocks are removed, the zone's `BlocksLeft` and `MeltPercent` (the shared melt bar) update, and `Stats.BlocksMelted` goes up. `OnBlockBroken` and `OnZoneMelted` hooks are ready for shard drops and the zone reset.
+- **Changed:** ToolConfig gained `RangeLeeway` and `FireRateLeeway`.
+
 ## 0.2.2 · 2026-12-20 · Milestone 2: Zone 1 ice field
 - **Added:** ZoneService builds Zone 1 (Frozen Shore) at server start: a 20×20 grid of anchored ice blocks in front of the spawn, each with `Hp`, `MaxHp` and `ZoneId` attributes. The zone folder carries `BlocksTotal`, `BlocksLeft` and `MeltPercent`.
 - **Added:** An untouched copy of the field is kept in ServerStorage, and `ZoneService.Reset` refreezes the zone from it. Block HP scales with party size (party size is 1 until milestone 4).
