@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.6 · 2026-12-20 · Milestone 2: Backpack full message
+- **Added:** Client NotificationController: banners at the top centre of the screen, either timed (`Show`) or pinned until removed (`Pin`/`Unpin`), sized for phones first.
+- **Added:** BackpackController pins "Backpack full! Sell your shards at the deposit." while the backpack is full, and removes it when there's room again.
+
 ## 0.2.5 · 2026-12-20 · Milestone 2: shard drops and pickup
 - **Added:** ShardService. Broken blocks drop `BlockHp × ShardsPerHp × Mining Yield` shards (2 per Zone 1 block at start), scattered around the block. Drops are server data only; `ShardsDropped`, `ShardsCollected` and `ShardsRemoved` remotes tell clients what to draw.
 - **Added:** Server-side auto-pickup 5 times a second: any player within their Pickup Range collects a drop if their backpack has room; only part of a drop is taken when the backpack is nearly full. Drops despawn after 60 seconds, and late joiners see drops already on the ground.

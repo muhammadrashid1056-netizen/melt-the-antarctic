@@ -6,11 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameInfo = require(ReplicatedStorage.Shared.Config.GameInfo)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
+local BackpackController = require(Controllers:WaitForChild("BackpackController"))
 local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsController"))
+local NotificationController = require(Controllers:WaitForChild("NotificationController"))
 local ShardController = require(Controllers:WaitForChild("ShardController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 
 -- Effects show everyone's melting and drops, so they start straight away.
+NotificationController.Start()
 MeltEffectsController.Start()
 ShardController.Start()
 
@@ -20,5 +23,6 @@ if not player:GetAttribute("DataLoaded") then
 	player:GetAttributeChangedSignal("DataLoaded"):Wait()
 end
 ToolController.Start()
+BackpackController.Start()
 
 print(`[{GameInfo.Name}] Game client started.`)
