@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local DataService = require(script.Parent.DataService)
+local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -116,6 +117,9 @@ local function onMeltBlock(player: Player, block: unknown)
 	end
 	local hp = part:GetAttribute("Hp")
 	if type(hp) ~= "number" or hp <= 0 then
+		return
+	end
+	if not ZoneAccessService.CanMelt(player, zoneId) then
 		return
 	end
 

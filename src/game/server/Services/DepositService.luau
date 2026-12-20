@@ -249,10 +249,20 @@ local function isOnDeposit(position: Vector3, deposit: Deposit): boolean
 	return flat <= EconomyConfig.DepositRadius and offset.Y >= -2 and offset.Y <= EconomyConfig.DepositHeight
 end
 
+-- The sell multiplier of the zone that drops this shard (falls back to the deposit's zone).
+local function sellMultiplierOf(shardId: string, fallback: ZoneConfig.Zone): number
+	for _, zone in ZoneConfig.Zones do
+		if zone.DropShard == shardId then
+			return zone.SellMultiplier
+		end
+	end
+	return fallback.SellMultiplier
+end
+
 local function sell(player: Player, deposit: Deposit)
 	local data = DataService.GetData(player)
-	local zone = ZoneConfig.Zones[deposit.ZoneId]
-	if not data or not zone or InventoryService.GetCount(player) <= 0 then
+	local depositZone = ZoneConfig.Zones[deposit.ZoneId]
+	if not data or not depositZone or InventoryService.GetCount(player) <= 0 then
 		return
 	end
 	local contents = InventoryService.TakeAll(player)
@@ -262,7 +272,9 @@ local function sell(player: Player, deposit: Deposit)
 	for shardId, amount in contents do
 		if ShardConfig.Shards[shardId] then
 			count += amount
-			value += ShardConfig.GetSellValue(shardId, zone.SellMultiplier) * amount * boost
+			-- A shard sells for the multiplier of the zone it drops in, wherever it is sold, so carrying
+			-- cheap Zone 1 shards to a Zone 2 deposit gains nothing.
+			value += ShardConfig.GetSellValue(shardId, sellMultiplierOf(shardId, depositZone)) * amount * boost
 		end
 	end
 	local earned = math.floor(value)

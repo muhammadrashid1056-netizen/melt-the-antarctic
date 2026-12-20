@@ -16,6 +16,8 @@ export type Zone = {
 	Origin: Vector3, -- centre of the field's bottom face
 	IceColor: Color3,
 	ResetDelay: number, -- seconds between 100% melted and the zone refreezing
+	GatePrice: number, -- Meltwater to unlock the zone (0 = open from the start); zones unlock in order
+	GatePosition: Vector3?, -- centre of the gate on the ground, on the way to the zone (nil when open)
 }
 
 local ZoneConfig = {}
@@ -37,7 +39,26 @@ ZoneConfig.Zones = {
 		BlockGap = 0.2,
 		Origin = Vector3.new(0, 0, 80), -- in front of the spawn, on the baseplate
 		IceColor = Color3.fromRGB(175, 220, 245),
+		GatePrice = 0,
 		ResetDelay = 10,
+	},
+	-- About 9x the HP of Zone 1 and about 9x the Meltwater per HP: 9 BlueIce shards per block,
+	-- each worth 3 (BlueIce) * 6 (this zone's multiplier) = 18. Start values: tune in the balance pass.
+	[2] = {
+		Id = 2,
+		Name = "Frozen Forest",
+		BlockHp = 90,
+		ShardsPerHp = 0.1,
+		DropShard = "BlueIce",
+		SellMultiplier = 6,
+		GridSize = Vector2.new(16, 16),
+		BlockSize = 6,
+		BlockGap = 0.2,
+		Origin = Vector3.new(0, 0, 320),
+		IceColor = Color3.fromRGB(150, 205, 215),
+		ResetDelay = 10,
+		GatePrice = 2500,
+		GatePosition = Vector3.new(0, 0, 200),
 	},
 } :: { [number]: Zone }
 

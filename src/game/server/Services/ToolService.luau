@@ -31,9 +31,8 @@ local LEVEL_UP_COOLDOWN = 0.15 -- seconds between level-ups per player, against 
 local lastSwitchAt: { [Player]: number } = {}
 local lastLevelUpAt: { [Player]: number } = {}
 
--- Zone progression arrives in milestone 3; until then every player has reached Zone 1.
-local function getHighestZone(_data: PlayerData): number
-	return 1
+local function getHighestZone(data: PlayerData): number
+	return math.max(data.HighestZone or 1, 1)
 end
 
 local function ownedToolIds(data: PlayerData): { string }

@@ -16,8 +16,10 @@ local DepositService = require(Services.DepositService)
 local ZoneEventService = require(Services.ZoneEventService)
 local UpgradeService = require(Services.UpgradeService)
 local MovementService = require(Services.MovementService)
+local ZoneAccessService = require(Services.ZoneAccessService)
 
 ZoneService.Start() -- first: building the map doesn't yield, DataService's Studio check does
+ZoneAccessService.Start() -- builds the gates, so it follows ZoneService
 IceService.Start()
 ToolService.Start()
 InventoryService.Start()

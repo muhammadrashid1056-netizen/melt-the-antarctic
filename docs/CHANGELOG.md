@@ -6,6 +6,14 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.6 · 2026-12-21 · Milestone 3: Zone 2 and the gate
+- **Added:** Zone 2, Frozen Forest, in `ZoneConfig` (16×16 blocks, 90 HP, 9 BlueIce shards per block, sell multiplier 6) with its own base deposit. Its ice field is built at server start like Zone 1.
+- **Added:** ZoneAccessService. The save now has `HighestZone`. A placeholder gate at the edge of Zone 2 unlocks it for 2,500 Meltwater (hold E at the pedestal); the server checks the price and saves at once. Melting in a locked zone is refused with a banner. Tools use `HighestZone` for their unlock zone.
+- **Added:** `Notice` remote and NoticeController for one-player banners from the server.
+- **Changed:** The HUD melt bar shows the zone nearest to the player.
+- **Fixed:** A shard now sells for the multiplier of the zone that drops it, not of the deposit it is sold at, so carrying Zone 1 shards to a Zone 2 deposit can't be exploited.
+- **Design:** Zone 2's price and numbers are start values; the balance pass tunes them.
+
 ## 0.3.5 · 2026-12-21 · Milestone 3: placeable deposits
 - **Added:** `PlaceDeposit` and `PickUpDeposit` remotes in DepositService. You can have as many deposits out as your Deposit Slots (1 at the start, up to 4). The server picks the spot from your character, keeps deposits 18 studs apart and 3 studs clear of the ice field, and removes your deposits when you leave. Anyone can sell at a placed deposit. They are not saved.
 - **Added:** DepositController with "Place deposit n/m" and "Pick up" buttons under the Shop button (placeholder looks).

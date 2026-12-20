@@ -29,7 +29,7 @@ local MELT_COLOR = Color3.fromRGB(110, 230, 200)
 
 local BAR_TWEEN = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-local currentZone = 1 -- zone travel arrives in milestone 3
+local currentZone = 1 -- the zone whose melt bar is shown: the one nearest to the player
 
 local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
@@ -176,6 +176,7 @@ function HudController.Start()
 	end
 
 	local zoneFolder: Instance? = nil
+	local meltConnection: RBXScriptConnection? = nil
 	local function updateMelt()
 		local zone = ZoneConfig.Zones[currentZone]
 		local percent = if zoneFolder then zoneFolder:GetAttribute("MeltPercent") else nil
@@ -191,12 +192,44 @@ function HudController.Start()
 	updateBackpack()
 	updateMelt()
 
-	task.spawn(function()
+	-- The melt bar shows the zone whose field is nearest to the player.
+	local function nearestZone(): number
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root or not root:IsA("BasePart") then
+			return currentZone
+		end
+		local best, bestDistance = currentZone, math.huge
+		for zoneId, zone in ZoneConfig.Zones do
+			local distance = (zone.Origin - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = zoneId, distance
+			end
+		end
+		return best
+	end
+
+	local function bindZone(zoneId: number)
 		local zones = workspace:WaitForChild("Zones")
-		local folder = zones:WaitForChild(`Zone{currentZone}`)
+		local folder = zones:WaitForChild(`Zone{zoneId}`)
+		if meltConnection then
+			meltConnection:Disconnect()
+		end
+		currentZone = zoneId
 		zoneFolder = folder
-		folder:GetAttributeChangedSignal("MeltPercent"):Connect(updateMelt)
+		meltConnection = folder:GetAttributeChangedSignal("MeltPercent"):Connect(updateMelt)
 		updateMelt()
+	end
+
+	task.spawn(function()
+		bindZone(currentZone)
+		while true do
+			task.wait(0.5)
+			local nearest = nearestZone()
+			if nearest ~= currentZone then
+				bindZone(nearest)
+			end
+		end
 	end)
 end
 

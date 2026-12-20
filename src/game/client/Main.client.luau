@@ -10,6 +10,7 @@ local BackpackController = require(Controllers:WaitForChild("BackpackController"
 local HudController = require(Controllers:WaitForChild("HudController"))
 local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsController"))
 local NotificationController = require(Controllers:WaitForChild("NotificationController"))
+local NoticeController = require(Controllers:WaitForChild("NoticeController"))
 local DepositController = require(Controllers:WaitForChild("DepositController"))
 local ShardController = require(Controllers:WaitForChild("ShardController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
@@ -18,6 +19,7 @@ local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simul
 
 -- Effects show everyone's melting and drops, so they start straight away.
 NotificationController.Start()
+NoticeController.Start()
 HudController.Start() -- shows "..." until the player's values arrive
 MeltEffectsController.Start()
 ShardController.Start()

@@ -10,6 +10,7 @@ export type PlayerData = {
 		Equipped: string,
 		Levels: { [string]: number }, -- tool id -> level; owning a tool = having a level
 	},
+	HighestZone: number, -- the furthest zone unlocked (1 = only Zone 1)
 	Refreezes: number,
 	Stats: {
 		BlocksMelted: number,
@@ -46,6 +47,7 @@ DataConfig.Template = {
 		Equipped = "Lighter",
 		Levels = { Lighter = 1 },
 	},
+	HighestZone = 1,
 	Refreezes = 0,
 	Stats = {
 		BlocksMelted = 0,
