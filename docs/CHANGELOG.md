@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.2 · 2026-12-21 · Milestone 3: Server Authority and Move Speed
+- **Changed:** Server Authority is on for the Game place (`Workspace.AuthorityMode = Server`). This also turns on StreamingEnabled and the other Server Authority prerequisites. Saved to Roblox, not published.
+- **Added:** `MoveSpeedSimulation` (shared) and MovementService (server). The Move Speed upgrade now sets the Character Controller Library's `BaseMoveSpeed`, predicted on the client and authoritative on the server. A speed hack can't beat it.
+- **Design:** Melt, pickup and tools still work with Server Authority on in a solo playtest. Multi-player latency testing is still to do.
+
 ## 0.3.1 · 2026-12-21 · Milestone 3: UpgradeService
 - **Added:** UpgradeService with a `BuyUpgrade(upgradeId)` remote. The server checks the id, the max level and the price, spends Meltwater, raises the level and saves straight away. Buying is rate limited per player.
 - **Added:** Player attributes `Upgrade_<Id>` (level) and `Value_<Id>` (current value) for the shop and HUD. Saved levels are clamped to the config on load.

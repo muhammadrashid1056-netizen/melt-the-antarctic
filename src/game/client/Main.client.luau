@@ -12,12 +12,14 @@ local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsContr
 local NotificationController = require(Controllers:WaitForChild("NotificationController"))
 local ShardController = require(Controllers:WaitForChild("ShardController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
+local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
 -- Effects show everyone's melting and drops, so they start straight away.
 NotificationController.Start()
 HudController.Start() -- shows "..." until the player's values arrive
 MeltEffectsController.Start()
 ShardController.Start()
+MoveSpeedSimulation.Start() -- predicts the Move Speed upgrade (Server Authority)
 
 -- The tool needs the player's data (equipped and owned tools).
 local player = Players.LocalPlayer
