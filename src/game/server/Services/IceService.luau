@@ -15,6 +15,7 @@ local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local DataService = require(script.Parent.DataService)
 local ZoneService = require(script.Parent.ZoneService)
+local Remotes = require(script.Parent.Parent.Remotes)
 
 export type BrokenBlock = {
 	ZoneId: number,
@@ -27,17 +28,6 @@ local IceService = {}
 local lastHitAt: { [Player]: number } = {}
 local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
 local zoneMeltedCallbacks: { (number) -> () } = {}
-
-local function getRemotesFolder(): Folder
-	local existing = ReplicatedStorage:FindFirstChild("Remotes")
-	if existing and existing:IsA("Folder") then
-		return existing
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "Remotes"
-	folder.Parent = ReplicatedStorage
-	return folder
-end
 
 -- Distance from a point to the nearest point on a block (0 if inside it).
 local function distanceToBlock(point: Vector3, block: BasePart): number
@@ -90,6 +80,8 @@ local function breakBlock(player: Player, block: BasePart, zoneId: number)
 		Position = block.Position,
 		MaxHp = (block:GetAttribute("MaxHp") :: number?) or 0,
 	}
+	-- Hp 0 replicates before the removal, so clients can tell a break from streaming out.
+	block:SetAttribute("Hp", 0)
 	block:Destroy()
 
 	local data = DataService.GetData(player)
@@ -177,11 +169,7 @@ function IceService.OnZoneMelted(callback: (number) -> ())
 end
 
 function IceService.Start()
-	local remotes = getRemotesFolder()
-	local meltBlock = Instance.new("RemoteEvent")
-	meltBlock.Name = "MeltBlock"
-	meltBlock.Parent = remotes
-	meltBlock.OnServerEvent:Connect(onMeltBlock)
+	Remotes.Event("MeltBlock").OnServerEvent:Connect(onMeltBlock)
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastHitAt[player] = nil

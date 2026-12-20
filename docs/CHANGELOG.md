@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.4 · 2026-12-20 · Milestone 2: tools and melting
+- **Added:** ToolService with `EquipTool` and `BuyTool` remotes (server-checked: owned, price, zone, switch cooldown). The equipped tool is shown in the right hand, from `ServerStorage.ToolModels` if a model exists there, else a placeholder. `EquippedTool` and `OwnedTools` player attributes.
+- **Added:** Client ToolController using the Input Action System: `PlayContext` with Melt (mouse left / R2 / touch Melt button) and SwitchTool (Q / Y / touch Swap button). Aims at the block under the cursor, or the nearest block in range on touch and gamepad. Local flame beam while melting.
+- **Added:** MeltEffectsController: blocks fade as they lose HP, steam on each hit and a burst on break, for every player's melting. Skipped particles with the `LowPerformance` attribute.
+- **Changed:** Remotes are created through a shared server `Remotes` module. IceService sets `Hp` to 0 before removing a broken block so clients can tell a break from streaming. ToolConfig gained `SwitchCooldown`, `FlameColor` and `BeamWidth`.
+
 ## 0.2.3 · 2026-12-20 · Milestone 2: IceService
 - **Added:** IceService and the `Remotes.MeltBlock` RemoteEvent. The server checks every hit (player ready, real ice block, owned tool, within range plus leeway, not faster than the tool's fire rate) and applies tool damage × Melt Power to the block's `Hp`.
 - **Added:** Broken blocks are removed, the zone's `BlocksLeft` and `MeltPercent` (the shared melt bar) update, and `Stats.BlocksMelted` goes up. `OnBlockBroken` and `OnZoneMelted` hooks are ready for shard drops and the zone reset.

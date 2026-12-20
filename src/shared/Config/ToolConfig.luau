@@ -12,6 +12,8 @@ export type Tool = {
 	Price: number, -- Meltwater to buy; 0 = owned from the start
 	UnlockZone: number, -- zone that must be reached to buy it
 	Order: number, -- display order in the shop
+	FlameColor: Color3, -- client melt effect
+	BeamWidth: number, -- studs, client melt effect
 }
 
 local ToolConfig = {}
@@ -21,9 +23,10 @@ ToolConfig.DamagePerLevel = 0.15 -- +15% damage per level above 1
 ToolConfig.LevelCostGrowth = 1.2
 ToolConfig.StartingTool = "Lighter"
 
--- Server checks on each melt hit. Leeway covers network lag and the character moving.
+-- Server checks on each melt hit and tool switch. Leeway covers network lag and the character moving.
 ToolConfig.RangeLeeway = 4 -- extra studs allowed beyond the tool's Range
 ToolConfig.FireRateLeeway = 0.75 -- a hit may come this fraction of the normal interval after the last one
+ToolConfig.SwitchCooldown = 0.3 -- seconds between tool switches (server-checked)
 
 ToolConfig.Tools = {
 	Lighter = {
@@ -36,6 +39,8 @@ ToolConfig.Tools = {
 		Price = 0,
 		UnlockZone = 1,
 		Order = 1,
+		FlameColor = Color3.fromRGB(255, 170, 60),
+		BeamWidth = 0.3,
 	},
 	Blowtorch = {
 		Id = "Blowtorch",
@@ -47,6 +52,8 @@ ToolConfig.Tools = {
 		Price = 750,
 		UnlockZone = 1,
 		Order = 2,
+		FlameColor = Color3.fromRGB(90, 170, 255),
+		BeamWidth = 0.6,
 	},
 } :: { [string]: Tool }
 

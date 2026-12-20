@@ -20,7 +20,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - [x] DataService: load and save per player (`User_` .. UserId), autosave, save on leave, starts on Presence Connected
 - [x] Zone 1 ice field: a grid of ice blocks with HP attributes, plus a template so the zone can reset
 - [x] IceService: the server applies melt damage (checking range and fire rate), breaks blocks and updates the shared melt bar
-- [ ] ToolService plus the client tool: Lighter and Blowtorch with aim, input (Input Action System) and melt effects
+- [x] ToolService plus the client tool: Lighter and Blowtorch with aim, input (Input Action System) and melt effects
 - [ ] Shard drops and auto-pickup within Pickup Range (the server checks, the client plays the flying effect)
 - [ ] InventoryService: backpack size, and a "Backpack full" message
 - [ ] DepositService: the base deposit sells shards for Meltwater
@@ -43,3 +43,4 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-20 · Studio API access on. Tested a real save: changed data, stopped (saved on shutdown and on leave, lock released, userIds set), rejoined and got it back. Test values reset. Cross-server locking is untested, because every Studio server uses the same "Studio" id; test it with the party teleport in milestone 4.
 - 2026-12-20 · Zone 1 ice field: ZoneService builds a 20×20 grid (400 blocks, 10 HP) from ZoneConfig at server start, keeps a template in ServerStorage and resets from it. Tested build and reset in a playtest. Tip: Rojo can miss a second quick edit to the same file, so check Studio has the change before playtesting.
 - 2026-12-20 · IceService: MeltBlock remote with server checks (ready, real ice, owned tool, range, fire rate), damage = tool × Melt Power, breaks blocks, updates BlocksLeft/MeltPercent, counts BlocksMelted, and has OnBlockBroken/OnZoneMelted hooks for shards and the reset. Tested from the client: damage, burst limit, range, junk arguments and breaking all work.
+- 2026-12-20 · ToolService + client tool: EquipTool/BuyTool remotes, placeholder tool models in the right hand, Input Action System PlayContext (Melt: mouse/R2/touch button; SwitchTool: Q/Y/touch button), cursor or nearest-block aim, flame beam, fade/steam/break effects for everyone. Tested with real mouse and keyboard input: Lighter about 1 block per 2.5s, Blowtorch 6 blocks in 4s, buying and Q switching work. Save reset after. Touch buttons untested until the mobile check. Ask: set Workspace.PlayerScriptsUseInputActionSystem to Enabled (scripts can't).
