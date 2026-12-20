@@ -1,0 +1,373 @@
+--!strict
+-- ShopController: the shop screen (placeholder looks; the art pass is milestone 8).
+--   A "Shop" button on the left edge and the B key open it; two tabs: Upgrades and Tools.
+--   Upgrades: level, current -> next value, price.   Tools: buy, level up (price), equip.
+-- Reads replicated player attributes only (Meltwater, Upgrade_<Id>, ToolLevel_<Id>, EquippedTool,
+-- OwnedTools). Purchases go through the BuyUpgrade, BuyTool and LevelUpTool remotes; the server
+-- decides everything and replies ok or a reason, which is shown as a banner.
+-- Sized for phones first: the panel fills most of a small screen and the list scrolls.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Format = require(ReplicatedStorage.Shared.Util.Format)
+local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
+local NotificationController = require(script.Parent.NotificationController)
+
+local ShopController = {}
+
+local player = Players.LocalPlayer
+
+local PANEL_COLOR = Color3.fromRGB(20, 35, 55)
+local ROW_COLOR = Color3.fromRGB(35, 60, 90)
+local TAB_ON = Color3.fromRGB(60, 120, 190)
+local TAB_OFF = Color3.fromRGB(35, 60, 90)
+local BUY_COLOR = Color3.fromRGB(60, 170, 90)
+local DISABLED_COLOR = Color3.fromRGB(80, 90, 105)
+local EQUIP_COLOR = Color3.fromRGB(80, 140, 220)
+local TEXT_DIM = Color3.fromRGB(190, 215, 235)
+
+local MULTIPLIERS: { [string]: boolean } = { MiningYield = true, MeltPower = true }
+
+local gui: ScreenGui
+local panel: Frame
+local tabButtons: { [string]: TextButton } = {}
+local lists: { [string]: ScrollingFrame } = {}
+local activeTab = "Upgrades"
+local refreshPending = false
+
+local rowUpdaters: { () -> () } = {}
+
+local function corner(parent: Instance, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function text(parent: Instance, name: string, size: UDim2, position: UDim2, textSize: number, color: Color3): TextLabel
+	local t = Instance.new("TextLabel")
+	t.Name = name
+	t.BackgroundTransparency = 1
+	t.Size = size
+	t.Position = position
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = textSize
+	t.TextColor3 = color
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.TextTruncate = Enum.TextTruncate.AtEnd
+	t.Parent = parent
+	return t
+end
+
+local function button(parent: Instance, name: string, size: UDim2, position: UDim2): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Size = size
+	b.Position = position
+	b.AutoButtonColor = true
+	b.BackgroundColor3 = BUY_COLOR
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 15
+	corner(b, 8)
+	b.Parent = parent
+	return b
+end
+
+local function meltwater(): number
+	local value = player:GetAttribute("Meltwater")
+	return if type(value) == "number" then value else 0
+end
+
+local function attrNumber(name: string, default: number): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else default
+end
+
+local function trimmed(n: number): string
+	local s = string.format("%.2f", n)
+	s = string.gsub(string.gsub(s, "0+$", ""), "%.$", "")
+	return s
+end
+
+local function formatValue(upgradeId: string, value: number): string
+	return (if MULTIPLIERS[upgradeId] then "x" else "") .. trimmed(value)
+end
+
+-- Runs a purchase remote without blocking the UI; shows the reason if the server says no.
+local function invoke(remoteName: string, id: string)
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(remoteName) :: RemoteFunction
+		local ok, why = remote:InvokeServer(id)
+		if not ok and type(why) == "string" then
+			NotificationController.Show(why)
+		end
+	end)
+end
+
+local function setBuy(b: TextButton, label: string, price: number?, enabled: boolean)
+	if price then
+		b.Text = `{label}\n{Format.Short(price)}`
+	else
+		b.Text = label
+	end
+	b.BackgroundColor3 = if enabled then BUY_COLOR else DISABLED_COLOR
+end
+
+local function makeRow(list: ScrollingFrame, order: number, height: number): Frame
+	local row = Instance.new("Frame")
+	row.Name = "Row"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, 0, 0, height)
+	row.BackgroundColor3 = ROW_COLOR
+	corner(row, 10)
+	row.Parent = list
+	return row
+end
+
+local function buildUpgradeRow(list: ScrollingFrame, upgrade: UpgradeConfig.Upgrade)
+	local row = makeRow(list, upgrade.Order, 76)
+	local title = text(row, "Title", UDim2.new(1, -130, 0, 22), UDim2.fromOffset(10, 6), 17, Color3.new(1, 1, 1))
+	local desc = text(row, "Desc", UDim2.new(1, -130, 0, 18), UDim2.fromOffset(10, 28), 13, TEXT_DIM)
+	desc.Text = upgrade.Description
+	local values = text(row, "Values", UDim2.new(1, -130, 0, 20), UDim2.fromOffset(10, 48), 15, Color3.fromRGB(150, 230, 190))
+	local buy = button(row, "Buy", UDim2.fromOffset(110, 56), UDim2.new(1, -120, 0.5, -28))
+
+	buy.Activated:Connect(function()
+		invoke("BuyUpgrade", upgrade.Id)
+	end)
+
+	table.insert(rowUpdaters, function()
+		local level = attrNumber("Upgrade_" .. upgrade.Id, 0)
+		title.Text = `{upgrade.DisplayName}  Lv {level}/{upgrade.MaxLevel}`
+		local cost = UpgradeConfig.GetCost(upgrade.Id, level)
+		if cost then
+			local now = UpgradeConfig.GetValue(upgrade.Id, level)
+			local nextValue = UpgradeConfig.GetValue(upgrade.Id, level + 1)
+			values.Text = `{formatValue(upgrade.Id, now)}  >  {formatValue(upgrade.Id, nextValue)}`
+			setBuy(buy, "Buy", cost, meltwater() >= cost)
+		else
+			values.Text = formatValue(upgrade.Id, UpgradeConfig.GetValue(upgrade.Id, level))
+			setBuy(buy, "Max", nil, false)
+		end
+	end)
+end
+
+local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
+	local row = makeRow(list, tool.Order, 96)
+	local title = text(row, "Title", UDim2.new(1, -130, 0, 22), UDim2.fromOffset(10, 6), 17, Color3.new(1, 1, 1))
+	local stats = text(row, "Stats", UDim2.new(1, -130, 0, 36), UDim2.fromOffset(10, 30), 13, TEXT_DIM)
+	stats.TextWrapped = true
+	stats.TextYAlignment = Enum.TextYAlignment.Top
+	local main = button(row, "Main", UDim2.fromOffset(110, 42), UDim2.new(1, -120, 0, 6))
+	local equip = button(row, "Equip", UDim2.fromOffset(110, 34), UDim2.new(1, -120, 0, 54))
+	equip.BackgroundColor3 = EQUIP_COLOR
+
+	main.Activated:Connect(function()
+		if attrNumber("ToolLevel_" .. tool.Id, 0) > 0 then
+			invoke("LevelUpTool", tool.Id)
+		else
+			invoke("BuyTool", tool.Id)
+		end
+	end)
+	equip.Activated:Connect(function()
+		if player:GetAttribute("EquippedTool") ~= tool.Id then
+			(ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("EquipTool") :: RemoteEvent):FireServer(tool.Id)
+		end
+	end)
+
+	table.insert(rowUpdaters, function()
+		local level = attrNumber("ToolLevel_" .. tool.Id, 0)
+		local shownLevel = math.max(level, 1)
+		local damage = ToolConfig.GetDamage(tool.Id, shownLevel)
+		stats.Text = `Damage {trimmed(damage)}  ·  {tool.HitsPerSecond} hits/s  ·  Range {tool.Range}`
+		if level > 0 then
+			title.Text = `{tool.DisplayName}  Lv {level}/{ToolConfig.MaxLevel}`
+			local cost = ToolConfig.GetLevelCost(tool.Id, level)
+			if cost then
+				setBuy(main, "Level up", cost, meltwater() >= cost)
+			else
+				setBuy(main, "Max", nil, false)
+			end
+			local equipped = player:GetAttribute("EquippedTool") == tool.Id
+			equip.Visible = true
+			equip.Text = if equipped then "Equipped" else "Equip"
+			equip.BackgroundColor3 = if equipped then DISABLED_COLOR else EQUIP_COLOR
+		else
+			title.Text = tool.DisplayName
+			setBuy(main, "Buy", tool.Price, meltwater() >= tool.Price)
+			equip.Visible = false
+		end
+	end)
+end
+
+local function refresh()
+	for _, update in rowUpdaters do
+		update()
+	end
+	for name, b in tabButtons do
+		b.BackgroundColor3 = if name == activeTab then TAB_ON else TAB_OFF
+		lists[name].Visible = name == activeTab
+	end
+end
+
+-- Coalesces bursts of attribute changes into one refresh, and only while the shop is open.
+local function requestRefresh()
+	if refreshPending or not panel.Visible then
+		return
+	end
+	refreshPending = true
+	task.defer(function()
+		refreshPending = false
+		refresh()
+	end)
+end
+
+local function setOpen(open: boolean)
+	panel.Visible = open
+	if open then
+		refresh()
+	end
+end
+
+local function makeList(name: string, parent: Instance): ScrollingFrame
+	local list = Instance.new("ScrollingFrame")
+	list.Name = name
+	list.Size = UDim2.new(1, 0, 1, -92)
+	list.Position = UDim2.fromOffset(0, 92)
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.ScrollBarThickness = 6
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = list
+	local pad = Instance.new("UIPadding")
+	pad.PaddingRight = UDim.new(0, 10) -- room for the scroll bar
+	pad.Parent = list
+	list.Parent = parent
+	return list
+end
+
+local function buildInput(openButton: GuiButton)
+	local inputs = ReplicatedStorage:FindFirstChild("Inputs") or Instance.new("Folder")
+	inputs.Name = "Inputs"
+	inputs.Parent = ReplicatedStorage
+
+	local context = Instance.new("InputContext")
+	context.Name = "ShopContext"
+	local toggle = Instance.new("InputAction")
+	toggle.Name = "ToggleShop"
+	toggle.Type = Enum.InputActionType.Bool
+	local key = Instance.new("InputBinding")
+	key.Name = "KeyboardBinding"
+	key.KeyCode = Enum.KeyCode.B
+	key.Parent = toggle
+	toggle.Parent = context
+	context.Parent = inputs
+
+	toggle.Pressed:Connect(function()
+		setOpen(not panel.Visible)
+	end)
+	openButton.Activated:Connect(function()
+		setOpen(not panel.Visible)
+	end)
+end
+
+function ShopController.Start()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "Shop"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- Open button: left edge, middle of the screen, clear of the HUD and the touch melt buttons.
+	local openButton = Instance.new("TextButton")
+	openButton.Name = "OpenShop"
+	openButton.AnchorPoint = Vector2.new(0, 0.5)
+	openButton.Position = UDim2.new(0, 12, 0.5, 0)
+	openButton.Size = UDim2.fromOffset(72, 48)
+	openButton.BackgroundColor3 = Color3.fromRGB(255, 140, 50)
+	openButton.Text = "Shop"
+	openButton.TextColor3 = Color3.new(1, 1, 1)
+	openButton.Font = Enum.Font.GothamBold
+	openButton.TextSize = 18
+	corner(openButton, 12)
+	openButton.Parent = gui
+
+	-- The panel: up to 460x440, otherwise 92% of the screen.
+	panel = Instance.new("Frame")
+	panel.Name = "Panel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromScale(0.92, 0.92)
+	panel.BackgroundColor3 = PANEL_COLOR
+	panel.Visible = false
+	corner(panel, 14)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(460, 440)
+	limit.Parent = panel
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 10)
+	pad.PaddingBottom = UDim.new(0, 10)
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.Parent = panel
+	panel.Parent = gui
+
+	local header = text(panel, "Title", UDim2.new(1, -60, 0, 30), UDim2.fromOffset(0, 0), 22, Color3.new(1, 1, 1))
+	header.Text = "Shop"
+	local wallet = text(panel, "Wallet", UDim2.new(1, -60, 0, 20), UDim2.fromOffset(0, 30), 16, Color3.fromRGB(90, 190, 255))
+	local closeButton = button(panel, "Close", UDim2.fromOffset(44, 44), UDim2.new(1, -44, 0, 0))
+	closeButton.Text = "X"
+	closeButton.TextSize = 20
+	closeButton.BackgroundColor3 = Color3.fromRGB(200, 70, 60)
+	closeButton.Activated:Connect(function()
+		setOpen(false)
+	end)
+
+	-- Tabs
+	for i, name in { "Upgrades", "Tools" } do
+		local tab = button(panel, name .. "Tab", UDim2.new(0.5, -4, 0, 34), UDim2.new((i - 1) * 0.5, if i == 1 then 0 else 4, 0, 54))
+		tab.Text = name
+		tab.TextSize = 17
+		tab.Activated:Connect(function()
+			activeTab = name
+			refresh()
+		end)
+		tabButtons[name] = tab
+		lists[name] = makeList(name .. "List", panel)
+	end
+
+	local upgrades: { UpgradeConfig.Upgrade } = {}
+	for _, upgrade in UpgradeConfig.Upgrades do
+		table.insert(upgrades, upgrade)
+	end
+	table.sort(upgrades, function(a, b)
+		return a.Order < b.Order
+	end)
+	for _, upgrade in upgrades do
+		buildUpgradeRow(lists.Upgrades, upgrade)
+	end
+	local tools: { ToolConfig.Tool } = {}
+	for _, tool in ToolConfig.Tools do
+		table.insert(tools, tool)
+	end
+	table.sort(tools, function(a, b)
+		return a.Order < b.Order
+	end)
+	for _, tool in tools do
+		buildToolRow(lists.Tools, tool)
+	end
+
+	table.insert(rowUpdaters, function()
+		wallet.Text = `Meltwater: {Format.Short(meltwater())}`
+	end)
+
+	player.AttributeChanged:Connect(requestRefresh)
+	buildInput(openButton)
+end
+
+return ShopController

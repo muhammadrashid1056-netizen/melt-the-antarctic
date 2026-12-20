@@ -11,6 +11,7 @@ local HudController = require(Controllers:WaitForChild("HudController"))
 local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsController"))
 local NotificationController = require(Controllers:WaitForChild("NotificationController"))
 local ShardController = require(Controllers:WaitForChild("ShardController"))
+local ShopController = require(Controllers:WaitForChild("ShopController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
@@ -28,5 +29,6 @@ if not player:GetAttribute("DataLoaded") then
 end
 ToolController.Start()
 BackpackController.Start()
+ShopController.Start()
 
 print(`[{GameInfo.Name}] Game client started.`)

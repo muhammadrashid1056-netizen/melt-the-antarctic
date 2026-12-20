@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.4 · 2026-12-21 · Milestone 3: shop UI
+- **Added:** ShopController, a phone-first shop with placeholder looks. A "Shop" button on the left edge (or the B key) opens a panel with an Upgrades tab (level, current > next value, price, Buy) and a Tools tab (Buy, Level up, Equip). Buttons grey out when you can't afford them or the item is maxed. Refusals from the server show as a banner.
+- **Design:** The art and button style pass for the shop waits for milestone 8, like the rest of the UI.
+
 ## 0.3.3 · 2026-12-21 · Milestone 3: tool levels
 - **Added:** `LevelUpTool(toolId)` remote in ToolService. The server checks that you own the tool, it isn't at max level (10) and you can pay, then spends Meltwater, raises the level and saves at once. Higher levels already add damage when melting.
 - **Added:** `ToolLevel_<Id>` player attributes (0 = not owned) for the shop.
