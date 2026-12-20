@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.3 · 2026-12-21 · Milestone 3: tool levels
+- **Added:** `LevelUpTool(toolId)` remote in ToolService. The server checks that you own the tool, it isn't at max level (10) and you can pay, then spends Meltwater, raises the level and saves at once. Higher levels already add damage when melting.
+- **Added:** `ToolLevel_<Id>` player attributes (0 = not owned) for the shop.
+
 ## 0.3.2 · 2026-12-21 · Milestone 3: Server Authority and Move Speed
 - **Changed:** Server Authority is on for the Game place (`Workspace.AuthorityMode = Server`). This also turns on StreamingEnabled and the other Server Authority prerequisites. Saved to Roblox, not published.
 - **Added:** `MoveSpeedSimulation` (shared) and MovementService (server). The Move Speed upgrade now sets the Character Controller Library's `BaseMoveSpeed`, predicted on the client and authoritative on the server. A speed hack can't beat it.

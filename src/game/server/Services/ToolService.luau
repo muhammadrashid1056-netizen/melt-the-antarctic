@@ -4,8 +4,10 @@
 -- Remotes:
 --   EquipTool(toolId)            RemoteEvent. Equips an owned tool.
 --   BuyTool(toolId) -> ok, why   RemoteFunction. Buys a tool with Meltwater and equips it.
--- Player attributes (replicated, read by the client tool):
+--   LevelUpTool(toolId) -> ok, why  RemoteFunction. Buys the next level of an owned tool.
+-- Player attributes (replicated, read by the client tool and the shop):
 --   EquippedTool: string         OwnedTools: string, comma-separated
+--   ToolLevel_<Id>: number       level of each tool (0 = not owned)
 --
 -- The model in the hand is ServerStorage.ToolModels[toolId] if it exists (a Model with a PrimaryPart
 -- and an Attachment named "Tip" where the flame comes out), else a simple placeholder.
@@ -25,7 +27,9 @@ type PlayerData = DataConfig.PlayerData
 local ToolService = {}
 
 local MODEL_NAME = "EquippedTool"
+local LEVEL_UP_COOLDOWN = 0.15 -- seconds between level-ups per player, against remote spam
 local lastSwitchAt: { [Player]: number } = {}
+local lastLevelUpAt: { [Player]: number } = {}
 
 -- Zone progression arrives in milestone 3; until then every player has reached Zone 1.
 local function getHighestZone(_data: PlayerData): number
@@ -131,9 +135,17 @@ local function attachModel(player: Player, toolId: string)
 	model.Parent = character
 end
 
+-- ToolLevel_<Id> = level (0 = not owned) for every tool, for the shop.
+local function publishLevels(player: Player, data: PlayerData)
+	for toolId in ToolConfig.Tools do
+		player:SetAttribute("ToolLevel_" .. toolId, data.Tools.Levels[toolId] or 0)
+	end
+end
+
 local function publish(player: Player, data: PlayerData)
 	player:SetAttribute("EquippedTool", data.Tools.Equipped)
 	player:SetAttribute("OwnedTools", table.concat(ownedToolIds(data), ","))
+	publishLevels(player, data)
 	attachModel(player, data.Tools.Equipped)
 end
 
@@ -192,6 +204,38 @@ local function onBuyTool(player: Player, toolId: unknown): (boolean, string?)
 	return true, nil
 end
 
+local function onLevelUpTool(player: Player, toolId: unknown): (boolean, string?)
+	if type(toolId) ~= "string" or not ToolConfig.Tools[toolId] then
+		return false, "Unknown tool"
+	end
+	local now = os.clock()
+	local last = lastLevelUpAt[player]
+	if last and now - last < LEVEL_UP_COOLDOWN then
+		return false, "Too fast"
+	end
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	if not data then
+		return false, "Still loading"
+	end
+	local level = data.Tools.Levels[toolId]
+	if not level then
+		return false, "You don't own this tool"
+	end
+	local cost = ToolConfig.GetLevelCost(toolId, level)
+	if not cost then
+		return false, "Max level"
+	end
+	if not CurrencyService.Spend(player, cost) then
+		return false, "Not enough Meltwater"
+	end
+
+	lastLevelUpAt[player] = now
+	data.Tools.Levels[toolId] = level + 1
+	publishLevels(player, data)
+	task.spawn(DataService.SaveNow, player) -- purchases are saved straight away
+	return true, nil
+end
+
 -- Public API ----------------------------------------------------------------
 
 -- The tool the player is holding, or nil before their data loads.
@@ -203,6 +247,7 @@ end
 function ToolService.Start()
 	Remotes.Event("EquipTool").OnServerEvent:Connect(onEquipTool)
 	Remotes.Function("BuyTool").OnServerInvoke = onBuyTool
+	Remotes.Function("LevelUpTool").OnServerInvoke = onLevelUpTool
 
 	DataService.OnPlayerReady(function(player, data)
 		-- A save from an older version could point at a tool that no longer exists.
@@ -222,6 +267,7 @@ function ToolService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastSwitchAt[player] = nil
+		lastLevelUpAt[player] = nil
 	end)
 end
 
