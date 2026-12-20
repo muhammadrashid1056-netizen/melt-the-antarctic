@@ -6,6 +6,14 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.2.7 · 2026-12-20 · Milestone 2: selling at the deposit
+- **Added:** DepositService. Each zone has a base deposit pad beside the spawn; standing on it sells your whole backpack. The server checks who is on a pad 4 times a second, with a 1-second cooldown. Price per shard = shard value × zone multiplier × refreeze boost (+50% per refreeze). Uses `ServerStorage.DepositModel` if it exists, else a placeholder pad with a "SELL SHARDS" sign. Deposits are a list, ready for placeable deposits in milestone 3.
+- **Added:** CurrencyService, the one place Meltwater changes (`Add`, `Spend`), keeping the `Meltwater` player attribute up to date. `Stats.ShardsSold` and `Stats.MeltwaterEarned` now count.
+- **Added:** A green "Sold N shards for N Meltwater" banner after each sale, through the `Sold` remote.
+- **Added:** EconomyConfig: refreeze sell bonus, deposit radius, timings and base deposit positions.
+- **Changed:** ToolService spends Meltwater through CurrencyService.
+- **Fixed:** The placeholder deposit no longer comes out rotated 90°.
+
 ## 0.2.6 · 2026-12-20 · Milestone 2: Backpack full message
 - **Added:** Client NotificationController: banners at the top centre of the screen, either timed (`Show`) or pinned until removed (`Pin`/`Unpin`), sized for phones first.
 - **Added:** BackpackController pins "Backpack full! Sell your shards at the deposit." while the backpack is full, and removes it when there's room again.

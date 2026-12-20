@@ -16,6 +16,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -181,11 +182,10 @@ local function onBuyTool(player: Player, toolId: unknown): (boolean, string?)
 	if getHighestZone(data) < tool.UnlockZone then
 		return false, `Reach Zone {tool.UnlockZone} first`
 	end
-	if data.Meltwater < tool.Price then
+	if not CurrencyService.Spend(player, tool.Price) then
 		return false, "Not enough Meltwater"
 	end
 
-	data.Meltwater -= tool.Price
 	data.Tools.Levels[toolId] = 1
 	equip(player, data, toolId)
 	task.spawn(DataService.SaveNow, player) -- purchases are saved straight away
