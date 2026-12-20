@@ -17,7 +17,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 ### Tasks
 - [x] Open this folder in Claude Code and confirm it reads CLAUDE.md
 - [x] Config modules: ZoneConfig (Zone 1), ToolConfig (Lighter, Blowtorch), ShardConfig, UpgradeConfig (start values)
-- [x] DataService: load and save per player (`User_` .. UserId), autosave, save on leave, starts on Presence Connected _(real saves untested until Studio API access is on; covered by the Playtest task)_
+- [x] DataService: load and save per player (`User_` .. UserId), autosave, save on leave, starts on Presence Connected
 - [ ] Zone 1 ice field: a grid of ice blocks with HP attributes, plus a template so the zone can reset
 - [ ] IceService: the server applies melt damage (checking range and fire rate), breaks blocks and updates the shared melt bar
 - [ ] ToolService plus the client tool: Lighter and Blowtorch with aim, input (Input Action System) and melt effects
@@ -40,3 +40,4 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-20 · Planning done (game design document). Project scaffold created.
 - 2026-12-20 · Milestone 1 done: Rokit, Rojo, Git and GitHub set up. Lobby and Game places created, and both sync from the repo.
 - 2026-12-20 · Milestone 2 started: ZoneConfig, ToolConfig, ShardConfig, UpgradeConfig, DataConfig and DataService (session lock, autosave, Presence-gated ready). Loads in Studio with the unsaved fallback; turn on Studio API access to test real saves.
+- 2026-12-20 · Studio API access on. Tested a real save: changed data, stopped (saved on shutdown and on leave, lock released, userIds set), rejoined and got it back. Test values reset. Cross-server locking is untested, because every Studio server uses the same "Studio" id; test it with the party teleport in milestone 4.

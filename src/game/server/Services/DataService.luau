@@ -309,6 +309,8 @@ local function onClose()
 	end
 	if pending > 0 then
 		warn(`[DataService] {pending} save(s) did not finish before shutdown`)
+	elseif next(profiles) then
+		log("Saved all players on shutdown")
 	end
 end
 
