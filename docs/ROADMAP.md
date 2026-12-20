@@ -8,8 +8,8 @@ Full design: [Game design document](https://claude.ai/artifact/AftBCRTkUXAn7ZVNY
 
 | # | Milestone | Status | Est. sessions |
 |---|-----------|--------|---------------|
-| 1 | Setup | 🟨 | 1 |
-| 2 | Core melt and inventory | ⬜ | 3–4 |
+| 1 | Setup | ✅ | 1 |
+| 2 | Core melt and inventory | 🟨 | 3–4 |
 | 3 | Upgrades and progression | ⬜ | 2–3 |
 | 4 | Lobby and parties | ⬜ | 2–3 |
 | 5 | Pets | ⬜ | 2 |

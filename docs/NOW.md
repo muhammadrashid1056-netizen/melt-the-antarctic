@@ -10,19 +10,24 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ---
 
-## Active milestone: 1 · Setup
+## Active milestone: 2 · Core melt and inventory
+
+**Done when:** you can melt Zone 1 ice, collect shards, sell them at the base deposit and rejoin without losing progress.
 
 ### Tasks
-- [x] Project folder and Rojo project files (Lobby and Game)
-- [x] Starter scripts and shared config
-- [x] Docs: ROADMAP, NOW, CHANGELOG, CLAUDE.md
-- [ ] Install Git
-- [ ] Install Rokit, then Rojo (`rokit add rojo-rbx/rojo`)
-- [ ] Install the Rojo Studio plugin (`rojo plugin install`)
-- [ ] Publish the experience: Lobby as the start place, Game as the second place
-- [ ] Connect Rojo to both places and see the "Rojo sync works!" message
-- [ ] `git init`, first commit, push to a private GitHub repo
-- [ ] Open the project folder in Claude Code and confirm it reads CLAUDE.md
+- [ ] Open this folder in Claude Code and confirm it reads CLAUDE.md
+- [ ] Config modules: ZoneConfig (Zone 1), ToolConfig (Lighter, Blowtorch), ShardConfig, UpgradeConfig (start values)
+- [ ] DataService: load and save per player (`User_` .. UserId), autosave, save on leave, starts on Presence Connected
+- [ ] Zone 1 ice field: a grid of ice blocks with HP attributes, plus a template so the zone can reset
+- [ ] IceService: the server applies melt damage (checking range and fire rate), breaks blocks and updates the shared melt bar
+- [ ] ToolService plus the client tool: Lighter and Blowtorch with aim, input (Input Action System) and melt effects
+- [ ] Shard drops and auto-pickup within Pickup Range (the server checks, the client plays the flying effect)
+- [ ] InventoryService: backpack size, and a "Backpack full" message
+- [ ] DepositService: the base deposit sells shards for Meltwater
+- [ ] Basic HUD: Meltwater, backpack fill, zone melt %
+- [ ] Zone reset at 100% (placeholder for the zone event)
+- [ ] Playtest: melt, collect, sell, leave, rejoin, and check the save
+- [ ] Mobile check in Studio's device emulator
 
 ### Change requests (inbox)
 <!-- Add new ideas or changes here as: - YYYY-MM-DD · what · why -->
@@ -33,3 +38,4 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ### Session log
 - 2026-12-20 · Planning done (game design document). Project scaffold created.
+- 2026-12-20 · Milestone 1 done: Rokit, Rojo, Git and GitHub set up. Lobby and Game places created, and both sync from the repo.
