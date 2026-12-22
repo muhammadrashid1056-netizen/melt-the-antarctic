@@ -1,0 +1,22 @@
+--!strict
+-- Credits for third-party models used in the map (free Creator Store assets). Shown by CreditsController and
+-- listed in docs/CREDITS.md. Add a line here whenever a new asset goes into the map.
+
+export type Credit = { Asset: string, Creator: string, AssetId: number }
+
+local CreditsConfig = {}
+
+CreditsConfig.Credits = {
+	{ Asset = "Arctic Snowy Pine", Creator = "SpartanXGeneral", AssetId = 126924817990568 },
+	{ Asset = "Ice Pillar", Creator = "cube3D", AssetId = 83645994499767 },
+	{ Asset = "Ice Platform", Creator = "cube3D", AssetId = 137509621384173 },
+	{ Asset = "Ice Cave Entrance", Creator = "cube3D", AssetId = 108938727946471 },
+	{ Asset = "Jagged Ice Rock", Creator = "DevCrispy", AssetId = 139945743433812 },
+	{ Asset = "Ice Rocks Icebergs", Creator = "Festivereinhard2", AssetId = 81944483550561 },
+	{ Asset = "Tree Dead Snow Winter", Creator = "blutzer", AssetId = 12796081586 },
+	{ Asset = "Igloo", Creator = "fff6ry", AssetId = 104794691089153 },
+	{ Asset = "Cute Snowman", Creator = "seG1as", AssetId = 11960475174 },
+	{ Asset = "Snow Pile", Creator = "GabeLikesCheese_1", AssetId = 8315821848 },
+} :: { Credit }
+
+return CreditsConfig

@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.10 · 2026-12-23 · Milestone 6: the ice world
+- **Added:** an ice-world map: snow ground with a different surface per zone, a ring of ice mountains, and richer scenery in all four zones (10 free Creator Store models). A sky and lighting mood per zone that blends as you walk, a Credits panel and `docs/CREDITS.md`, and an automatic Low Performance mode for weak phones.
+
+## 0.6.9 · 2026-12-23 · Milestone 6: zone scenery
+- **Added:** pines beside Zone 2, ice pillars beside Zones 3 and 4 (two free Creator Store models, scripts removed). Saved in the Game place, not in Git.
+
 ## 0.6.8 · 2026-12-23 · Milestone 6: zone hazards
 - **Added:** falling icicles in Zone 2, thin-ice patches in Zone 3 and crevasses in Zone 4. A hit only slows you for a few seconds. Placeholder looks.
 
