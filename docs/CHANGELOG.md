@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.8 · 2026-12-22 · Milestone 3: balance pass
+- **Changed:** Zone 1 blocks drop 4 shards instead of 2 (`ShardsPerHp` 0.4). Zone 2 sells at 12x instead of 6x, so it pays about 9x Zone 1 per HP.
+- **Why:** a fresh save took about 35 minutes (modelled) to afford the 2,500 gate; it is now about 17, inside the design's 10 to 20 minutes.
+- **Not changed:** gate price, tool and upgrade prices. The playtest task times it for real.
+
 ## 0.3.7 · 2026-12-22 · Milestone 3: Refreeze
 - **Added:** RefreezeService and a Refreeze tab in the shop. After unlocking Zone 2 you can refreeze: Meltwater, tools and zone unlocks reset, upgrades are kept, and every refreeze adds +50% to sell value for good. It takes two steps (Refreeze, then Confirm refreeze); the server checks both and the confirm expires after 15 seconds.
 - **Added:** `ToolService.Reset` and `ZoneAccessService.Reset`.
