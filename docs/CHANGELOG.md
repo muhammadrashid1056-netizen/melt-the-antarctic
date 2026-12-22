@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.3 · 2026-12-22 · Milestone 6: Plasma Drill and Lava Cannon
+- **Added:** the Plasma Drill (bores through a line of blocks behind the target at 75%) and the Lava Cannon (huge 16-stud blast at 60%), both Zone 4 tools. Piercing is done on the server.
+- **Not yet:** Thermite grenades.
+
 ## 0.6.2 · 2026-12-22 · Milestone 6: Solar Lens and Flamethrower
 - **Added:** the Solar Lens (long range, 60 HP/s, unlocked at Zone 2) and the Flamethrower (600 HP/s, also burns neighbouring blocks at half power within 9 studs, unlocked at Zone 3). Tools can now have a splash; it is done on the server.
 - **Changed:** pets and tools now share one damage and break routine in `IceService`.

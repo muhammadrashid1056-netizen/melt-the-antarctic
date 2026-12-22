@@ -16,6 +16,8 @@ export type Tool = {
 	BeamWidth: number, -- studs, client melt effect
 	SplashRadius: number?, -- studs: other blocks whose centre is this close to the hit block also take damage
 	SplashFactor: number?, -- their damage as a fraction of the hit's (0 to 1)
+	PierceLength: number?, -- studs: blocks in a straight line behind the hit block (from the character) also take damage
+	PierceFactor: number?, -- their damage as a fraction of the hit's (0 to 1)
 }
 
 local ToolConfig = {}
@@ -87,6 +89,40 @@ ToolConfig.Tools = {
 		BeamWidth = 1.4,
 		SplashRadius = 9,
 		SplashFactor = 0.5,
+	},
+	-- Tier 5: bores through a line of blocks. Zone 4 tool. 600 x 8 = 4,800 HP/s on the target and 75% on every block
+	-- in the 14 studs behind it, in a line from the character.
+	PlasmaDrill = {
+		Id = "PlasmaDrill",
+		DisplayName = "Plasma Drill",
+		Tier = 5,
+		Damage = 600,
+		HitsPerSecond = 8,
+		Range = 22,
+		Price = 10000000,
+		UnlockZone = 4,
+		Order = 5,
+		FlameColor = Color3.fromRGB(190, 90, 255),
+		BeamWidth = 1.2,
+		PierceLength = 14,
+		PierceFactor = 0.75,
+	},
+	-- Tier 6: slow, huge blast. Zone 4 tool. 800 x 3 = 2,400 HP/s on the target and 60% on every block within
+	-- 16 studs of it.
+	LavaCannon = {
+		Id = "LavaCannon",
+		DisplayName = "Lava Cannon",
+		Tier = 6,
+		Damage = 800,
+		HitsPerSecond = 3,
+		Range = 40,
+		Price = 100000000,
+		UnlockZone = 4,
+		Order = 6,
+		FlameColor = Color3.fromRGB(255, 60, 20),
+		BeamWidth = 2.2,
+		SplashRadius = 16,
+		SplashFactor = 0.6,
 	},
 } :: { [string]: Tool }
 

@@ -130,6 +130,30 @@ local function splash(player: Player, zoneId: number, center: Vector3, source: B
 	end
 end
 
+-- Tools with a PierceLength also hit the blocks of the zone in a straight line behind the hit block, seen from the
+-- character (flat, ignoring height): a block counts if its centre is past the hit block's centre, within
+-- PierceLength studs of it along that line, and no more than half a block width off the line.
+local function pierce(player: Player, zoneId: number, origin: Vector3, center: Vector3, source: BasePart, damage: number, length: number, halfWidth: number)
+	local ice = ZoneService.GetIceFolder(zoneId)
+	local flat = Vector3.new(center.X - origin.X, 0, center.Z - origin.Z)
+	if not ice or flat.Magnitude < 0.01 then
+		return
+	end
+	local direction = flat.Unit
+	for _, other in ice:GetChildren() do
+		if other ~= source and other:IsA("BasePart") then
+			local offset = other.Position - center
+			local along = offset.X * direction.X + offset.Z * direction.Z
+			if along > 0 and along <= length then
+				local sideways = math.abs(offset.X * direction.Z - offset.Z * direction.X)
+				if sideways <= halfWidth then
+					applyDamage(player, other, zoneId, damage)
+				end
+			end
+		end
+	end
+end
+
 local function onMeltBlock(player: Player, block: unknown)
 	-- Never trust remote arguments: check the type first.
 	if typeof(block) ~= "Instance" or not (block :: Instance):IsA("BasePart") then
@@ -190,6 +214,9 @@ local function onMeltBlock(player: Player, block: unknown)
 	applyDamage(player, part, zoneId, damage)
 	if tool.SplashRadius and tool.SplashFactor then
 		splash(player, zoneId, center, part, damage * tool.SplashFactor, tool.SplashRadius)
+	end
+	if tool.PierceLength and tool.PierceFactor then
+		pierce(player, zoneId, root.Position, center, part, damage * tool.PierceFactor, tool.PierceLength, part.Size.X / 2)
 	end
 end
 

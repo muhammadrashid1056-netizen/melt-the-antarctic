@@ -63,6 +63,14 @@ local function buildPlaceholder(toolId: string): Model
 		handle.Size = Vector3.new(0.9, 0.9, 0.25) -- a thin disc held up, facing forward
 		handle.Color = Color3.fromRGB(255, 220, 90)
 		handle.Material = Enum.Material.Glass
+	elseif toolId == "PlasmaDrill" then
+		handle.Size = Vector3.new(0.4, 0.4, 1.6)
+		handle.Color = Color3.fromRGB(150, 80, 220)
+		handle.Material = Enum.Material.Neon
+	elseif toolId == "LavaCannon" then
+		handle.Size = Vector3.new(0.8, 0.8, 2.2)
+		handle.Color = Color3.fromRGB(60, 40, 35)
+		handle.Material = Enum.Material.Slate
 	elseif toolId == "Flamethrower" then
 		handle.Size = Vector3.new(0.5, 0.5, 1.8)
 		handle.Color = Color3.fromRGB(190, 60, 30)
