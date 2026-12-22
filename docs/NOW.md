@@ -10,25 +10,17 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ---
 
-## Active milestone: none (milestone 3 closed 2026-12-22; milestone 4, Lobby and parties, is next)
+## Active milestone: 4 · Lobby and parties
 
-Milestone 3 "Upgrades and progression" is done: Zone 2 unlocks through normal play and the upgrades, tool levels, shop, deposits and Refreeze all work. Its playtest was deferred (see Parked). At the next session, load milestone 4's tasks here with the user.
-
-### Milestone 3 (closed)
-
-**Done when:** Zone 2 can be unlocked by normal play, and upgrades feel meaningful.
+**Done when:** two friends can launch together into a private map.
 
 ### Tasks
-- [x] Triage the Server Authority change request below: **Do now** (see the next task)
-- [x] Movement for Move Speed: Server Authority is on (Workspace.AuthorityMode = Server) with the Character Controller Library; Move Speed upgrade drives ControllerManager.BaseMoveSpeed through a shared simulation
-- [x] UpgradeService: buy the 6 upgrades with Meltwater (server-checked, saved). Mining Yield, Melt Power, Backpack Size and Pickup Range are applied. Move Speed applies in the movement task; Deposit Slots in Placeable deposits
-- [x] Tool levels: level up an owned tool with Meltwater (LevelUpTool remote; damage already scales with level in IceService)
-- [x] Shop UI: upgrades and tools, phone first, with prices and current values (placeholder looks; phone portrait and a real touch device still to check in the final mobile check)
-- [x] Placeable deposits: place extra deposits up to your Deposit Slots (shared: anyone can sell at them; not saved)
-- [x] Zone 2 config and the gate: Zone 2 opens through normal play (Frozen Forest, gate costs 2,500 Meltwater; price and numbers are start values for the balance pass)
-- [x] Refreeze (rebirth): reset progress for a permanent sell boost, with a confirm step (needs Zone 2 unlocked; keeps upgrades; +50% sell per refreeze)
-- [x] Balance pass: time from a fresh save to unlocking Zone 2 (done on paper; real-play check comes in the playtest task)
-- [x] Playtest: fresh save to Zone 2, and a mobile check of the shop (DEFERRED by the user's call on 2026-12-22; moved to Parked)
+- [x] Party pads and party state (Lobby): pads of 1 to 8, host, Open or Friends only, kick, 10-second full-pad countdown, Start early (placeholder looks)
+- [ ] Teleport to a reserved server: one `TeleportService:TeleportAsync` call with a ReservedServerId and every member; registers with `PartyService.OnLaunch`; the Game place accepts the arrival
+- [ ] Reconnect: each game server records its reserved server ID per party, so a player who disconnects can rejoin from the Lobby
+- [ ] Roblox Party grouping: players with the same `Player.PartyId` are put on the same pad (SocialService)
+- [ ] Party size in the Game place: ice HP and event timers scale with party size (`PartyHpScale` already in ZoneConfig)
+- [ ] Playtest: two players (Studio Server and Clients, Party Simulator) launch into a private map; also covers the untested multi-player pad rules
 
 ### Change requests (inbox)
 <!-- Add new ideas or changes here as: - YYYY-MM-DD · what · why -->
@@ -64,3 +56,4 @@ Milestone 3 "Upgrades and progression" is done: Zone 2 unlocks through normal pl
 - 2026-12-21 · Zone 2 and the gate. ZoneConfig Zone 2 "Frozen Forest" (16×16 blocks, 90 HP, 9 BlueIce shards per block, sell multiplier 6, field at z=320, its base deposit at z=230) with GatePrice 2,500 and GatePosition. New ZoneAccessService: `HighestZone` in the save (DataConfig) and as a player attribute; a placeholder arch gate with a pedestal and ProximityPrompt ("Unlock", hold E) that spends Meltwater on the server and saves at once; IceService refuses hits in a locked zone (throttled "locked" banner). ToolService now uses HighestZone for tool unlock zones. New `Notice` remote and NoticeController show server messages as banners. The HUD melt bar now follows the nearest zone. Fixed an exploit before it existed: a shard now sells for the multiplier of the zone that drops it, wherever it's sold, so Zone 1 shards sold at a Zone 2 deposit gain nothing. Tested: locked melt refused with a banner and the block untouched; with 2,430 Meltwater the gate said "Not enough"; with 3,430 it unlocked (930 left, HighestZone 2); melting then hurt the block (90 → 75 in 5 Blowtorch hits); 20 Ice + 20 BlueIce sold for exactly 380. Not tested: touch on the gate prompt, walking the whole route on a phone, two players. Temporary test and reset lines removed; save reset after. Note: the first prompt sat on the arch's beam at y=15 and never showed; it now sits on a pedestal at chest height.
 - 2026-12-21 · Workspace.PlayerScriptsUseInputActionSystem is Enabled (done by the user). Decision: systems first with placeholder looks; the art and button style pass waits for milestone 8.
 - 2026-12-22 · Milestone 3 closed. The playtest and mobile check were deferred by the user's call (see Parked).
+- 2026-12-22 · Milestone 4 started: party pads. New `PartyConfig` (shared), Lobby `PartyService` (pads 1 to 8 built in a row at z=45 from config, server-polled standing detection, host, Open or Friends only via `IsFriendsWith`, kick that bars rejoining until the pad empties, host handover, 10 s countdown when full, Start early, `OnLaunch` hook for the teleport task), a lobby copy of `Remotes`, and `PartyController` (panel with members, countdown, Mode, Start, Kick; banners from a `Notice` remote). Pad state is replicated as attributes on each pad part. Tested solo in the Lobby: join and become host, mode change, junk and bad remote arguments refused, leave by stepping off (pad empties), Start early, countdown cancel on step off, countdown launch after about 10 s, no instant rejoin after a launch. A launch for now just returns the party to the spawn. NOT tested (needs two or more players): full pad refusal, Friends only refusal, kick, host handover, party panel for a non-host. The panel looked right in one screenshot; the empty space left when a non-host's buttons are hidden is unchecked.

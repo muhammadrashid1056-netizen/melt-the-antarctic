@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.4.1 · 2026-12-22 · Milestone 4: party pads
+- **Added:** `PartyConfig`, the Lobby's `PartyService` and `PartyController`. Eight pads (parties of 1 to 8) stand in a row in front of the spawn. Step on one to start or join a party; the host picks Open or Friends only, can kick members and can start early; a full pad launches after 10 seconds. Stepping off leaves.
+- **Added:** a party panel with the members, the countdown and the host's buttons, plus banners for refusals.
+- **Not yet:** the teleport (a launch just returns the party to the spawn), reconnect, Roblox Party grouping. Only solo play was tested; the multi-player rules need two players.
+
 ## 0.3.9 · 2026-12-22 · Milestone 3 done
 - **Done:** Upgrades and progression: the 6 upgrades, tool levels, shop, placeable deposits, Zone 2 and its gate, Refreeze, balance pass, and Server Authority with Move Speed.
 - **Deferred:** the timed playtest and the phone and touch check, by the user's call. They are listed in NOW.md under Parked.
