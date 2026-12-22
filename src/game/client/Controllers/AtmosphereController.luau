@@ -137,9 +137,18 @@ local function nearestZone(): number
 end
 
 -- Averages the frame rate for a few seconds after the game loads and turns Low Performance on if it is poor.
-local function measureFrameRate()
-	task.wait(WARMUP_SECONDS)
-	if lowPerformance() then
+-- The player's Low Performance setting: "Auto" (measure and decide), "On" or "Off" (Player.SettingsData.Performance).
+local function performanceSetting(): string
+	local folder = player:FindFirstChild("SettingsData")
+	local value = if folder then folder:GetAttribute("Performance") else nil
+	return if type(value) == "string" then value else "Auto"
+end
+
+local function measureFrameRate(warmup: boolean)
+	if warmup then
+		task.wait(WARMUP_SECONDS)
+	end
+	if lowPerformance() or performanceSetting() ~= "Auto" then
 		return
 	end
 	local frames, elapsed = 0, 0
@@ -151,7 +160,7 @@ local function measureFrameRate()
 	connection:Disconnect()
 	local fps = if elapsed > 0 then frames / elapsed else 60
 	player:SetAttribute("MeasuredFps", math.floor(fps))
-	if fps < LOW_FPS_THRESHOLD then
+	if fps < LOW_FPS_THRESHOLD and performanceSetting() == "Auto" then
 		player:SetAttribute("LowPerformance", true)
 	end
 end
@@ -205,7 +214,27 @@ function AtmosphereController.Start()
 			task.wait(ZoneLookConfig.CheckInterval)
 		end
 	end)
-	task.spawn(measureFrameRate)
+	-- Settings: "On" and "Off" decide by hand; "Auto" measures the frame rate (once at the start, and again when chosen).
+	task.spawn(function()
+		local folder = player:WaitForChild("SettingsData")
+		local function apply()
+			local setting = performanceSetting()
+			if setting == "On" then
+				player:SetAttribute("LowPerformance", true)
+			elseif setting == "Off" then
+				player:SetAttribute("LowPerformance", false)
+			end
+		end
+		apply()
+		folder:GetAttributeChangedSignal("Performance"):Connect(function()
+			apply()
+			if performanceSetting() == "Auto" then
+				player:SetAttribute("LowPerformance", false)
+				task.spawn(measureFrameRate, false)
+			end
+		end)
+		measureFrameRate(true)
+	end)
 end
 
 return AtmosphereController

@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.10 · 2026-12-23 · Milestone 8: settings and leaderboards
+- **Added:** a Settings panel (music and sound volume, Low Performance Auto/On/Off), leaderstats in the player list, and a Top Melters board in the Lobby. Saves gain `Settings`.
+
 ## 0.8.9 · 2026-12-23 · Milestone 8: tutorial
 - **Added:** a four-step tutorial for new players (melt, sell, first upgrade, hatch a pet) with a guided arrow, a guaranteed first egg, and first-session analytics funnel steps. Saves gain `Tutorial`.
 

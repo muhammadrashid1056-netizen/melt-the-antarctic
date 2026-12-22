@@ -27,6 +27,7 @@ export type PlayerData = {
 	Refreezes: number,
 	Receipts: { string }, -- Robux purchase ids already handled (newest last), so a repeated receipt never pays twice
 	Daily: { LastClaimDay: number, Streak: number }, -- UTC day number of the last daily gift claim, and the streak it reached
+	Settings: { Music: number, Sfx: number, Performance: string }, -- see SettingsConfig
 	Tutorial: { EggGiven: boolean, Skipped: boolean }, -- the guaranteed first egg was given; the player skipped the tutorial
 	Codes: { [string]: boolean }, -- redeem codes this player has used (upper case)
 	PaidBoosts: { [string]: number }, -- bought boost kind -> os.time() when it ends (counts while offline)
@@ -94,6 +95,7 @@ DataConfig.Template = {
 	PaidBoosts = {},
 	Codes = {},
 	Tutorial = { EggGiven = false, Skipped = false },
+	Settings = { Music = 0.7, Sfx = 1, Performance = "Auto" },
 	Daily = { LastClaimDay = 0, Streak = 0 },
 	Receipts = {},
 	Stats = {
