@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.8 · 2026-12-23 · Milestone 6: zone hazards
+- **Added:** falling icicles in Zone 2, thin-ice patches in Zone 3 and crevasses in Zone 4. A hit only slows you for a few seconds. Placeholder looks.
+
 ## 0.6.7 · 2026-12-22 · Milestone 6: Thermite grenade
 - **Added:** the Thermite grenade (Zone 3, 400K Meltwater, bought once). Throw with G, gamepad X or its button; 8 second cooldown; the server damages every block within 14 studs for half its max HP. Placeholder arc and blast effect.
 - **Changed:** the vehicle buttons moved to a row under the Backpack panel, with the Thermite button as the fifth.

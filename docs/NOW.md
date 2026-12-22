@@ -16,7 +16,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ### Tasks
 - [x] Zone 3 (Ice Lakes) and Zone 4 (Glacier Fields): config-driven placeholder zones with gates, base deposits, Thaw Stations, eggs and the Zone 3 and 4 pets (Seal Pup, Baby Sabertooth, Baby Mammoth)
-- [ ] Real zone art from Creator Store models for zones 2 to 4, and zone hazards
+- [ ] Real zone art from Creator Store models for zones 2 to 4 (hazards are built: see the session log)
 - [x] Tools: Solar Lens, Flamethrower, Plasma Drill, Lava Cannon and Thermite grenades are built (see the session log)
 - [x] Vehicles: Bicycle, ATV, Snowplow and Steamroller are built (snow blocks, ride buttons, plowing). The Snowplow's passenger seat is not built.
 - [x] Balance pass for zones 3 and 4 (tool damage against 800 and 7,200 HP blocks, gate prices, pets against tools) (a model, not a timed play; the real timing is in the deferred playtest)
@@ -57,6 +57,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
+- 2026-12-23 · Milestone 6: zone hazards. `HazardConfig` + `HazardService` + `HazardController`. Zone 2: an icicle every 7 s near each player (red warning ring for 1.6 s, then anyone inside is chilled 3 s at 35% speed). Zone 3 thin-ice and Zone 4 crevasse patches (6 each, on the ground round the field, away from the gate path): standing on one for 0.5 s or 0.3 s chills you 4 s at 30% or 6 s at 25%. A chill only slows (`MovementService.Slow`), nothing is lost. Tested: patches slow and the speed comes back; 4 icicle warnings in 30 s and one hit. Not tested: touch, two players, the look on a phone. The patches and effects are plain placeholders.
 - 2026-12-22 · Milestone 6: Thermite grenade. Bought once for 400K in Zone 3; G, gamepad X or the on-screen button throws it. The server blasts every block within 14 studs for 50% of its max HP, 8 s cooldown. The vehicle and Thermite buttons now sit in one row under the Backpack panel so they fit on screen. Not tested: a phone touch tap, a gamepad.
 - 2026-12-22 · Milestone 6: ATV, Snowplow and Steamroller added as config entries (60K, 3M, 250M Meltwater; lanes 9, 16 and 16 studs). The Steamroller also wears ice down (60% of max HP per second of contact). Tested the Steamroller in Zone 4; the ATV and Snowplow share the same code but were not driven. Four buttons in a column may overflow on a phone.
 - 2026-12-22 · Milestone 6: Bicycle and snow blocks. Zones now have soft snow blocks (10% HP, a quarter of the shards); the Bicycle (1,200 Meltwater, 1.6x speed) plows snow in a 5-stud lane and leaves ice alone. Egg values moved to a Player.EggData folder because the Player's attributes hit the 1024-byte limit.

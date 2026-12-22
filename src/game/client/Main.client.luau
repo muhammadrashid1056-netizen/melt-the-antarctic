@@ -19,6 +19,7 @@ local PetsWorldController = require(Controllers:WaitForChild("PetsWorldControlle
 local EggController = require(Controllers:WaitForChild("EggController"))
 local VehicleController = require(Controllers:WaitForChild("VehicleController"))
 local GrenadeController = require(Controllers:WaitForChild("GrenadeController"))
+local HazardController = require(Controllers:WaitForChild("HazardController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
@@ -43,6 +44,7 @@ PetsWorldController.Start()
 EggController.Start()
 VehicleController.Start()
 GrenadeController.Start()
+HazardController.Start()
 DepositController.Start()
 
 print(`[{GameInfo.Name}] Game client started.`)
