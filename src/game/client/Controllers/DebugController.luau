@@ -27,6 +27,8 @@ local SECTIONS = {
 		{ "Fill backpack", "FillBackpack", nil },
 		{ "Leave 1 block (zone event)", "AlmostMelt", nil },
 		{ "Refreeze this zone", "Refreeze", nil },
+		{ "Grant all passes (test)", "GrantPasses", nil },
+		{ "Remove test passes", "ClearPasses", nil },
 		{ "RESET SAVE", "Reset", nil },
 	} },
 }

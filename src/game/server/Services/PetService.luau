@@ -18,10 +18,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local DataService = require(script.Parent.DataService)
 local IceService = require(script.Parent.IceService)
+local MonetizationService = require(script.Parent.MonetizationService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -34,8 +36,8 @@ local PetService = {}
 local lastAction: { [Player]: number } = {}
 local hitRemote: RemoteEvent
 
-local function slotsFor(_data: PlayerData): number
-	return PetConfig.GetSlots(0) -- slot upgrades and the game pass add to this later
+local function slotsFor(player: Player, _data: PlayerData): number
+	return PetConfig.GetSlots(if MonetizationService.OwnsPass(player, "PetSlots") then MonetizationConfig.ExtraPetSlots else 0)
 end
 
 local function findPet(data: PlayerData, petId: number): Pet?
@@ -87,7 +89,7 @@ local function publish(player: Player, data: PlayerData)
 			child:Destroy()
 		end
 	end
-	player:SetAttribute("PetSlots", slotsFor(data))
+	player:SetAttribute("PetSlots", slotsFor(player, data))
 	player:SetAttribute("PetCount", #data.Pets)
 	player:SetAttribute("PetsEquipped", #data.EquippedPets)
 end
@@ -110,7 +112,8 @@ local function sanitize(data: PlayerData)
 	data.NextPetId = math.max(math.floor(data.NextPetId or 1), highest + 1)
 
 	local equipped: { number } = {}
-	local slots = slotsFor(data)
+	-- The pass is not known yet when a save loads, so allow the most slots a pass owner could have.
+	local slots = PetConfig.GetSlots(MonetizationConfig.ExtraPetSlots)
 	for _, id in data.EquippedPets do
 		if seen[id] and not table.find(equipped, id) and #equipped < slots then
 			table.insert(equipped, id)
@@ -149,7 +152,7 @@ local function onEquip(player: Player, petId: unknown): (boolean, string?)
 	if isEquipped(data, petId) then
 		return false, "Already equipped"
 	end
-	if #data.EquippedPets >= slotsFor(data) then
+	if #data.EquippedPets >= slotsFor(player, data) then
 		return false, "No free pet slot"
 	end
 	table.insert(data.EquippedPets, petId)
@@ -289,7 +292,7 @@ end
 
 function PetService.GetSlots(player: Player): number
 	local data = readyData(player)
-	return if data then slotsFor(data) else PetConfig.BaseSlots
+	return if data then slotsFor(player, data) else PetConfig.BaseSlots
 end
 
 -- Auto-melt -----------------------------------------------------------------
@@ -369,6 +372,13 @@ function PetService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastAction[player] = nil
+	end)
+
+	MonetizationService.OnPassChanged(function(player: Player, passId: string)
+		local data = DataService.IsReady(player) and DataService.GetData(player)
+		if passId == "PetSlots" and data then
+			publish(player, data)
+		end
 	end)
 
 	task.spawn(function()

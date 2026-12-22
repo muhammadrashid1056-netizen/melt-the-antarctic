@@ -27,7 +27,9 @@ local HazardService = require(Services.HazardService)
 local BoostService = require(Services.BoostService)
 local EventService = require(Services.EventService)
 local DebugService = require(Services.DebugService)
+local MonetizationService = require(Services.MonetizationService)
 
+MonetizationService.Start() -- before DataService, like the services that wait for data
 BoostService.Start() -- before the services that read boosts
 ZoneService.Start() -- first: building the map doesn't yield, DataService's Studio check does
 ZoneAccessService.Start() -- builds the gates, so it follows ZoneService

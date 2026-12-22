@@ -8,10 +8,14 @@ local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local ShardConfig = require(ReplicatedStorage.Shared.Config.ShardConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local DataService = require(script.Parent.DataService)
+local MonetizationService = require(script.Parent.MonetizationService)
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 
 type PlayerData = DataConfig.PlayerData
 
 local InventoryService = {}
+
+local fullListeners: { (Player) -> () } = {}
 
 local function countOf(data: PlayerData): number
 	local total = 0
@@ -21,16 +25,25 @@ local function countOf(data: PlayerData): number
 	return total
 end
 
-local function capacityOf(data: PlayerData): number
-	return math.floor(UpgradeConfig.GetValue("BackpackSize", data.Upgrades.BackpackSize))
+local function capacityOf(player: Player, data: PlayerData): number
+	local capacity = UpgradeConfig.GetValue("BackpackSize", data.Upgrades.BackpackSize)
+	if MonetizationService.OwnsPass(player, "GiantBackpack") then
+		capacity *= MonetizationConfig.BackpackMultiplier
+	end
+	return math.floor(capacity)
 end
 
 local function publish(player: Player, data: PlayerData)
 	player:SetAttribute("BackpackCount", countOf(data))
-	player:SetAttribute("BackpackCapacity", capacityOf(data))
+	player:SetAttribute("BackpackCapacity", capacityOf(player, data))
 end
 
 -- Public API ----------------------------------------------------------------
+
+-- callback(player): fired when a player's backpack becomes full (used by the Auto-Sell pass).
+function InventoryService.OnFull(callback: (Player) -> ())
+	table.insert(fullListeners, callback)
+end
 
 function InventoryService.GetCount(player: Player): number
 	local data = DataService.GetData(player)
@@ -39,12 +52,12 @@ end
 
 function InventoryService.GetCapacity(player: Player): number
 	local data = DataService.GetData(player)
-	return if data then capacityOf(data) else 0
+	return if data then capacityOf(player, data) else 0
 end
 
 function InventoryService.GetSpace(player: Player): number
 	local data = DataService.GetData(player)
-	return if data then math.max(capacityOf(data) - countOf(data), 0) else 0
+	return if data then math.max(capacityOf(player, data) - countOf(data), 0) else 0
 end
 
 -- Adds up to `amount` shards, as many as fit. Returns how many were added.
@@ -53,10 +66,15 @@ function InventoryService.Add(player: Player, shardId: string, amount: number): 
 	if not data or not ShardConfig.Shards[shardId] or amount <= 0 then
 		return 0
 	end
-	local added = math.min(math.floor(amount), math.max(capacityOf(data) - countOf(data), 0))
+	local added = math.min(math.floor(amount), math.max(capacityOf(player, data) - countOf(data), 0))
 	if added > 0 then
 		data.Backpack[shardId] = (data.Backpack[shardId] or 0) + added
 		publish(player, data)
+		if countOf(data) >= capacityOf(player, data) then
+			for _, listener in fullListeners do
+				task.spawn(listener, player)
+			end
+		end
 	end
 	return added
 end
@@ -117,6 +135,11 @@ end
 
 function InventoryService.Start()
 	DataService.OnPlayerReady(publish)
+	MonetizationService.OnPassChanged(function(player: Player, passId: string)
+		if passId == "GiantBackpack" then
+			InventoryService.Refresh(player)
+		end
+	end)
 end
 
 return InventoryService

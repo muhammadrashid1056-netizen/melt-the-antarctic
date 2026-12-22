@@ -6,6 +6,15 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.2 · 2026-12-23 · Milestone 8: behaviour passes
+- **Added:** the Auto-Sell pass (sells from anywhere when the backpack is full) and the Auto-Melt pass (the tool fires while you aim; a toggle on touch and gamepad).
+
+## 0.8.1 · 2026-12-23 · Milestone 8: stat passes
+- **Added:** the 2x Meltwater, Giant Backpack, Super Magnet and +3 Pet Slots passes now take effect.
+
+## 0.8.0 · 2026-12-23 · Milestone 8: monetization framework
+- **Added:** passes and products config, safe purchase handling (repeat-proof receipts), a Store tab in the shop and Studio test grants. Saves gain a `Receipts` field. No pass or product has an effect yet (tasks 2 to 6).
+
 ## 0.7.13 · 2026-12-23 · Milestone 7 closed
 - **Done:** all eight launch events, the two zone events and the event and boost framework are in and playtested by the user.
 

@@ -17,11 +17,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ShardConfig = require(ReplicatedStorage.Shared.Config.ShardConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
+local MonetizationService = require(script.Parent.MonetizationService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -259,14 +261,17 @@ local function sellMultiplierOf(shardId: string, fallback: ZoneConfig.Zone): num
 	return fallback.SellMultiplier
 end
 
-local function sell(player: Player, deposit: Deposit)
+local function sell(player: Player, zoneId: number)
 	local data = DataService.GetData(player)
-	local depositZone = ZoneConfig.Zones[deposit.ZoneId]
+	local depositZone = ZoneConfig.Zones[zoneId]
 	if not data or not depositZone or InventoryService.GetCount(player) <= 0 then
 		return
 	end
 	local contents = InventoryService.TakeAll(player)
 	local boost = EconomyConfig.GetSellBoost(data.Refreezes)
+	if MonetizationService.OwnsPass(player, "Meltwater2x") then
+		boost *= MonetizationConfig.SellMultiplier
+	end
 	local count = 0
 	local value = 0
 	for shardId, amount in contents do
@@ -294,13 +299,31 @@ local function depositTick()
 				if isOnDeposit(root.Position, deposit) then
 					if InventoryService.GetCount(player) > 0 then
 						lastSaleAt[player] = now
-						sell(player, deposit)
+						sell(player, deposit.ZoneId)
 					end
 					break
 				end
 			end
 		end
 	end
+end
+
+-- Auto-Sell pass: when the backpack is full, sell from anywhere (same price rules; a shard sells for its own zone's
+-- multiplier, so the zone given here only matters for unknown shards). Respects the sale cooldown.
+local function autoSell(player: Player)
+	if not MonetizationService.OwnsPass(player, "AutoSell") or not DataService.IsReady(player) then
+		return
+	end
+	if InventoryService.GetSpace(player) > 0 or InventoryService.GetCount(player) <= 0 then
+		return
+	end
+	local wait = EconomyConfig.SellCooldown - (os.clock() - (lastSaleAt[player] or -100))
+	if wait > 0 then
+		task.delay(wait + 0.05, autoSell, player)
+		return
+	end
+	lastSaleAt[player] = os.clock()
+	sell(player, 1)
 end
 
 -- Public API ----------------------------------------------------------------
@@ -314,6 +337,12 @@ end
 
 function DepositService.Start()
 	soldRemote = Remotes.Event("Sold")
+	InventoryService.OnFull(autoSell)
+	MonetizationService.OnPassChanged(function(player: Player, passId: string, owns: boolean)
+		if passId == "AutoSell" and owns then
+			autoSell(player)
+		end
+	end)
 
 	for zoneId, position in EconomyConfig.BaseDeposits do
 		DepositService.AddDeposit(zoneId, position)

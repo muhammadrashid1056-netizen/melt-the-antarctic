@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ShardConfig = require(ReplicatedStorage.Shared.Config.ShardConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -18,6 +19,7 @@ local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local IceService = require(script.Parent.IceService)
 local InventoryService = require(script.Parent.InventoryService)
+local MonetizationService = require(script.Parent.MonetizationService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 type Drop = {
@@ -123,6 +125,9 @@ local function pickupTick()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if data and root and root:IsA("BasePart") then
 			local range = UpgradeConfig.GetValue("PickupRange", data.Upgrades.PickupRange)
+			if MonetizationService.OwnsPass(player, "SuperMagnet") then
+				range *= MonetizationConfig.PickupRangeMultiplier
+			end
 			local collected = {}
 			for id, drop in drops do
 				if now >= drop.CollectableAt and (drop.Position - root.Position).Magnitude <= range then

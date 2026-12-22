@@ -1,17 +1,19 @@
 --!strict
 -- ShopController: the shop screen (placeholder looks; the art pass is milestone 8).
---   A "Shop" button on the left edge and the B key open it; three tabs: Upgrades, Tools and Refreeze.
+--   A "Shop" button on the left edge and the B key open it; four tabs: Upgrades, Tools, Refreeze and Store (Robux).
 --   Upgrades: level, current -> next value, price.   Tools: buy, level up (price), equip.
 -- Reads replicated player attributes only (Meltwater, Upgrade_<Id>, ToolLevel_<Id>, EquippedTool,
 -- OwnedTools). Purchases go through the BuyUpgrade, BuyTool and LevelUpTool remotes; the server
 -- decides everything and replies ok or a reason, which is shown as a banner.
 -- Sized for phones first: the panel fills most of a small screen and the list scrolls.
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local NotificationController = require(script.Parent.NotificationController)
@@ -278,6 +280,74 @@ local function buildRefreezeRow(list: ScrollingFrame)
 	end)
 end
 
+-- The Store tab: game passes and developer products (MonetizationConfig). Buying only asks the server, which prompts
+-- Roblox (or, in Studio while an id is still 0, gives a clearly marked TEST item). Owned passes show "Owned".
+local function buildStoreSection(list: ScrollingFrame, order: number, title: string)
+	local header = text(list, "Section", UDim2.new(1, 0, 0, 24), UDim2.new(), 17, Color3.fromRGB(255, 220, 120))
+	header.LayoutOrder = order
+	header.Text = title
+end
+
+local function buildStoreRow(list: ScrollingFrame, order: number, kind: string, item: any, robloxId: number)
+	local row = makeRow(list, order, 84)
+	local name = text(row, "Title", UDim2.new(1, -130, 0, 22), UDim2.fromOffset(10, 6), 17, Color3.new(1, 1, 1))
+	name.Text = item.Name
+	local desc = text(row, "Desc", UDim2.new(1, -130, 0, 34), UDim2.fromOffset(10, 28), 13, TEXT_DIM)
+	desc.Text = item.Description
+	desc.TextWrapped = true
+	desc.TextYAlignment = Enum.TextYAlignment.Top
+	desc.TextTruncate = Enum.TextTruncate.None
+	local price = text(row, "Price", UDim2.new(1, -130, 0, 18), UDim2.fromOffset(10, 62), 14, Color3.fromRGB(150, 230, 190))
+	local buy = button(row, "Buy", UDim2.fromOffset(110, 56), UDim2.new(1, -120, 0.5, -28))
+
+	price.Text = if robloxId == 0 then `TEST (suggested R$ {item.SuggestedPrice})` else "..."
+	if robloxId ~= 0 then
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(robloxId, if kind == "Pass" then Enum.InfoType.GamePass else Enum.InfoType.Product)
+			end)
+			if ok and info and info.PriceInRobux then
+				price.Text = `R$ {info.PriceInRobux}`
+			else
+				price.Text = `R$ {item.SuggestedPrice}`
+			end
+		end)
+	end
+
+	buy.Activated:Connect(function()
+		task.spawn(function()
+			local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Purchase") :: RemoteFunction
+			local ok, message = remote:InvokeServer(kind, item.Id)
+			if type(message) == "string" then
+				NotificationController.Show(message, if ok then 4 else 3.5)
+			end
+		end)
+	end)
+
+	table.insert(rowUpdaters, function()
+		if kind == "Pass" and player:GetAttribute(MonetizationConfig.PassAttributePrefix .. item.Id) == true then
+			buy.Text = "Owned"
+			buy.BackgroundColor3 = DISABLED_COLOR
+			buy.Active = false
+		else
+			buy.Text = "Buy"
+			buy.BackgroundColor3 = BUY_COLOR
+			buy.Active = true
+		end
+	end)
+end
+
+local function buildStore(list: ScrollingFrame)
+	buildStoreSection(list, 0, "Game passes (yours forever)")
+	for index, pass in MonetizationConfig.SortedPasses() do
+		buildStoreRow(list, index, "Pass", pass, pass.PassId)
+	end
+	buildStoreSection(list, 100, "Boosts and eggs")
+	for index, product in MonetizationConfig.SortedProducts() do
+		buildStoreRow(list, 100 + index, "Product", product, product.ProductId)
+	end
+end
+
 local function refresh()
 	for _, update in rowUpdaters do
 		update()
@@ -406,10 +476,12 @@ function ShopController.Start()
 	end)
 
 	-- Tabs
-	for i, name in { "Upgrades", "Tools", "Refreeze" } do
-		local tab = button(panel, name .. "Tab", UDim2.new(1 / 3, -6, 0, 34), UDim2.new((i - 1) / 3, if i == 1 then 0 else 4 * (i - 1), 0, 54))
+	local tabNames = { "Upgrades", "Tools", "Refreeze", "Store" }
+	for i, name in tabNames do
+		local count = #tabNames
+		local tab = button(panel, name .. "Tab", UDim2.new(1 / count, -6, 0, 34), UDim2.new((i - 1) / count, if i == 1 then 0 else 4 * (i - 1), 0, 54))
 		tab.Text = name
-		tab.TextSize = 17
+		tab.TextSize = 15
 		tab.Activated:Connect(function()
 			activeTab = name
 			refresh()
@@ -440,6 +512,7 @@ function ShopController.Start()
 	end
 
 	buildRefreezeRow(lists.Refreeze)
+	buildStore(lists.Store)
 
 	table.insert(rowUpdaters, function()
 		wallet.Text = `Meltwater: {Format.Short(meltwater())}`

@@ -5,6 +5,9 @@
 --   ReplicatedStorage.Inputs.PlayContext
 --     Melt        (hold)  Mouse left / ButtonR2 / on-screen Melt button
 --     SwitchTool  (press) Q / ButtonY / on-screen Swap button
+-- Auto-Melt pass (player attribute Pass_AutoMelt): the tool fires on its own while you aim. With a mouse, it fires
+-- whenever the cursor is over an ice block in range (no button held). With touch or a gamepad the Melt button becomes
+-- a toggle: tap once to start melting, tap again to stop. The server still checks every hit.
 -- Aim: with a mouse, the ice block under the cursor; otherwise (or if the cursor misses), the
 -- nearest block in range, preferring blocks in front. The server re-checks everything.
 
@@ -13,7 +16,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local NotificationController = require(script.Parent.NotificationController)
 
 local ToolController = {}
 
@@ -25,6 +30,7 @@ local meltRemote: RemoteEvent
 local equipRemote: RemoteEvent
 
 local melting = false
+local autoToggled = false -- Auto-Melt on touch or gamepad: the Melt button toggles
 local nextHitAt = 0
 local zonesFolder: Instance? = nil
 
@@ -156,8 +162,20 @@ local function showBeam(block: BasePart, tool: ToolConfig.Tool)
 	flame.Enabled = true
 end
 
+local function hasAutoMelt(): boolean
+	return player:GetAttribute(MonetizationConfig.PassAttributePrefix .. "AutoMelt") == true
+end
+
+local function usingMouse(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+end
+
 local function step()
-	if not melting then
+	local auto = hasAutoMelt()
+	if not auto then
+		autoToggled = false
+	end
+	if not melting and not autoToggled and not (auto and usingMouse()) then
 		hideBeam()
 		return
 	end
@@ -169,7 +187,13 @@ local function step()
 		return
 	end
 
-	local target = blockUnderCursor(root, tool.Range) or nearestBlock(root, tool.Range)
+	local underCursor = blockUnderCursor(root, tool.Range)
+	if not melting and not autoToggled and not underCursor then
+		-- Mouse Auto-Melt only fires while you aim at a block.
+		hideBeam()
+		return
+	end
+	local target = underCursor or nearestBlock(root, tool.Range)
 	if not target then
 		hideBeam()
 		return
@@ -284,6 +308,17 @@ local function buildInputs(meltButton: TextButton, swapButton: TextButton)
 	context.Parent = inputs
 
 	melt.StateChanged:Connect(function(state: any)
+		if hasAutoMelt() and not usingMouse() then
+			-- Auto-Melt on touch or gamepad: each press toggles melting on or off.
+			if state == true then
+				autoToggled = not autoToggled
+				NotificationController.Show(if autoToggled then "Auto-Melt on (tap Melt to stop)" else "Auto-Melt off", 2)
+				if not autoToggled then
+					hideBeam()
+				end
+			end
+			return
+		end
 		melting = state == true
 		if not melting then
 			hideBeam()
@@ -304,6 +339,7 @@ function ToolController.Start()
 	-- Stop melting when the character respawns.
 	player.CharacterAdded:Connect(function()
 		melting = false
+		autoToggled = false
 		hideBeam()
 	end)
 

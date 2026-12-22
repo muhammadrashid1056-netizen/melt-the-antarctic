@@ -11,6 +11,8 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
 local InventoryService = require(script.Parent.InventoryService)
+local MonetizationService = require(script.Parent.MonetizationService)
+local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -128,11 +130,68 @@ handlers.FillBackpack = function(player, _arg)
 	return `Backpack filled (+{added} shards)`
 end
 
+handlers.GrantPasses = function(player, _arg)
+	for id in MonetizationConfig.Passes do
+		MonetizationService.SetTestPass(player, id, true)
+	end
+	return "All passes granted for this play session (test)"
+end
+
+handlers.ClearPasses = function(player, _arg)
+	for id in MonetizationConfig.Passes do
+		MonetizationService.SetTestPass(player, id, false)
+	end
+	return "Test passes removed"
+end
+
+-- Runs made-up Robux receipts through the real ProcessReceipt and reports what happened (nothing is kept).
+handlers.TestReceipts = function(player, _arg)
+	if MonetizationService.HasProduct("BoostMelt") then
+		return "BoostMelt already has a real handler; this test only runs while it has none"
+	end
+	local product = MonetizationConfig.Products.BoostMelt
+	local data = DataService.GetData(player)
+	if not data then
+		return "Save not loaded"
+	end
+	local oldId = product.ProductId
+	local savedReceipts = data.Receipts
+	data.Receipts = {}
+	product.ProductId = 111
+	local calls, fail = 0, false
+	MonetizationService.RegisterProduct("BoostMelt", function(_p: Player)
+		calls += 1
+		return not fail
+	end)
+	local function receipt(purchaseId: string, productId: number, userId: number?): string
+		local decision = MonetizationService.ProcessReceipt({ PlayerId = userId or player.UserId, PurchaseId = purchaseId, ProductId = productId, CurrencySpent = 49 })
+		return `{decision.Name} (handler calls {calls})`
+	end
+	local lines = {}
+	table.insert(lines, "first: " .. receipt("A1", 111))
+	table.insert(lines, "same id again: " .. receipt("A1", 111))
+	table.insert(lines, "new id: " .. receipt("A2", 111))
+	table.insert(lines, "unknown product: " .. receipt("A3", 999))
+	fail = true
+	table.insert(lines, "handler says no: " .. receipt("A4", 111))
+	fail = false
+	table.insert(lines, "retry after no: " .. receipt("A4", 111))
+	table.insert(lines, "player gone: " .. receipt("A5", 111, 12345))
+	table.insert(lines, "saved ids: " .. table.concat(data.Receipts, ","))
+	data.Receipts = savedReceipts
+	product.ProductId = oldId
+	MonetizationService.UnregisterProduct("BoostMelt")
+	return table.concat(lines, "\n")
+end
+
 handlers.Reset = function(player, _arg)
 	ZoneAccessService.Reset(player)
 	CurrencyService.Spend(player, CurrencyService.Get(player))
 	InventoryService.TakeAll(player)
 	BoostService.RemoveSource("Debug")
+	for id in MonetizationConfig.Passes do
+		MonetizationService.SetTestPass(player, id, false)
+	end
 	EventService.Cancel()
 	teleportTo(player, Vector3.new(0, 6, 0))
 	return "Save reset: Zone 1, 0 Meltwater, empty backpack"
