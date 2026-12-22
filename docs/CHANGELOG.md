@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.4 · 2026-12-22 · Milestone 6: balance pass for zones 2 to 4
+- **Changed:** the Zone 3 and Zone 4 gates cost 2.1M and 200M Meltwater (were 30K and 300K), the Flamethrower, Plasma Drill and Lava Cannon deal less damage and cost 150K, 1B and 10B, and the Lake and Glacier eggs cost 3.3M and 320M. A model says each zone now takes about 15 minutes (it took under 2 before).
+- **Added:** the balance model, in `docs/balance/`.
+
 ## 0.6.3 · 2026-12-22 · Milestone 6: Plasma Drill and Lava Cannon
 - **Added:** the Plasma Drill (bores through a line of blocks behind the target at 75%) and the Lava Cannon (huge 16-stud blast at 60%), both Zone 4 tools. Piercing is done on the server.
 - **Not yet:** Thermite grenades.

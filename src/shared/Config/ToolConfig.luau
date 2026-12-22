@@ -73,16 +73,16 @@ ToolConfig.Tools = {
 		FlameColor = Color3.fromRGB(255, 235, 120),
 		BeamWidth = 0.9,
 	},
-	-- Tier 4: burns the hit block hard and its neighbours at half power. Zone 3 tool. 100 x 6 = 600 HP/s on
-	-- the target, 300 HP/s on each block within 9 studs.
+	-- Tier 4: burns the hit block hard and its neighbours at half power. Zone 3 tool. 25 x 6 = 150 HP/s on
+	-- the target, 75 HP/s on each block within 9 studs (about 3.5x the HP removed in a full field).
 	Flamethrower = {
 		Id = "Flamethrower",
 		DisplayName = "Flamethrower",
 		Tier = 4,
-		Damage = 100,
+		Damage = 25,
 		HitsPerSecond = 6,
 		Range = 18,
-		Price = 120000,
+		Price = 150000,
 		UnlockZone = 3,
 		Order = 4,
 		FlameColor = Color3.fromRGB(255, 90, 30),
@@ -90,16 +90,16 @@ ToolConfig.Tools = {
 		SplashRadius = 9,
 		SplashFactor = 0.5,
 	},
-	-- Tier 5: bores through a line of blocks. Zone 4 tool. 600 x 8 = 4,800 HP/s on the target and 75% on every block
+	-- Tier 5: bores through a line of blocks. Zone 4 tool. 260 x 8 = 2,080 HP/s on the target and 75% on every block
 	-- in the 14 studs behind it, in a line from the character.
 	PlasmaDrill = {
 		Id = "PlasmaDrill",
 		DisplayName = "Plasma Drill",
 		Tier = 5,
-		Damage = 600,
+		Damage = 260,
 		HitsPerSecond = 8,
 		Range = 22,
-		Price = 10000000,
+		Price = 1000000000,
 		UnlockZone = 4,
 		Order = 5,
 		FlameColor = Color3.fromRGB(190, 90, 255),
@@ -107,16 +107,16 @@ ToolConfig.Tools = {
 		PierceLength = 14,
 		PierceFactor = 0.75,
 	},
-	-- Tier 6: slow, huge blast. Zone 4 tool. 800 x 3 = 2,400 HP/s on the target and 60% on every block within
+	-- Tier 6: slow, huge blast. Zone 4 tool. 350 x 3 = 1,050 HP/s on the target and 60% on every block within
 	-- 16 studs of it.
 	LavaCannon = {
 		Id = "LavaCannon",
 		DisplayName = "Lava Cannon",
 		Tier = 6,
-		Damage = 800,
+		Damage = 350,
 		HitsPerSecond = 3,
 		Range = 40,
-		Price = 100000000,
+		Price = 10000000000,
 		UnlockZone = 4,
 		Order = 6,
 		FlameColor = Color3.fromRGB(255, 60, 20),

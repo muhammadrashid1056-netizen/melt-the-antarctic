@@ -63,7 +63,7 @@ EggOdds.Eggs = {
 		Id = "LakeEgg",
 		DisplayName = "Lake Egg",
 		Zone = 3,
-		Price = 40000,
+		Price = 3300000,
 		FindChance = 0.01,
 		Outcomes = {
 			{ Species = "SealPup", Rarity = 2, Weight = 55 },
@@ -75,7 +75,7 @@ EggOdds.Eggs = {
 		Id = "GlacierEgg",
 		DisplayName = "Glacier Egg",
 		Zone = 4,
-		Price = 400000,
+		Price = 320000000,
 		FindChance = 0.01,
 		Outcomes = {
 			{ Species = "BabySabertooth", Rarity = 3, Weight = 30 },

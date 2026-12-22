@@ -80,7 +80,7 @@ ZoneConfig.Zones = {
 		Origin = Vector3.new(0, 0, 530),
 		IceColor = Color3.fromRGB(110, 170, 230),
 		ResetDelay = 10,
-		GatePrice = 30000,
+		GatePrice = 2100000,
 		GatePosition = Vector3.new(0, 0, 420),
 	},
 	-- Zone 4, Glacier Fields: FossilChip (25) x 9,720 = 243,000 per shard, 1,944,000 per block.
@@ -97,7 +97,7 @@ ZoneConfig.Zones = {
 		Origin = Vector3.new(0, 0, 740),
 		IceColor = Color3.fromRGB(205, 235, 240),
 		ResetDelay = 10,
-		GatePrice = 300000,
+		GatePrice = 200000000,
 		GatePosition = Vector3.new(0, 0, 620),
 	},
 } :: { [number]: Zone }
