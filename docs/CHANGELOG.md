@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.4.4 · 2026-12-22 · Milestone 4: Roblox Party grouping
+- **Added:** players who joined through Roblox's Party feature are put on the same pad: when one takes a pad, the rest of their party are moved on as far as there is room. They also skip the Friends only check for their own party's host.
+- **Not yet tested:** with a real Roblox party (needs Studio's Party Simulator). Solo play is unchanged.
+
 ## 0.4.3 · 2026-12-22 · Milestone 4: reconnect
 - **Added:** a player who disconnects from a party can rejoin it from the Lobby. The Game server records its party per member in a MemoryStore (refreshed every 30 s, gone 90 s after the server ends); the Lobby offers a "Rejoin your party" button while a record exists and teleports the player back to the same reserved server.
 - **Not yet tested:** the whole loop with a real arrival, and with two players.

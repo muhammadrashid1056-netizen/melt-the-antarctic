@@ -7,6 +7,10 @@
 -- PartyConfig.FullCountdown seconds. The launch itself (teleport) is added by milestone 4's teleport task:
 -- it registers with PartyService.OnLaunch. Until then a launch just returns everyone to the spawn.
 --
+-- Roblox Party grouping: when a player who joined through Roblox's own Party feature takes a pad, the rest of
+-- their Roblox party (same Player.PartyId, in this server) is moved onto the same pad as far as it has room.
+-- Roblox party members also skip the Friends only check for their own party's host.
+--
 -- Pad state is replicated as attributes on the pad part (Size, HostUserId, Mode, Members, CountdownEndsAt),
 -- which the client reads. Players use the PartyAction remote (host only), and Notice sends banners.
 -- Remote: PartyAction(action, arg) -> ok, message   RemoteFunction
@@ -14,6 +18,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SocialService = game:GetService("SocialService")
 
 local PartyConfig = require(ReplicatedStorage.Shared.Config.PartyConfig)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -173,7 +178,8 @@ local function canJoin(player: Player, pad: Pad): (boolean, string?)
 		return false, "This party is full"
 	end
 	local host = pad.Host
-	if host and pad.Mode == "Friends" then
+	local sameRobloxParty = host ~= nil and host.PartyId ~= "" and player.PartyId == host.PartyId
+	if host and pad.Mode == "Friends" and not sameRobloxParty then
 		local ok, isFriend = pcall(function()
 			return player:IsFriendsWith(host.UserId)
 		end)
@@ -182,6 +188,43 @@ local function canJoin(player: Player, pad: Pad): (boolean, string?)
 		end
 	end
 	return true, nil
+end
+
+-- Moves the rest of a Roblox party onto the pad the first of them took, as far as there is room.
+local function bringRobloxParty(first: Player, pad: Pad)
+	local partyId = first.PartyId -- server only; "" when not in a Roblox party
+	if partyId == "" then
+		return
+	end
+	local ok, others = pcall(function()
+		return SocialService:GetPlayersByPartyId(partyId)
+	end)
+	if not ok or type(others) ~= "table" then
+		return
+	end
+	local left = 0
+	local placed = 0
+	for _, other in others do
+		if other ~= first and other:IsDescendantOf(Players) and not padOf[other] then
+			if pad.Kicked[other.UserId] or #pad.Members >= pad.Size then
+				left += 1
+			else
+				table.insert(pad.Members, other)
+				padOf[other] = pad
+				placed += 1
+				-- Put them on the pad, spread round the middle, so the next pad check keeps them in.
+				local root = rootOf(other)
+				if root then
+					local angle = placed * 2.4
+					root.CFrame = CFrame.new(pad.Part.Position + Vector3.new(math.cos(angle) * 3, 3.5, math.sin(angle) * 3))
+				end
+				notice(other, `Your Roblox party joined a party of {pad.Size}`)
+			end
+		end
+	end
+	if left > 0 then
+		notice(first, `The pad is full: {left} from your Roblox party could not join`)
+	end
 end
 
 local function tryJoin(player: Player, pad: Pad)
@@ -209,6 +252,7 @@ local function tryJoin(player: Player, pad: Pad)
 	if not pad.Host then
 		pad.Host = player
 	end
+	bringRobloxParty(player, pad)
 	updateCountdown(pad)
 	publish(pad)
 end
