@@ -44,7 +44,7 @@ PetConfig.Rarities = {
 	{ Id = "Mythic", Multiplier = 7, Color = Color3.fromRGB(255, 80, 120) },
 } :: { Rarity }
 
--- The first four pets (zones 1 and 2). Seal Pup, Baby Sabertooth and Baby Mammoth come with zones 3 and 4.
+-- The pets of zones 1 to 4 (two per zone, except Zone 3's Seal Pup).
 PetConfig.Species = {
 	SnowOwl = {
 		Id = "SnowOwl",
@@ -82,10 +82,37 @@ PetConfig.Species = {
 		BaseDps = 6,
 		Color = Color3.fromRGB(120, 125, 135),
 	},
+	SealPup = {
+		Id = "SealPup",
+		DisplayName = "Seal Pup",
+		Zone = 3,
+		MinRarity = 2, -- Rare
+		MaxRarity = 4, -- Legendary
+		BaseDps = 20,
+		Color = Color3.fromRGB(150, 160, 175),
+	},
+	BabySabertooth = {
+		Id = "BabySabertooth",
+		DisplayName = "Baby Sabertooth",
+		Zone = 4,
+		MinRarity = 3, -- Epic
+		MaxRarity = 5, -- Mythic
+		BaseDps = 80,
+		Color = Color3.fromRGB(215, 170, 100),
+	},
+	BabyMammoth = {
+		Id = "BabyMammoth",
+		DisplayName = "Baby Mammoth",
+		Zone = 4,
+		MinRarity = 3, -- Epic
+		MaxRarity = 5, -- Mythic
+		BaseDps = 120,
+		Color = Color3.fromRGB(150, 100, 70),
+	},
 } :: { [string]: Species }
 
 -- Species in a fixed order, for lists.
-PetConfig.SpeciesOrder = { "SnowOwl", "Penguin", "ArcticFox", "DireWolfPup" }
+PetConfig.SpeciesOrder = { "SnowOwl", "Penguin", "ArcticFox", "DireWolfPup", "SealPup", "BabySabertooth", "BabyMammoth" }
 
 function PetConfig.Get(speciesId: string): Species
 	local species = PetConfig.Species[speciesId]

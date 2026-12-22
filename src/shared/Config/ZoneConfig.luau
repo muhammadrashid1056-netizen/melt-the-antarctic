@@ -64,6 +64,42 @@ ZoneConfig.Zones = {
 		GatePrice = 2500,
 		GatePosition = Vector3.new(0, 0, 200),
 	},
+	-- Each zone is about 9x the HP and about 9x the Meltwater per HP of the last, in 8 bigger shards a block
+	-- (so a block fits a backpack). Zone 3, Ice Lakes: AncientIce (10) x 300 = 3,000 per shard, 24,000 per block.
+	-- Placeholder grids; the real zones are built from Creator Store models later in this milestone.
+	[3] = {
+		Id = 3,
+		Name = "Ice Lakes",
+		BlockHp = 800,
+		ShardsPerHp = 0.01,
+		DropShard = "AncientIce",
+		SellMultiplier = 300,
+		GridSize = Vector2.new(14, 14),
+		BlockSize = 6,
+		BlockGap = 0.2,
+		Origin = Vector3.new(0, 0, 530),
+		IceColor = Color3.fromRGB(110, 170, 230),
+		ResetDelay = 10,
+		GatePrice = 30000,
+		GatePosition = Vector3.new(0, 0, 420),
+	},
+	-- Zone 4, Glacier Fields: FossilChip (25) x 9,720 = 243,000 per shard, 1,944,000 per block.
+	[4] = {
+		Id = 4,
+		Name = "Glacier Fields",
+		BlockHp = 7200,
+		ShardsPerHp = 0.0011111,
+		DropShard = "FossilChip",
+		SellMultiplier = 9720,
+		GridSize = Vector2.new(12, 12),
+		BlockSize = 6,
+		BlockGap = 0.2,
+		Origin = Vector3.new(0, 0, 740),
+		IceColor = Color3.fromRGB(205, 235, 240),
+		ResetDelay = 10,
+		GatePrice = 300000,
+		GatePosition = Vector3.new(0, 0, 620),
+	},
 } :: { [number]: Zone }
 
 function ZoneConfig.Get(zoneId: number): Zone

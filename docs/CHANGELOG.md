@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.1 · 2026-12-22 · Milestone 6: Zone 3 and Zone 4
+- **Added:** Ice Lakes (Zone 3) and Glacier Fields (Zone 4) as placeholder zones, each with a gate, base deposit and Thaw Station, plus the Lake Egg and Glacier Egg and three new pets (Seal Pup, Baby Sabertooth, Baby Mammoth). It is all config; no service code changed.
+- **Note:** zones 3 and 4 are not realistically playable until the new tools and the balance pass land (next tasks).
+
 ## 0.5.6 · 2026-12-22 · Milestone 5 closed
 - **Design:** milestone 5 (Pets) is done. Its playtest and phone check were deferred by the user's call and are listed under Parked in `docs/NOW.md`.
 
