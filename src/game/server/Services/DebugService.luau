@@ -13,6 +13,7 @@ local EventService = require(script.Parent.EventService)
 local InventoryService = require(script.Parent.InventoryService)
 local MonetizationService = require(script.Parent.MonetizationService)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
+local DailyRewardService = require(script.Parent.DailyRewardService)
 local EggService = require(script.Parent.EggService)
 local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
@@ -191,6 +192,18 @@ handlers.PaidEggs = function(player, arg)
 	return `Paid eggs now {if arg == "restricted" then "restricted" else "allowed"} for you (until you rejoin)`
 end
 
+handlers.DailyShift = function(_player, arg)
+	local days = if type(arg) == "number" then arg else 1
+	DailyRewardService.DebugShiftDays(days)
+	return `Clock moved {days} day(s) forward (until RESET SAVE or the server stops)`
+end
+
+handlers.PlaytimeSkip = function(player, arg)
+	local minutes = if type(arg) == "number" then arg else 5
+	DailyRewardService.DebugAddPlaytime(player, minutes)
+	return `{minutes} minutes added to this visit`
+end
+
 handlers.Reset = function(player, _arg)
 	ZoneAccessService.Reset(player)
 	CurrencyService.Spend(player, CurrencyService.Get(player))
@@ -204,6 +217,7 @@ handlers.Reset = function(player, _arg)
 	local resetData = DataService.GetData(player)
 	if resetData then
 		resetData.PaidBoosts = {}
+		DailyRewardService.DebugReset(player)
 		PetService.DebugClear(player)
 	end
 	for id in MonetizationConfig.Passes do

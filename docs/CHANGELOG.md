@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.6 · 2026-12-23 · Milestone 8: daily rewards
+- **Added:** a daily login streak (7-day cycle, VIP doubles it, day 7 adds a boost) and playtime gifts every few minutes, with a Rewards button and panel. Saves gain a `Daily` field.
+
 ## 0.8.5 · 2026-12-23 · Milestone 8: VIP pass
 - **Added:** the VIP pass now gives a gold [VIP] chat tag in the Lobby and the Game, and a VIP lounge in the Lobby with a door only VIPs can walk through. The daily gift comes with the daily rewards (task 7).
 

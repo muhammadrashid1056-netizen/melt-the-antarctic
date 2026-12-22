@@ -26,6 +26,7 @@ local GrenadeService = require(Services.GrenadeService)
 local HazardService = require(Services.HazardService)
 local BoostService = require(Services.BoostService)
 local EventService = require(Services.EventService)
+local DailyRewardService = require(Services.DailyRewardService)
 local DebugService = require(Services.DebugService)
 local MonetizationService = require(Services.MonetizationService)
 
@@ -50,6 +51,7 @@ VehicleService.Start()
 GrenadeService.Start()
 HazardService.Start()
 EventService.Start()
+DailyRewardService.Start()
 DebugService.Start() -- Studio only
 DataService.Start()
 
