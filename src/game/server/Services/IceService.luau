@@ -96,6 +96,40 @@ local function breakBlock(player: Player, block: BasePart, zoneId: number)
 	end
 end
 
+-- Damages one live block of a zone for a player and breaks it at 0 HP. Range, fire rate and zone access are
+-- the caller's job. Returns true if the block took damage.
+local function applyDamage(player: Player, block: BasePart, zoneId: number, damage: number): boolean
+	local hp = block:GetAttribute("Hp")
+	if type(hp) ~= "number" or hp <= 0 then
+		return false
+	end
+	local newHp = math.max(hp - damage, 0)
+	if newHp <= 0 then
+		breakBlock(player, block, zoneId)
+	else
+		block:SetAttribute("Hp", newHp)
+	end
+	return true
+end
+
+-- Tools with a SplashRadius also hit the other blocks of the zone whose centre is within that many studs of the
+-- hit block's centre, for damage * SplashFactor. Done on the server only, from the hit that was already checked.
+local function splash(player: Player, zoneId: number, center: Vector3, source: BasePart, damage: number, radius: number)
+	local ice = ZoneService.GetIceFolder(zoneId)
+	if not ice then
+		return
+	end
+	local radiusSquared = radius * radius
+	for _, other in ice:GetChildren() do
+		if other ~= source and other:IsA("BasePart") then
+			local offset = other.Position - center
+			if offset:Dot(offset) <= radiusSquared then
+				applyDamage(player, other, zoneId, damage)
+			end
+		end
+	end
+end
+
 local function onMeltBlock(player: Player, block: unknown)
 	-- Never trust remote arguments: check the type first.
 	if typeof(block) ~= "Instance" or not (block :: Instance):IsA("BasePart") then
@@ -152,11 +186,10 @@ local function onMeltBlock(player: Player, block: unknown)
 	lastHitAt[player] = now
 
 	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower)
-	local newHp = math.max(hp - damage, 0)
-	if newHp <= 0 then
-		breakBlock(player, part, zoneId)
-	else
-		part:SetAttribute("Hp", newHp)
+	local center = part.Position
+	applyDamage(player, part, zoneId, damage)
+	if tool.SplashRadius and tool.SplashFactor then
+		splash(player, zoneId, center, part, damage * tool.SplashFactor, tool.SplashRadius)
 	end
 end
 
@@ -172,17 +205,7 @@ function IceService.DamageBlock(player: Player, block: BasePart, damage: number)
 	if not zoneId or not ZoneAccessService.IsUnlocked(player, zoneId) then
 		return false
 	end
-	local hp = block:GetAttribute("Hp")
-	if type(hp) ~= "number" or hp <= 0 then
-		return false
-	end
-	local newHp = math.max(hp - damage, 0)
-	if newHp <= 0 then
-		breakBlock(player, block, zoneId)
-	else
-		block:SetAttribute("Hp", newHp)
-	end
-	return true
+	return applyDamage(player, block, zoneId, damage)
 end
 
 -- Public API ----------------------------------------------------------------

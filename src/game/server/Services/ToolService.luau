@@ -59,6 +59,14 @@ local function buildPlaceholder(toolId: string): Model
 		handle.Size = Vector3.new(1.8, 0.5, 0.5) -- cylinder length runs along X
 		handle.Color = Color3.fromRGB(70, 75, 85)
 		handle.Material = Enum.Material.Metal
+	elseif toolId == "SolarLens" then
+		handle.Size = Vector3.new(0.9, 0.9, 0.25) -- a thin disc held up, facing forward
+		handle.Color = Color3.fromRGB(255, 220, 90)
+		handle.Material = Enum.Material.Glass
+	elseif toolId == "Flamethrower" then
+		handle.Size = Vector3.new(0.5, 0.5, 1.8)
+		handle.Color = Color3.fromRGB(190, 60, 30)
+		handle.Material = Enum.Material.Metal
 	else
 		handle.Size = Vector3.new(0.35, 0.3, 0.7)
 		handle.Color = Color3.fromRGB(200, 40, 40)

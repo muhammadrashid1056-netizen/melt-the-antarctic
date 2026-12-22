@@ -183,7 +183,8 @@ local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
 		local level = attrNumber("ToolLevel_" .. tool.Id, 0)
 		local shownLevel = math.max(level, 1)
 		local damage = ToolConfig.GetDamage(tool.Id, shownLevel)
-		stats.Text = `Damage {trimmed(damage)}  ·  {tool.HitsPerSecond} hits/s  ·  Range {tool.Range}`
+		local splashText = if tool.SplashRadius then `  ·  Splash {tool.SplashRadius}` else ""
+		stats.Text = `Damage {trimmed(damage)}  ·  {tool.HitsPerSecond} hits/s  ·  Range {tool.Range}{splashText}`
 		if level > 0 then
 			title.Text = `{tool.DisplayName}  Lv {level}/{ToolConfig.MaxLevel}`
 			local cost = ToolConfig.GetLevelCost(tool.Id, level)

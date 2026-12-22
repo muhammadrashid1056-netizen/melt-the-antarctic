@@ -14,6 +14,8 @@ export type Tool = {
 	Order: number, -- display order in the shop
 	FlameColor: Color3, -- client melt effect
 	BeamWidth: number, -- studs, client melt effect
+	SplashRadius: number?, -- studs: other blocks whose centre is this close to the hit block also take damage
+	SplashFactor: number?, -- their damage as a fraction of the hit's (0 to 1)
 }
 
 local ToolConfig = {}
@@ -54,6 +56,37 @@ ToolConfig.Tools = {
 		Order = 2,
 		FlameColor = Color3.fromRGB(90, 170, 255),
 		BeamWidth = 0.6,
+	},
+	-- Tier 3: a long-range focused beam. Zone 2 tool. 15 x 4 = 60 HP/s at level 1.
+	SolarLens = {
+		Id = "SolarLens",
+		DisplayName = "Solar Lens",
+		Tier = 3,
+		Damage = 15,
+		HitsPerSecond = 4,
+		Range = 30,
+		Price = 8000,
+		UnlockZone = 2,
+		Order = 3,
+		FlameColor = Color3.fromRGB(255, 235, 120),
+		BeamWidth = 0.9,
+	},
+	-- Tier 4: burns the hit block hard and its neighbours at half power. Zone 3 tool. 100 x 6 = 600 HP/s on
+	-- the target, 300 HP/s on each block within 9 studs.
+	Flamethrower = {
+		Id = "Flamethrower",
+		DisplayName = "Flamethrower",
+		Tier = 4,
+		Damage = 100,
+		HitsPerSecond = 6,
+		Range = 18,
+		Price = 120000,
+		UnlockZone = 3,
+		Order = 4,
+		FlameColor = Color3.fromRGB(255, 90, 30),
+		BeamWidth = 1.4,
+		SplashRadius = 9,
+		SplashFactor = 0.5,
 	},
 } :: { [string]: Tool }
 

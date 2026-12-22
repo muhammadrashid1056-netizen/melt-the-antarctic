@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.2 · 2026-12-22 · Milestone 6: Solar Lens and Flamethrower
+- **Added:** the Solar Lens (long range, 60 HP/s, unlocked at Zone 2) and the Flamethrower (600 HP/s, also burns neighbouring blocks at half power within 9 studs, unlocked at Zone 3). Tools can now have a splash; it is done on the server.
+- **Changed:** pets and tools now share one damage and break routine in `IceService`.
+- **Not yet:** Thermite grenades, Plasma Drill, Lava cannon, the balance pass.
+
 ## 0.6.1 · 2026-12-22 · Milestone 6: Zone 3 and Zone 4
 - **Added:** Ice Lakes (Zone 3) and Glacier Fields (Zone 4) as placeholder zones, each with a gate, base deposit and Thaw Station, plus the Lake Egg and Glacier Egg and three new pets (Seal Pup, Baby Sabertooth, Baby Mammoth). It is all config; no service code changed.
 - **Note:** zones 3 and 4 are not realistically playable until the new tools and the balance pass land (next tasks).
