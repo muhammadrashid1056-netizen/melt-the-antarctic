@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.5.3 · 2026-12-22 · Milestone 5: eggs and Thaw Stations
+- **Added:** frozen eggs found while melting (1% a block, tool or pet), a Thaw Station in each zone, and an egg panel that shows the odds of every pet as percentages before you thaw. Thaw a found egg for free or buy one with Meltwater; the roll is on the server.
+- **Added:** `EggOdds` config (one source for the shown odds and the roll), `EggService`, `EggController`, `Eggs` in the save.
+- **Not yet:** the PolicyService check for paid eggs, merging.
+
 ## 0.5.2 · 2026-12-22 · Milestone 5: pet models and auto-melt
 - **Added:** equipped pets follow you as placeholder models and melt nearby ice on the server (nearest blocks within 26 studs, power per rarity and Golden). Their hits break blocks, drop shards and count for the owner exactly like the tool.
 - **Added:** `IceService.DamageBlock`, the `PetHit` event for hit effects, and `PetsWorldController`.

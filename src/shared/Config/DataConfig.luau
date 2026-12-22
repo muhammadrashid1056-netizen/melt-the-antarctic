@@ -20,6 +20,7 @@ export type PlayerData = {
 	Pets: { Pet }, -- every pet owned
 	EquippedPets: { number }, -- Pet ids, at most the player's slots
 	NextPetId: number,
+	Eggs: { [string]: number }, -- egg id -> found eggs held (see EggOdds)
 	HighestZone: number, -- the furthest zone unlocked (1 = only Zone 1)
 	Refreezes: number,
 	Stats: {
@@ -60,6 +61,7 @@ DataConfig.Template = {
 	Pets = {},
 	EquippedPets = {},
 	NextPetId = 1,
+	Eggs = {},
 	HighestZone = 1,
 	Refreezes = 0,
 	Stats = {
