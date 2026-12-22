@@ -10,7 +10,13 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ---
 
-## Active milestone: 7 · Events
+## Active milestone: 8 · Monetization, retention and polish
+
+**Not started.** Milestone 7 is closed. Tasks for milestone 8 are still to be written: at the start of the next session, read the milestone 8 section of `ROADMAP.md` and the design doc, propose the task list, and triage it (and the Parked items) with the user before building anything.
+
+---
+
+### Milestone 7 (closed): Events
 
 **Done when:** a party sees a random event every 3 to 5 minutes, every zone ends with a creature thaw or a Yeti abduction, and all 8 launch events work solo and in a party, with rewards that scale with the zone (design doc: "Events").
 
@@ -30,7 +36,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - [x] **Blizzard:** 90 to 120 seconds of thick fog (client `AtmosphereController`). Some melted ice slowly refreezes, and 2 to 3 heat beacons appear; shards earned near a beacon count 2×.
 - [x] **Aurora Night:** 2 to 3 minutes of northern lights. Egg luck and egg find chance are doubled, and a few glowing crystal blocks appear in the field worth 10× shards.
 - [x] **Balance pass:** event frequency, durations and reward sizes per zone (extend the model in `docs/balance/`). An event should be worth about 1 to 3 minutes of normal melting.
-- [ ] **Playtest (real, not deferred if possible):** force each event solo, then run a two-player test of the Yeti rescue and the lake rescue in Studio Server and Clients, plus a phone check of the event banner and markers.
+- [x] **Playtest (real, not deferred if possible):** force each event solo, then run a two-player test of the Yeti rescue and the lake rescue in Studio Server and Clients, plus a phone check of the event banner and markers.
 
 ---
 
@@ -83,6 +89,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
+- 2026-12-23 · Milestone 7 closed. The user ran the playtest themselves with the Debug panel and `docs/PLAYTEST_M7.md` and reported it all good, and the three fixes from it (openable supply crate, faster penguin, Low Performance toggle) are in. Not recorded in detail by Claude: which numbered items of the guide were run (the two-player rescues and the phone check included) and the jump stutter near ice, which was not reproduced in Studio and was reported fine afterwards. Next: milestone 8, tasks to be written and triaged with the user.
 - 2026-12-23 · Playtest feedback (user). (1) Penguin Thief: `ThiefSpeed` 11 to 14 (a walking player is still faster at 16, so a catch needs cutting corners or a speed upgrade). (2) Supply drop is now OPENED, not melted: after it lands the crate has a ProximityPrompt ("Open", hold 1.5 s, 12 studs), the first unlocked player to finish it rolls the loot, others in the zone within 60 studs get the thank-you Meltwater; the crate is no longer an event block (no HP). New config `SupplyOpenSeconds/Distance/ThanksRange`; `SupplyHitSeconds` removed. Checked in Studio by holding E at the landed crate: it opened and paid loot. (3) Jump stutter near ice: OPEN. NOT reproduced in Studio: no frame spikes (worst 21 ms in 12 jumps on and off the field), no camera zoom jumps, and jumps looked the same near the ice wall and far from it, also with 120 ms of artificial lag. Likely cause is rendering cost near the big reflective ice fields (the new lighting, reflectance, bloom, sun rays, depth of field) or Server Authority corrections on a real connection, but that is a guess. Added a Debug panel button "Toggle Low Performance (this client)" so the user can see whether the stutter goes away with the effects reduced. Need from the user: does it stutter with Low Performance on, in Zone 1 only or every zone, and does it happen when playing normally (not in Studio). Save reset.
 - 2026-12-23 · Milestone 7 playtest prepared (task still open, the user runs it). New Studio-only Debug panel (`DebugService` + `DebugController`, a red Debug button bottom-right) with buttons to jump to a zone (unlocks it), start any event, cancel, melt power x10, fill the backpack, leave one block (for zone events), refreeze, and reset the save; it does nothing outside Studio. Step-by-step guide for a Studio beginner in `docs/PLAYTEST_M7.md` (solo list, two-player Yeti and lake rescue, phone check). Checked in Studio that the panel exists and each command replies (zone, event, cancel, power, backpack, reset).
 - 2026-12-23 · Milestone 7: Event balance pass (a model, not timed play). FINDING: event rewards counted in ice blocks did not scale: income per minute grows much faster than the value of one block (upgrades, better tools), so 40 blocks was about 1.1 minutes in Zone 1 but 0.09 in Zone 2 and 0.07 in Zone 3. Fix: rewards are now REWARD UNITS, 40 units = one minute of the zone's typical income (`EventConfig.IncomePerMinute` from the progression model: Zone 1 140, Zone 2 140k, Zone 3 13M, Zone 4 500M per minute; `RewardUnit(zone)`, `ShardsWorth(zone, units)`). `GiveMeltwater` uses it; shard prizes (supply crate, aurora crystals) use `ShardsWorth` and pay what does not fit the backpack as Meltwater. New values: Golden Glacier 80 units (2 min), Yeti cage 80 plus captive 20 plus a x2 boost cut from 180 s to 60 s (about 3 min in all), Creature thaw 80, Fall through the ice rescuer 40 (1 min), Supply crate 30 (0.75 min) with its boost loot cut from 300 s to 120 s and a 4 unit thank-you, Aurora crystals 15 units each (1.5 min for all four). Frequency (a roll every 3 to 5 minutes, first at 2 minutes) and durations (45 to 180 s) left as they were: events fill about a third of the time at most. Checked in Studio: the Zone 1 to 4 reward numbers print as intended and an Aurora crystal paid 50 shards (backpack full) plus 2 Meltwater for the rest. NOT DONE: timing real events in play; the Zone 4 income number is the least certain (the model's Zone 4 is mostly the Lava Cannon). Save reset and clean.

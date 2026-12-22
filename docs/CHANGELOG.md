@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.7.13 · 2026-12-23 · Milestone 7 closed
+- **Done:** all eight launch events, the two zone events and the event and boost framework are in and playtested by the user.
+
 ## 0.7.12 · 2026-12-23 · Playtest feedback
 - **Changed:** the supply crate is opened with a prompt instead of melted; the Penguin Thief is faster (14).
 - **Added:** a Low Performance toggle in the Debug panel to help track a jump stutter near ice (not yet reproduced).
