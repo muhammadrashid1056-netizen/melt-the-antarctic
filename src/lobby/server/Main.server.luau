@@ -8,9 +8,11 @@ local Services = script.Parent.Services
 local PartyService = require(Services.PartyService)
 local PartyTeleportService = require(Services.PartyTeleportService)
 local RejoinService = require(Services.RejoinService)
+local VipService = require(Services.VipService)
 
 PartyService.Start()
 PartyTeleportService.Start()
 RejoinService.Start()
+VipService.Start()
 
 print(`[{GameInfo.Name}] Lobby server started (v{GameInfo.Version}).`)

@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.5 · 2026-12-23 · Milestone 8: VIP pass
+- **Added:** the VIP pass now gives a gold [VIP] chat tag in the Lobby and the Game, and a VIP lounge in the Lobby with a door only VIPs can walk through. The daily gift comes with the daily rewards (task 7).
+
 ## 0.8.4 · 2026-12-23 · Milestone 8: paid eggs
 - **Added:** the Premium Frozen Egg in the Store tab, with its odds shown before you can buy, blocked for accounts that cannot buy paid random items.
 
