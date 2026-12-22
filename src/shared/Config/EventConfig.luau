@@ -19,7 +19,7 @@ export type Event = {
 	BaseSeconds: number, -- duration before party scaling (ZoneConfig.GetEventSeconds)
 	MinZone: number, -- the lowest zone it can happen in
 	OnlyZone: number?, -- set for events that belong to one zone
-	RewardBlocks: number, -- Meltwater reward, in blocks worth of the zone (EventConfig.BlockValue)
+	RewardBlocks: number, -- Meltwater reward in REWARD UNITS (40 = one minute of the zone's typical income, see RewardUnit)
 }
 
 local EventConfig = {}
@@ -49,6 +49,53 @@ EventConfig.ThiefStartDistance = 28 -- studs from the victim when it starts runn
 EventConfig.ThiefGraceSeconds = 1.5 -- nobody can catch it in the first moments
 EventConfig.ThiefMinCarried = 1 -- shards in the backpack needed to be a target
 
+-- Zone events: when a zone reaches 100% melted, ZoneEventService runs the next of these (they alternate per zone;
+-- an event that is not built or cannot start is skipped), then the zone refreezes after its ResetDelay.
+EventConfig.ZoneEventOrder = { "YetiAbduction", "CreatureThaw" }
+
+-- Yeti abduction: the round's top melter is carried to a lair beyond the field and shut in an ice cage. The party melts
+-- the cage open (HP = everyone's melt damage in the zone for CageSeconds; a lone player breaks out of their own cage
+-- with SoloSeconds of their damage). A win gives everyone in the zone a boost and the captive a Most Wanted crown.
+EventConfig.YetiLairOffset = 45 -- studs beyond the far edge of the field
+EventConfig.YetiCageSize = 13
+EventConfig.YetiCageSeconds = 60
+EventConfig.YetiSoloSeconds = 30
+EventConfig.YetiBoostKind = "MeltPower"
+EventConfig.YetiBoostMultiplier = 2
+EventConfig.YetiBoostSeconds = 60 -- with the cage payout (2 min) this makes the event about 3 minutes of melting
+EventConfig.YetiCaptiveBonusBlocks = 20 -- an honour, so the captive is paid too
+EventConfig.YetiCrownSeconds = 600
+
+-- Creature thaw: frozen creatures thaw out and wander in from outside the field. Tools drive them back (each has HP;
+-- at 0 it scampers off). Zone 1's colony is friendly; the others chill (never hurt) a player they touch. Everyone who
+-- helped is paid by damage share. On a win (all driven back) one creature can be tamed as a pet, once per save per species:
+-- Zone 1 gives it to every helper, the other zones to the top helper.
+EventConfig.CreatureBaseCount = 3 -- plus one per party member
+EventConfig.CreatureMaxCount = 10
+EventConfig.CreatureHitSeconds = 12 -- each creature has the strongest player's melt damage x this
+EventConfig.CreatureRingOffset = 38 -- studs outside the field edge where they appear
+EventConfig.CreatureWalkSpeed = 6
+EventConfig.CreatureChillRange = 7
+EventConfig.CreatureChillFactor = 0.5
+EventConfig.CreatureChillSeconds = 3
+EventConfig.CreatureChillCooldown = 4
+EventConfig.CreatureFleeSeconds = 1.2
+EventConfig.CreatureZones = {
+	[1] = { Name = "penguin colony", Species = "Penguin", Friendly = true, Size = 4, Color = Color3.fromRGB(40, 48, 70), Belly = Color3.fromRGB(245, 248, 255) },
+	[2] = { Name = "dire wolves", Species = "DireWolfPup", Friendly = false, Size = 6, Color = Color3.fromRGB(120, 128, 140), Belly = Color3.fromRGB(210, 215, 225) },
+	[3] = { Name = "sabertooths", Species = "BabySabertooth", Friendly = false, Size = 7, Color = Color3.fromRGB(205, 170, 110), Belly = Color3.fromRGB(240, 225, 190) },
+	[4] = { Name = "mammoth herd", Species = "BabyMammoth", Friendly = false, Size = 10, Color = Color3.fromRGB(130, 90, 70), Belly = Color3.fromRGB(175, 135, 110) },
+}
+
+-- Fall through the ice (Zone 3): a random player in the zone drops through thin ice and is held in an ice shell
+-- (they cannot move). Teammates melt the shell open: its HP is the strongest teammate's melt damage for RescueSeconds.
+-- Alone in the zone, the shell is the victim's own to melt (SelfSeconds of their melt damage), a timed self-escape. If
+-- the timer runs out the victim wriggles free and slides back to camp (the spawn). The rescuer gets RewardBlocks.
+-- This is a separate event from the zone 3 thin-ice patches, which only chill (HazardService) and stay as they are.
+EventConfig.FallRescueSeconds = 10
+EventConfig.FallSelfSeconds = 18
+EventConfig.FallShellSize = 9 -- studs, a cube around the victim
+
 -- Blizzard: some melted ice refreezes and heat beacons appear; shards earned near a beacon count double. The white-out
 -- sky is ZoneLookConfig.EventLooks.Blizzard.
 EventConfig.BlizzardRefreezeFraction = 0.3 -- of the zone's melted blocks
@@ -64,7 +111,7 @@ EventConfig.BlizzardBeaconTick = 0.5
 EventConfig.AuroraEggMultiplier = 2
 EventConfig.AuroraCrystalCount = 4
 EventConfig.AuroraCrystalHpBlocks = 1.5 -- crystal HP in ice blocks of the zone
-EventConfig.AuroraCrystalShardBlocks = 10 -- shards per crystal = the shards of this many ice blocks
+EventConfig.AuroraCrystalShardBlocks = 15 -- reward units per crystal, paid as shards (0.4 minute each, 1.5 minutes for all four)
 EventConfig.AuroraCrystalEdgeOffset = 9
 
 -- Elf supply drop: a crate parachutes down beside the zone's field. Whoever breaks it open rolls the loot; everyone
@@ -73,10 +120,10 @@ EventConfig.SupplyHitSeconds = 6
 EventConfig.SupplyFallSeconds = 4
 EventConfig.SupplyEdgeOffset = 10
 EventConfig.SupplyCrateSize = 5
-EventConfig.SupplyConsolationBlocks = 2 -- blocks' worth of Meltwater for everyone else who hit the crate
+EventConfig.SupplyConsolationBlocks = 4 -- blocks' worth of Meltwater for everyone else who hit the crate
 EventConfig.SupplyBoostKind = "MeltPower"
 EventConfig.SupplyBoostMultiplier = 2
-EventConfig.SupplyBoostSeconds = 300
+EventConfig.SupplyBoostSeconds = 120
 EventConfig.SupplyLoot = { -- weights; the shard pile is RewardBlocks' worth of the zone's shards
 	Boost = 40,
 	Egg = 25,
@@ -92,7 +139,7 @@ EventConfig.Events = {
 		Weight = 0,
 		BaseSeconds = 120,
 		MinZone = 1,
-		RewardBlocks = 40,
+		RewardBlocks = 80,
 	},
 	YetiAbduction = {
 		Id = "YetiAbduction",
@@ -102,7 +149,7 @@ EventConfig.Events = {
 		Weight = 0,
 		BaseSeconds = 180,
 		MinZone = 1,
-		RewardBlocks = 40,
+		RewardBlocks = 80,
 	},
 	FallThroughIce = {
 		Id = "FallThroughIce",
@@ -113,7 +160,7 @@ EventConfig.Events = {
 		BaseSeconds = 60,
 		MinZone = 3,
 		OnlyZone = 3,
-		RewardBlocks = 15,
+		RewardBlocks = 40, -- the rescuer's bonus (1 minute)
 	},
 	SupplyDrop = {
 		Id = "SupplyDrop",
@@ -123,7 +170,7 @@ EventConfig.Events = {
 		Weight = 25,
 		BaseSeconds = 90,
 		MinZone = 1,
-		RewardBlocks = 12, -- the shard pile, and the Meltwater that replaces a prize that cannot be given
+		RewardBlocks = 30, -- the shard pile, and the Meltwater that replaces a prize that cannot be given
 	},
 	GoldenGlacier = {
 		Id = "GoldenGlacier",
@@ -133,7 +180,7 @@ EventConfig.Events = {
 		Weight = 20,
 		BaseSeconds = 90,
 		MinZone = 1,
-		RewardBlocks = 40, -- the whole pool; a part-melted block pays that fraction
+		RewardBlocks = 80, -- the whole pool; a part-melted block pays that fraction
 	},
 	PenguinThief = {
 		Id = "PenguinThief",
@@ -177,6 +224,27 @@ EventConfig.Events = {
 		RewardBlocks = 1,
 	},
 } :: { [string]: Event }
+
+-- BALANCE (event rewards): an event should be worth about 1 to 3 minutes of normal melting. A flat "blocks" reward
+-- did not do that: with upgrades and better tools a player's income per minute grows far faster than the value of one
+-- block (Zone 2: 40 blocks = about 0.1 minute). So rewards are counted in REWARD UNITS, where 40 units = one minute of the
+-- zone's typical income. IncomePerMinute comes from the progression model in docs/balance (gate price / minutes spent in
+-- the zone: Zone 1 2,500 / 18, Zone 2 2.1M / 15, Zone 3 200M / 15, Zone 4 from the Lava Cannon's 10B over its ~20 minutes
+-- with 10% going to upgrades). Re-tune these if the economy numbers change.
+EventConfig.IncomePerMinute = { [1] = 140, [2] = 140000, [3] = 13000000, [4] = 500000000 } :: { [number]: number }
+EventConfig.RewardUnitsPerMinute = 40
+
+-- Meltwater one reward unit is worth in the zone.
+function EventConfig.RewardUnit(zoneId: number): number
+	return (EventConfig.IncomePerMinute[zoneId] or EventConfig.IncomePerMinute[1]) / EventConfig.RewardUnitsPerMinute
+end
+
+-- Shards of the zone worth this many reward units when sold (at least 1).
+function EventConfig.ShardsWorth(zoneId: number, units: number): number
+	local zone = ZoneConfig.Get(zoneId)
+	local perShard = EventConfig.BlockValue(zoneId) / math.max(zone.BlockHp * zone.ShardsPerHp, 0.0001)
+	return math.max(1, math.floor(units * EventConfig.RewardUnit(zoneId) / perShard + 0.5))
+end
 
 -- Meltwater one broken block of the zone is worth when its shards are sold (solo HP, so it does not change with
 -- party size). Used to size event rewards so they scale with the zone.

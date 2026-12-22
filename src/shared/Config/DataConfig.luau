@@ -25,6 +25,7 @@ export type PlayerData = {
 	Gadgets: { [string]: boolean }, -- gadget id -> owned (see GrenadeConfig)
 	HighestZone: number, -- the furthest zone unlocked (1 = only Zone 1)
 	Refreezes: number,
+	TamedCreatures: { [string]: boolean }, -- pet species id -> already tamed from a creature thaw (once per save)
 	Stats: {
 		BlocksMelted: number,
 		ShardsSold: number,
@@ -68,6 +69,7 @@ DataConfig.Template = {
 	Gadgets = {},
 	HighestZone = 1,
 	Refreezes = 0,
+	TamedCreatures = {},
 	Stats = {
 		BlocksMelted = 0,
 		ShardsSold = 0,

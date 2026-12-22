@@ -112,10 +112,12 @@ local function rollLoot(ctx: EventTypes.Context, player: Player)
 		return
 	end
 	if kind == "Shards" then
-		local count = math.floor(zone.BlockHp * zone.ShardsPerHp * blocks + 0.5)
+		local count = EventConfig.ShardsWorth(ctx.ZoneId, blocks)
 		local given = ctx.GiveShards(player, count)
 		if given > 0 then
-			ctx.Notice(player, `Supply crate: {given} {zone.DropShard} shards!`)
+			-- A full backpack takes only part of the pile: the rest is paid as Meltwater of the same worth.
+			local extra = if given < count then ctx.GiveMeltwater(player, blocks * (count - given) / count) else 0
+			ctx.Notice(player, if extra > 0 then `Supply crate: {given} {zone.DropShard} shards and {extra} Meltwater!` else `Supply crate: {given} {zone.DropShard} shards!`)
 			return
 		end
 	end

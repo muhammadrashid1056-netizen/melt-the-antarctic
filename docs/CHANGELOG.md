@@ -6,6 +6,18 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.7.10 · 2026-12-23 · Milestone 7: Event balance
+- **Changed:** event rewards now scale with the zone's income (1 to 3 minutes of melting) instead of a flat block count; boost loot shortened.
+
+## 0.7.9 · 2026-12-23 · Milestone 7: Creature thaw
+- **Added:** the creature thaw zone event (tools drive thawed creatures back, helpers are paid, a creature can be tamed once per save). Saves gain a `TamedCreatures` field.
+
+## 0.7.8 · 2026-12-23 · Milestone 7: Zone events and Yeti abduction
+- **Added:** zones now run an event when they reach 100% melted, before refreezing; the Yeti abduction (top melter caged, party melts them free for a boost and a crown).
+
+## 0.7.7 · 2026-12-23 · Milestone 7: Fall through the ice
+- **Added:** the Fall through the ice event for Zone 3 (a player is held in an ice shell; teammates melt them free, or they melt out alone).
+
 ## 0.7.6 · 2026-12-23 · Milestone 7: Blizzard, Aurora Night, new sky and lighting
 - **Added:** the Blizzard and Aurora Night events.
 - **Changed:** the sky and lighting of every zone (Realistic lighting, clouds, warm sun and cool bounce light, reflective ice).

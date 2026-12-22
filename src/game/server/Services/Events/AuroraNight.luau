@@ -130,7 +130,7 @@ function AuroraNight.Start(ctx: EventTypes.Context)
 		local random = Random.new()
 		local hp = ZoneConfig.GetBlockHp(ctx.ZoneId, ctx.PartySize) * EventConfig.AuroraCrystalHpBlocks
 		local zone = ZoneConfig.Get(ctx.ZoneId)
-		local shards = math.floor(zone.BlockHp * zone.ShardsPerHp * EventConfig.AuroraCrystalShardBlocks + 0.5)
+		local shards = EventConfig.ShardsWorth(ctx.ZoneId, EventConfig.AuroraCrystalShardBlocks)
 		for index = 1, EventConfig.AuroraCrystalCount do
 			local crystal = buildCrystal(crystalSpot(ctx.ZoneId, index, random), hp, ctx.ZoneId, random:NextNumber(), folder)
 			table.insert(crystals, crystal)
@@ -142,7 +142,8 @@ function AuroraNight.Start(ctx: EventTypes.Context)
 				removeCrystal(crystal)
 				local given = ctx.GiveShards(player, shards)
 				if given > 0 then
-					ctx.Notice(player, `Aurora crystal! +{given} {zone.DropShard} shards.`)
+					local extra = if given < shards then ctx.GiveMeltwater(player, EventConfig.AuroraCrystalShardBlocks * (shards - given) / shards) else 0
+					ctx.Notice(player, if extra > 0 then `Aurora crystal! +{given} {zone.DropShard} shards and {extra} Meltwater.` else `Aurora crystal! +{given} {zone.DropShard} shards.`)
 				else
 					local amount = ctx.GiveMeltwater(player, EventConfig.AuroraCrystalShardBlocks)
 					ctx.Notice(player, `Aurora crystal! +{amount} Meltwater (your backpack is full).`)

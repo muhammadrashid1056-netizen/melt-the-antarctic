@@ -40,6 +40,14 @@ function MovementService.Slow(player: Player, factor: number, seconds: number)
 	end)
 end
 
+-- Ends any slow on the player now (an event that held them still has finished).
+function MovementService.ClearSlow(player: Player)
+	if slowEffects[player] then
+		slowEffects[player] = nil
+		apply(player)
+	end
+end
+
 function MovementService.IsSlowed(player: Player): boolean
 	local current = slowEffects[player]
 	return current ~= nil and current.Until > os.clock()

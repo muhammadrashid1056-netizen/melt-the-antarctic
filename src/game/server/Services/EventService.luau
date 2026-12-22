@@ -177,7 +177,7 @@ local function makeContext(eventId: string, zoneId: number, seconds: number): Co
 			noticeRemote:FireClient(player, text)
 		end,
 		GiveMeltwater = function(player: Player, blocks: number): number
-			local amount = math.floor(EventConfig.BlockValue(zoneId) * blocks)
+			local amount = math.floor(EventConfig.RewardUnit(zoneId) * blocks)
 			if amount > 0 and DataService.IsReady(player) then
 				CurrencyService.Add(player, amount)
 				return amount
@@ -207,6 +207,15 @@ end
 function EventService.Register(eventId: string, implementation: Implementation)
 	assert(EventConfig.Events[eventId], `EventService: no EventConfig entry for {eventId}`)
 	implementations[eventId] = implementation
+end
+
+-- True when the event is built and its CanStart check (if any) passes for this zone.
+function EventService.CanRun(eventId: string, zoneId: number): boolean
+	local implementation = implementations[eventId]
+	if not implementation then
+		return false
+	end
+	return implementation.CanStart == nil or implementation.CanStart(zoneId)
 end
 
 function EventService.IsBusy(): boolean
@@ -358,6 +367,9 @@ function EventService.Start()
 	EventService.Register("GoldenGlacier", require(script.Parent.Events.GoldenGlacier))
 	EventService.Register("SupplyDrop", require(script.Parent.Events.SupplyDrop))
 	EventService.Register("PenguinThief", require(script.Parent.Events.PenguinThief))
+	EventService.Register("FallThroughIce", require(script.Parent.Events.FallThroughIce))
+	EventService.Register("CreatureThaw", require(script.Parent.Events.CreatureThaw))
+	EventService.Register("YetiAbduction", require(script.Parent.Events.YetiAbduction))
 	EventService.Register("Blizzard", require(script.Parent.Events.Blizzard))
 	EventService.Register("AuroraNight", require(script.Parent.Events.AuroraNight))
 
