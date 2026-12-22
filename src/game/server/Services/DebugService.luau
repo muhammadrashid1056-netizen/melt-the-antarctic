@@ -15,6 +15,7 @@ local MonetizationService = require(script.Parent.MonetizationService)
 local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local DailyRewardService = require(script.Parent.DailyRewardService)
+local CodesService = require(script.Parent.CodesService)
 local QuestService = require(script.Parent.QuestService)
 local EggService = require(script.Parent.EggService)
 local PetService = require(script.Parent.PetService)
@@ -239,6 +240,7 @@ handlers.Reset = function(player, _arg)
 		end
 		DailyRewardService.DebugReset(player)
 		QuestService.DebugReset(player)
+		CodesService.DebugReset(player)
 		PetService.DebugClear(player)
 	end
 	for id in MonetizationConfig.Passes do

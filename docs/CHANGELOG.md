@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.8 · 2026-12-23 · Milestone 8: codes
+- **Added:** a Codes box to redeem promo codes (once per player), and a "Next update" line in the Lobby. Saves gain `Codes`.
+
 ## 0.8.7 · 2026-12-23 · Milestone 8: quests
 - **Added:** 3 daily and 2 weekly quests (melt, sell, earn, events, eggs) with Meltwater rewards, a Quests button and panel. Saves gain `Quests` and two new stats.
 
