@@ -9,6 +9,7 @@
 -- The grid is generated from config so it stays in Git and is easy to retune. Scenery around the
 -- field is built in Studio. IceService (next task) applies damage and updates BlocksLeft/MeltPercent.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -58,6 +59,7 @@ local function buildTemplate(zone: ZoneConfig.Zone): Folder
 			block.CastShadow = false
 			block.Material = Enum.Material.Ice
 			block.Color = zone.IceColor
+			block.Reflectance = zone.IceReflectance
 			block.TopSurface = Enum.SurfaceType.Smooth
 			block.BottomSurface = Enum.SurfaceType.Smooth
 			block:SetAttribute("ZoneId", zone.Id)
@@ -67,6 +69,7 @@ local function buildTemplate(zone: ZoneConfig.Zone): Folder
 				block:SetAttribute("Snow", true)
 				block.Material = Enum.Material.Snow
 				block.Color = Color3.fromRGB(245, 249, 255)
+				block.Reflectance = 0
 			end
 			block.Parent = ice
 		end
@@ -138,6 +141,69 @@ end
 -- Used by the lobby hand-off later. Takes effect at the next reset.
 function ZoneService.SetPartySize(size: number)
 	partySize = math.clamp(math.floor(size), 1, 8)
+end
+
+-- Puts back some of the zone's melted blocks (Blizzard). Up to `count` missing blocks, chosen at random, at full HP,
+-- skipping any cell a player is standing in so nobody is shoved. Returns how many came back.
+function ZoneService.RefreezeBlocks(zoneId: number, count: number): number
+	local ice = ZoneService.GetIceFolder(zoneId)
+	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
+	local template = templatesFolder:FindFirstChild(zoneName(zoneId))
+	if not ice or not zoneFolder or not template then
+		return 0
+	end
+	local zone = ZoneConfig.Get(zoneId)
+	local iceHp = ZoneConfig.GetBlockHp(zoneId, partySize)
+	local snowHp = ZoneConfig.GetBlockHp(zoneId, partySize, true)
+	local present: { [string]: boolean } = {}
+	for _, block in ice:GetChildren() do
+		present[block.Name] = true
+	end
+	local missing: { BasePart } = {}
+	for _, block in template:GetChildren() do
+		if block:IsA("BasePart") and not present[block.Name] then
+			table.insert(missing, block)
+		end
+	end
+	local standing: { Vector3 } = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			table.insert(standing, root.Position)
+		end
+	end
+	local rng = Random.new()
+	local restored = 0
+	while restored < count and #missing > 0 do
+		local index = rng:NextInteger(1, #missing)
+		local source = table.remove(missing, index) :: BasePart
+		local blocked = false
+		for _, position in standing do
+			local offset = position - source.Position
+			if math.abs(offset.X) < zone.BlockSize / 2 + 4 and math.abs(offset.Z) < zone.BlockSize / 2 + 4 then
+				blocked = true
+				break
+			end
+		end
+		if not blocked then
+			local block = source:Clone()
+			local hp = if block:GetAttribute("Snow") then snowHp else iceHp
+			block:SetAttribute("MaxHp", hp)
+			block:SetAttribute("Hp", hp)
+			block.Parent = ice
+			restored += 1
+		end
+	end
+	if restored > 0 then
+		local total = zoneFolder:GetAttribute("BlocksTotal")
+		local left = #ice:GetChildren()
+		zoneFolder:SetAttribute("BlocksLeft", left)
+		if type(total) == "number" and total > 0 then
+			zoneFolder:SetAttribute("MeltPercent", math.floor((total - left) / total * 1000 + 0.5) / 10)
+		end
+	end
+	return restored
 end
 
 -- Refreezes a zone: every block comes back at full HP.

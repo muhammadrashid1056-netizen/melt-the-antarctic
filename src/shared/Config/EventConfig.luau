@@ -31,6 +31,58 @@ EventConfig.RetryDelaySeconds = 20 -- when the roll finds nobody to play for, or
 EventConfig.SchedulerTick = 1 -- seconds between scheduler checks
 EventConfig.ResultBannerSeconds = 4
 
+-- Golden Glacier: HP is the party's own melt damage for this many seconds (so it takes a fair effort at any tool
+-- level and grows with the party), the timer is longer so a focused party wins with time to spare.
+EventConfig.GoldenFightSeconds = 55
+EventConfig.GoldenSize = 12 -- studs, a cube
+EventConfig.GoldenEdgeOffset = 14 -- studs beyond the far edge of the zone's field
+
+-- Penguin Thief: steals a fraction of the top shard carrier's backpack (never Meltwater, never an empty backpack)
+-- and runs along a ring around the zone's field. Catch it in time and the catcher gets the shards back times
+-- CatchMultiplier; if it gets away the victim gets them back anyway (nothing is taken for good).
+EventConfig.ThiefFraction = 0.2
+EventConfig.ThiefCatchMultiplier = 2
+EventConfig.ThiefSpeed = 11 -- studs per second; a walking player is faster (16)
+EventConfig.ThiefCatchRange = 6 -- studs
+EventConfig.ThiefRingOffset = 9 -- studs outside the field's edge
+EventConfig.ThiefStartDistance = 28 -- studs from the victim when it starts running
+EventConfig.ThiefGraceSeconds = 1.5 -- nobody can catch it in the first moments
+EventConfig.ThiefMinCarried = 1 -- shards in the backpack needed to be a target
+
+-- Blizzard: some melted ice refreezes and heat beacons appear; shards earned near a beacon count double. The white-out
+-- sky is ZoneLookConfig.EventLooks.Blizzard.
+EventConfig.BlizzardRefreezeFraction = 0.3 -- of the zone's melted blocks
+EventConfig.BlizzardRefreezeMax = 60
+EventConfig.BlizzardBeaconCount = 3
+EventConfig.BlizzardBeaconRadius = 18 -- studs (flat) within which the shard boost applies
+EventConfig.BlizzardBeaconSpacing = 45 -- studs between beacons at least
+EventConfig.BlizzardBeaconMultiplier = 2
+EventConfig.BlizzardBeaconTick = 0.5
+
+-- Aurora Night: egg luck and egg find chance doubled for everyone for the whole event, and a few crystals worth
+-- many blocks of shards. The sky is ZoneLookConfig.EventLooks.AuroraNight (plus EventEffectsController's ribbons).
+EventConfig.AuroraEggMultiplier = 2
+EventConfig.AuroraCrystalCount = 4
+EventConfig.AuroraCrystalHpBlocks = 1.5 -- crystal HP in ice blocks of the zone
+EventConfig.AuroraCrystalShardBlocks = 10 -- shards per crystal = the shards of this many ice blocks
+EventConfig.AuroraCrystalEdgeOffset = 9
+
+-- Elf supply drop: a crate parachutes down beside the zone's field. Whoever breaks it open rolls the loot; everyone
+-- else who hit it gets a small Meltwater thank-you. HP = the strongest player's melt damage for HitSeconds.
+EventConfig.SupplyHitSeconds = 6
+EventConfig.SupplyFallSeconds = 4
+EventConfig.SupplyEdgeOffset = 10
+EventConfig.SupplyCrateSize = 5
+EventConfig.SupplyConsolationBlocks = 2 -- blocks' worth of Meltwater for everyone else who hit the crate
+EventConfig.SupplyBoostKind = "MeltPower"
+EventConfig.SupplyBoostMultiplier = 2
+EventConfig.SupplyBoostSeconds = 300
+EventConfig.SupplyLoot = { -- weights; the shard pile is RewardBlocks' worth of the zone's shards
+	Boost = 40,
+	Egg = 25,
+	Shards = 35,
+}
+
 EventConfig.Events = {
 	CreatureThaw = {
 		Id = "CreatureThaw",
@@ -71,7 +123,7 @@ EventConfig.Events = {
 		Weight = 25,
 		BaseSeconds = 90,
 		MinZone = 1,
-		RewardBlocks = 20,
+		RewardBlocks = 12, -- the shard pile, and the Meltwater that replaces a prize that cannot be given
 	},
 	GoldenGlacier = {
 		Id = "GoldenGlacier",
@@ -81,7 +133,7 @@ EventConfig.Events = {
 		Weight = 20,
 		BaseSeconds = 90,
 		MinZone = 1,
-		RewardBlocks = 50,
+		RewardBlocks = 40, -- the whole pool; a part-melted block pays that fraction
 	},
 	PenguinThief = {
 		Id = "PenguinThief",

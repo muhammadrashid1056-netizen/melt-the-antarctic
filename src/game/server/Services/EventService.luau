@@ -13,7 +13,7 @@
 -- runs once, whether the event timed out, finished early or was cancelled, and must clean up everything it made.
 --
 -- Replication: Folder ReplicatedStorage.EventState (attributes Active, EventId, ZoneId, StartedAt, EndsAt in
--- server time; the name and goal come from EventConfig by EventId, attribute strings are limited to 50 characters)
+-- server time, optional Spot = Vector3; the name and goal come from EventConfig by EventId, attribute strings are limited to 50 characters)
 -- for late joiners, and the Remotes EventStarted(id, name, goal, zoneId, endsAt) and
 -- EventEnded(id, result, text) for the banner. Notice(text) tells one player about a reward.
 -- Studio only: the ForceEvent(eventId, zoneId?) RemoteFunction starts any registered event on demand.
@@ -28,6 +28,7 @@ local DataService = require(script.Parent.DataService)
 local EggService = require(script.Parent.EggService)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
+local EventTypes = require(script.Parent.Events.EventTypes)
 local EggOdds = require(ReplicatedStorage.Shared.Config.EggOdds)
 local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -35,26 +36,8 @@ local Remotes = require(script.Parent.Parent.Remotes)
 
 local EventService = {}
 
-export type Context = {
-	EventId: string,
-	ZoneId: number,
-	Seconds: number, -- the party-scaled duration
-	EndsAt: number, -- workspace:GetServerTimeNow()
-	PartySize: number,
-	GetPlayers: () -> { Player }, -- everyone loaded in
-	Finish: (result: string, text: string?) -> (), -- "Won", "Failed" or "Ended"; ends the event now
-	Notice: (player: Player, text: string) -> (),
-	GiveMeltwater: (player: Player, blocks: number) -> number, -- blocks worth of this zone; returns Meltwater given
-	GiveShards: (player: Player, count: number) -> number, -- this zone's shard, as many as fit in the backpack
-	GiveEgg: (player: Player, count: number) -> number, -- this zone's egg
-	AddBoost: (target: Player | string, kind: string, multiplier: number, seconds: number, label: string?) -> (),
-	RemoveBoosts: () -> (), -- ends this event's boosts now (boosts otherwise run out on their own, even after the event)
-}
-
-export type Implementation = {
-	Start: (ctx: Context) -> (),
-	Stop: (ctx: Context, result: string) -> (),
-}
+export type Context = EventTypes.Context
+export type Implementation = EventTypes.Implementation
 
 type Running = {
 	Id: string,
@@ -149,6 +132,7 @@ local function setState(running: Running?)
 	else
 		stateFolder:SetAttribute("Active", false)
 		stateFolder:SetAttribute("EventId", "")
+		stateFolder:SetAttribute("Spot", nil)
 	end
 end
 
@@ -178,6 +162,11 @@ local function makeContext(eventId: string, zoneId: number, seconds: number): Co
 		EndsAt = workspace:GetServerTimeNow() + seconds,
 		PartySize = ZoneService.GetPartySize(),
 		GetPlayers = connectedPlayers,
+		SetSpot = function(position: Vector3?)
+			if current and current.Id == eventId then
+				stateFolder:SetAttribute("Spot", position)
+			end
+		end,
 		Finish = function(result: string, text: string?)
 			local running = current
 			if running and running.Id == eventId then
@@ -249,6 +238,10 @@ function EventService.StartEvent(eventId: string, zoneId: number?): (boolean, st
 		return false, `{def.DisplayName} needs zone {def.MinZone} or higher`
 	end
 
+	if implementation.CanStart and not implementation.CanStart(zone) then
+		return false, `{def.DisplayName} cannot start right now`
+	end
+
 	local seconds = ZoneConfig.GetEventSeconds(def.BaseSeconds, ZoneService.GetPartySize())
 	local context = makeContext(eventId, zone, seconds)
 	tokenCounter += 1
@@ -304,6 +297,7 @@ local function rollRandomEvent()
 			and implementations[id] ~= nil
 			and id ~= lastEventId
 			and zone >= def.MinZone
+			and (implementations[id].CanStart == nil or implementations[id].CanStart(zone))
 			and (def.OnlyZone == nil or def.OnlyZone == zone)
 		if fits then
 			table.insert(pool, def)
@@ -360,6 +354,12 @@ function EventService.Start()
 	startedRemote = Remotes.Event("EventStarted")
 	endedRemote = Remotes.Event("EventEnded")
 	noticeRemote = Remotes.Event("Notice")
+
+	EventService.Register("GoldenGlacier", require(script.Parent.Events.GoldenGlacier))
+	EventService.Register("SupplyDrop", require(script.Parent.Events.SupplyDrop))
+	EventService.Register("PenguinThief", require(script.Parent.Events.PenguinThief))
+	EventService.Register("Blizzard", require(script.Parent.Events.Blizzard))
+	EventService.Register("AuroraNight", require(script.Parent.Events.AuroraNight))
 
 	nextRollAt = os.clock() + EventConfig.FirstEventDelaySeconds
 	task.spawn(function()

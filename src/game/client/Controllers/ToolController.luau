@@ -46,7 +46,7 @@ local function getToolTip(): Attachment?
 end
 
 local function isIceBlock(part: Instance): boolean
-	return part:IsA("BasePart") and part.Parent ~= nil and part.Parent.Name == "Ice" and part:GetAttribute("Hp") ~= nil
+	return part:IsA("BasePart") and part.Parent ~= nil and (part.Parent.Name == "Ice" or part:GetAttribute("EventBlock") == true) and part:GetAttribute("Hp") ~= nil
 end
 
 local function distanceToBlock(point: Vector3, block: BasePart): number

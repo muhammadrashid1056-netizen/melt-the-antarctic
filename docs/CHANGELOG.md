@@ -6,6 +6,22 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.7.6 · 2026-12-23 · Milestone 7: Blizzard, Aurora Night, new sky and lighting
+- **Added:** the Blizzard and Aurora Night events.
+- **Changed:** the sky and lighting of every zone (Realistic lighting, clouds, warm sun and cool bounce light, reflective ice).
+
+## 0.7.5 · 2026-12-23 · Milestone 7: Penguin Thief
+- **Added:** the Penguin Thief event (it steals a fifth of the top carrier's shards; catch it for a bonus; the shards always come back).
+
+## 0.7.4 · 2026-12-23 · Milestone 7: Elf supply drop
+- **Added:** the Elf supply drop event (a parachuting crate; the player who breaks it open wins a boost, an egg or shards).
+
+## 0.7.3 · 2026-12-23 · Milestone 7: Golden Glacier
+- **Added:** the Golden Glacier event (a giant gold block the party melts together; the reward is split by damage share).
+
+## 0.7.2 · 2026-12-23 · Milestone 7: event banner
+- **Added:** the event panel (name, goal, countdown), a marker over the event spot and a result banner.
+
 ## 0.7.1 · 2026-12-23 · Milestone 7: event and boost framework
 - **Added:** the event framework (`EventConfig`, `EventService`: a random event every 3 to 5 minutes once events exist, one at a time, with reward helpers) and `BoostService` (timed melt, shard, egg luck and egg find multipliers for a player or the server). No real event is built yet; a Studio-only test event and force command are there for testing.
 

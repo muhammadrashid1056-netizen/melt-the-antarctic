@@ -32,6 +32,11 @@ local lastHitAt: { [Player]: number } = {}
 local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
 local zoneMeltedCallbacks: { (number) -> () } = {}
 
+-- Event blocks (Golden Glacier): a part outside the zone's ice field that tools can melt. The event keeps its Hp
+-- and MaxHp attributes (the client fades it like ice) and is told about every hit through onDamage.
+type EventBlock = { ZoneId: number, OnDamage: (Player, number) -> () }
+local eventBlocks: { [BasePart]: EventBlock } = {}
+
 -- Distance from a point to the nearest point on a block (0 if inside it).
 local function distanceToBlock(point: Vector3, block: BasePart): number
 	local localPoint = block.CFrame:PointToObjectSpace(point)
@@ -172,7 +177,8 @@ local function onMeltBlock(player: Player, block: unknown)
 		return
 	end
 
-	local zoneId = getZoneOfBlock(part)
+	local eventBlock = eventBlocks[part]
+	local zoneId = if eventBlock then eventBlock.ZoneId else getZoneOfBlock(part)
 	if not zoneId then
 		return
 	end
@@ -213,6 +219,13 @@ local function onMeltBlock(player: Player, block: unknown)
 	lastHitAt[player] = now
 
 	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
+	if eventBlock then
+		-- No splash or pierce: only the event block takes the hit. Reports the HP actually removed.
+		local dealt = math.min(damage, hp)
+		part:SetAttribute("Hp", hp - dealt)
+		eventBlock.OnDamage(player, dealt)
+		return
+	end
 	local center = part.Position
 	applyDamage(player, part, zoneId, damage)
 	if tool.SplashRadius and tool.SplashFactor then
@@ -239,6 +252,16 @@ function IceService.DamageBlock(player: Player, block: BasePart, damage: number)
 end
 
 -- Public API ----------------------------------------------------------------
+
+-- Makes `block` meltable by tools. It must be a BasePart with attributes Hp and MaxHp and the attribute
+-- EventBlock = true (the client only targets parts that have it or sit in an Ice folder).
+function IceService.RegisterEventBlock(block: BasePart, zoneId: number, onDamage: (Player, number) -> ())
+	eventBlocks[block] = { ZoneId = zoneId, OnDamage = onDamage }
+end
+
+function IceService.UnregisterEventBlock(block: BasePart)
+	eventBlocks[block] = nil
+end
 
 -- callback(player, block) runs after a player breaks a block. ShardService uses this for drops.
 function IceService.OnBlockBroken(callback: (Player, BrokenBlock) -> ())

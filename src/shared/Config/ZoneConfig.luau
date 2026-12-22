@@ -15,6 +15,7 @@ export type Zone = {
 	BlockGap: number, -- studs between blocks, so they read as separate chunks
 	Origin: Vector3, -- centre of the field's bottom face
 	IceColor: Color3,
+	IceReflectance: number, -- 0 to 1: how much of the sky the ice blocks mirror (lakes shine most)
 	ResetDelay: number, -- seconds between 100% melted and the zone refreezing
 	GatePrice: number, -- Meltwater to unlock the zone (0 = open from the start); zones unlock in order
 	SnowFraction: number?, -- share of the zone's blocks that are soft snow (0 to 1): vehicles plow them, tools melt them fast
@@ -49,6 +50,7 @@ ZoneConfig.Zones = {
 		BlockGap = 0.2,
 		Origin = Vector3.new(0, 0, 80), -- in front of the spawn, on the baseplate
 		IceColor = Color3.fromRGB(175, 220, 245),
+		IceReflectance = 0.16,
 		GatePrice = 0,
 		SnowFraction = 0.35,
 		ResetDelay = 10,
@@ -67,6 +69,7 @@ ZoneConfig.Zones = {
 		BlockGap = 0.2,
 		Origin = Vector3.new(0, 0, 320),
 		IceColor = Color3.fromRGB(150, 205, 215),
+		IceReflectance = 0.12,
 		ResetDelay = 10,
 		GatePrice = 2500,
 		SnowFraction = 0.3,
@@ -87,6 +90,7 @@ ZoneConfig.Zones = {
 		BlockGap = 0.2,
 		Origin = Vector3.new(0, 0, 530),
 		IceColor = Color3.fromRGB(110, 170, 230),
+		IceReflectance = 0.28,
 		ResetDelay = 10,
 		GatePrice = 2100000,
 		SnowFraction = 0.2,
@@ -105,6 +109,7 @@ ZoneConfig.Zones = {
 		BlockGap = 0.2,
 		Origin = Vector3.new(0, 0, 740),
 		IceColor = Color3.fromRGB(205, 235, 240),
+		IceReflectance = 0.2,
 		ResetDelay = 10,
 		GatePrice = 200000000,
 		SnowFraction = 0.1,

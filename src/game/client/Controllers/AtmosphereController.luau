@@ -2,8 +2,13 @@
 -- AtmosphereController: blends the sky and lighting to the look of the zone the player is nearest to
 -- (ZoneLookConfig), and keeps the game smooth on weak phones.
 --
--- Low Performance mode (player attribute LowPerformance): bloom and sun rays off, thinner haze, and the small
--- scenery (Workspace.Scenery.Detail) is removed on this client. It is switched on automatically when the first
+-- The look is the zone's look (ZoneLookConfig.Looks) with the running event's look laid over it (EventLooks), when
+-- the event is in the zone the player is in. EventEffectsController adds the particles and aurora for those events.
+-- The place's Lighting is set to the Realistic style and PrioritizeLightingQuality in Studio (scripts cannot set
+-- LightingStyle), which gives the soft shadows and the sky reflections on the ice.
+--
+-- Low Performance mode (player attribute LowPerformance): bloom, sun rays and depth of field off, thinner haze,
+-- fewer clouds, and the small scenery (Workspace.Scenery.Detail) is removed on this client. It is switched on automatically when the first
 -- seconds of play average under LowFpsThreshold frames per second, and can be set by any future settings menu.
 -- Client only: lighting is local, nothing here touches the server or the game rules.
 
@@ -15,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneLookConfig = require(ReplicatedStorage.Shared.Config.ZoneLookConfig)
+local EventEffectsController = require(script.Parent:WaitForChild("EventEffectsController"))
 
 local AtmosphereController = {}
 
@@ -25,6 +31,8 @@ local MEASURE_SECONDS = 8
 local LOW_FPS_THRESHOLD = 28
 
 local currentZone = 0
+local currentEvent: string? = nil -- an event whose look is laid over the zone's
+local eventState: Folder? = nil
 
 local function lowPerformance(): boolean
 	return player:GetAttribute("LowPerformance") == true
@@ -42,20 +50,27 @@ local function findOrCreate(className: string, name: string): Instance
 end
 
 local function applyLook(zoneId: number, instant: boolean)
-	local look = ZoneLookConfig.Looks[zoneId]
-	if not look then
-		return
-	end
+	local look = ZoneLookConfig.Resolve(zoneId, currentEvent)
 	local atmosphere = findOrCreate("Atmosphere", "Atmosphere") :: Atmosphere
 	local bloom = findOrCreate("BloomEffect", "Bloom") :: BloomEffect
+	local correction = findOrCreate("ColorCorrectionEffect", "ColorCorrection") :: ColorCorrectionEffect
+	local rays = findOrCreate("SunRaysEffect", "SunRays") :: SunRaysEffect
+	local dof = findOrCreate("DepthOfFieldEffect", "DepthOfField") :: DepthOfFieldEffect
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds", workspace.Terrain)
+	local sky = Lighting:FindFirstChildOfClass("Sky")
 	local low = lowPerformance()
-	local tweenInfo = TweenInfo.new(if instant then 0 else ZoneLookConfig.BlendSeconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+	local seconds = if instant then 0 else (if currentEvent then ZoneLookConfig.EventBlendSeconds else ZoneLookConfig.BlendSeconds)
+	local tweenInfo = TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 	TweenService:Create(Lighting, tweenInfo, {
 		ClockTime = look.ClockTime,
 		Brightness = look.Brightness,
+		ExposureCompensation = look.Exposure,
 		Ambient = look.Ambient,
 		OutdoorAmbient = look.OutdoorAmbient,
+		ColorShift_Top = look.ColorShiftTop,
+		ColorShift_Bottom = look.ColorShiftBottom,
+		ShadowSoftness = look.ShadowSoftness,
 	}):Play()
 	TweenService:Create(atmosphere, tweenInfo, {
 		Color = look.AtmosphereColor,
@@ -63,8 +78,20 @@ local function applyLook(zoneId: number, instant: boolean)
 		Density = if low then look.AtmosphereDensity * 0.6 else look.AtmosphereDensity,
 		Haze = if low then look.AtmosphereHaze * 0.5 else look.AtmosphereHaze,
 		Glare = look.AtmosphereGlare,
+		Offset = look.AtmosphereOffset,
 	}):Play()
-	TweenService:Create(bloom, tweenInfo, { Intensity = look.BloomIntensity }):Play()
+	TweenService:Create(bloom, tweenInfo, { Intensity = look.BloomIntensity, Threshold = look.BloomThreshold }):Play()
+	TweenService:Create(correction, tweenInfo, { TintColor = look.Tint, Saturation = look.Saturation, Contrast = look.Contrast }):Play()
+	TweenService:Create(rays, tweenInfo, { Intensity = look.SunRaysIntensity }):Play()
+	TweenService:Create(dof, tweenInfo, { FarIntensity = look.DofFar }):Play()
+	TweenService:Create(clouds, tweenInfo, {
+		Cover = if low then look.CloudCover * 0.6 else look.CloudCover,
+		Density = look.CloudDensity,
+		Color = look.CloudColor,
+	}):Play()
+	if sky then
+		sky.StarCount = look.StarCount
+	end
 end
 
 local function applyPerformanceMode()
@@ -79,7 +106,7 @@ local function applyPerformanceMode()
 	end
 	local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
 	if dof then
-		dof.Enabled = false
+		dof.Enabled = not low
 	end
 	if low then
 		local scenery = workspace:FindFirstChild("Scenery")
@@ -129,12 +156,40 @@ local function measureFrameRate()
 	end
 end
 
+-- The event whose look applies here: running, in the zone the player is nearest to, and it has a look.
+local function eventForHere(): string?
+	local state = eventState
+	if not state or state:GetAttribute("Active") ~= true then
+		return nil
+	end
+	local eventId = state:GetAttribute("EventId")
+	if type(eventId) ~= "string" or not ZoneLookConfig.EventLooks[eventId] then
+		return nil
+	end
+	return if state:GetAttribute("ZoneId") == currentZone then eventId else nil
+end
+
+local function refreshEvent()
+	local eventId = eventForHere()
+	if eventId ~= currentEvent then
+		currentEvent = eventId
+		EventEffectsController.SetActive(eventId)
+		applyLook(currentZone, false)
+	end
+end
+
 function AtmosphereController.Start()
-	Lighting.ExposureCompensation = 0
 	findOrCreate("Atmosphere", "Atmosphere")
 	currentZone = 1
 	applyLook(1, true)
 	applyPerformanceMode()
+	EventEffectsController.Start()
+
+	eventState = ReplicatedStorage:WaitForChild("EventState") :: Folder
+	for _, name in { "Active", "EventId", "ZoneId" } do
+		(eventState :: Folder):GetAttributeChangedSignal(name):Connect(refreshEvent)
+	end
+	refreshEvent()
 
 	player:GetAttributeChangedSignal("LowPerformance"):Connect(applyPerformanceMode)
 
@@ -143,6 +198,8 @@ function AtmosphereController.Start()
 			local zoneId = nearestZone()
 			if zoneId ~= currentZone then
 				currentZone = zoneId
+				currentEvent = eventForHere()
+				EventEffectsController.SetActive(currentEvent)
 				applyLook(zoneId, false)
 			end
 			task.wait(ZoneLookConfig.CheckInterval)
