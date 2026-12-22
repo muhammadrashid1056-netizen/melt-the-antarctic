@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EggOdds = require(ReplicatedStorage.Shared.Config.EggOdds)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local SoundController = require(script.Parent.SoundController)
 local NotificationController = require(script.Parent.NotificationController)
 
 local EggController = {}
@@ -212,6 +213,7 @@ function EggController.Start()
 			busy = false
 			if ok and type(speciesId) == "string" and type(rarity) == "number" and PetConfig.Species[speciesId] then
 				local rarityInfo = PetConfig.GetRarity(rarity)
+				SoundController.Play("Hatch")
 				result.Text = `Hatched: {PetConfig.Get(speciesId).DisplayName} ({if rarityInfo then rarityInfo.Id else "?"})!`
 				result.TextColor3 = if rarityInfo then rarityInfo.Color else Color3.new(1, 1, 1)
 			elseif type(message) == "string" then

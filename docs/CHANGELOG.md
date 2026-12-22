@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.11 · 2026-12-23 · Milestone 8: sound system
+- **Added:** the sound system (Audio API): effects, zone music with cross-fade, volumes from the Settings panel. Audio ids are still empty in `SoundConfig`, so the game is silent until they are chosen.
+
 ## 0.8.10 · 2026-12-23 · Milestone 8: settings and leaderboards
 - **Added:** a Settings panel (music and sound volume, Low Performance Auto/On/Off), leaderstats in the player list, and a Top Melters board in the Lobby. Saves gain `Settings`.
 
