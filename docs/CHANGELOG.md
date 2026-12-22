@@ -6,6 +6,13 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.7.12 · 2026-12-23 · Playtest feedback
+- **Changed:** the supply crate is opened with a prompt instead of melted; the Penguin Thief is faster (14).
+- **Added:** a Low Performance toggle in the Debug panel to help track a jump stutter near ice (not yet reproduced).
+
+## 0.7.11 · 2026-12-23 · Milestone 7: playtest tools
+- **Added:** a Studio-only Debug panel for testing events, and the playtest guide `docs/PLAYTEST_M7.md`.
+
 ## 0.7.10 · 2026-12-23 · Milestone 7: Event balance
 - **Changed:** event rewards now scale with the zone's income (1 to 3 minutes of melting) instead of a flat block count; boost loot shortened.
 

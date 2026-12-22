@@ -26,6 +26,7 @@ local GrenadeService = require(Services.GrenadeService)
 local HazardService = require(Services.HazardService)
 local BoostService = require(Services.BoostService)
 local EventService = require(Services.EventService)
+local DebugService = require(Services.DebugService)
 
 BoostService.Start() -- before the services that read boosts
 ZoneService.Start() -- first: building the map doesn't yield, DataService's Studio check does
@@ -47,6 +48,7 @@ VehicleService.Start()
 GrenadeService.Start()
 HazardService.Start()
 EventService.Start()
+DebugService.Start() -- Studio only
 DataService.Start()
 
 print(`[{GameInfo.Name}] Game server started (v{GameInfo.Version}).`)

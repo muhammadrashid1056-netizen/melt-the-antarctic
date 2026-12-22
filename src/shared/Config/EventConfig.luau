@@ -42,7 +42,7 @@ EventConfig.GoldenEdgeOffset = 14 -- studs beyond the far edge of the zone's fie
 -- CatchMultiplier; if it gets away the victim gets them back anyway (nothing is taken for good).
 EventConfig.ThiefFraction = 0.2
 EventConfig.ThiefCatchMultiplier = 2
-EventConfig.ThiefSpeed = 11 -- studs per second; a walking player is faster (16)
+EventConfig.ThiefSpeed = 14 -- studs per second; a walking player is faster (16)
 EventConfig.ThiefCatchRange = 6 -- studs
 EventConfig.ThiefRingOffset = 9 -- studs outside the field's edge
 EventConfig.ThiefStartDistance = 28 -- studs from the victim when it starts running
@@ -116,7 +116,9 @@ EventConfig.AuroraCrystalEdgeOffset = 9
 
 -- Elf supply drop: a crate parachutes down beside the zone's field. Whoever breaks it open rolls the loot; everyone
 -- else who hit it gets a small Meltwater thank-you. HP = the strongest player's melt damage for HitSeconds.
-EventConfig.SupplyHitSeconds = 6
+EventConfig.SupplyOpenSeconds = 1.5 -- hold the Open prompt this long
+EventConfig.SupplyOpenDistance = 12 -- studs
+EventConfig.SupplyThanksRange = 60 -- others within this many studs of the crate get the thank-you
 EventConfig.SupplyFallSeconds = 4
 EventConfig.SupplyEdgeOffset = 10
 EventConfig.SupplyCrateSize = 5
@@ -166,7 +168,7 @@ EventConfig.Events = {
 		Id = "SupplyDrop",
 		DisplayName = "Elf supply drop",
 		Kind = "Random",
-		Goal = "A gift crate is falling! Melt it open first!",
+		Goal = "A gift crate is falling! Run to it and open it first!",
 		Weight = 25,
 		BaseSeconds = 90,
 		MinZone = 1,

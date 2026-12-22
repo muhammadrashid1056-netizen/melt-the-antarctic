@@ -1,62 +1,26 @@
 --!strict
--- Elf supply drop: a crate parachutes down beside the zone's ice field. The party races to melt it open; the player
--- who breaks it rolls the loot (a timed melt boost, a zone egg or a pile of the zone's shards). Everyone else who
--- hit it gets a small Meltwater thank-you. If nobody opens it, it despawns when the event's timer ends.
+-- Elf supply drop: a crate parachutes down beside the zone's ice field. It cannot be melted: the party races to it and
+-- the first player to hold the "Open" prompt (ProximityPrompt, hold E or press and hold on touch) rolls the loot (a timed
+-- melt boost, a zone egg or a pile of the zone's shards). Everyone else in the zone near the crate gets a small Meltwater
+-- thank-you. If nobody opens it, it despawns when the event's timer ends.
 -- Loot that cannot be given (egg limit reached, backpack full) becomes Meltwater instead, so a prize is never lost.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local BoostService = require(script.Parent.Parent.BoostService)
-local DataService = require(script.Parent.Parent.DataService)
-local IceService = require(script.Parent.Parent.IceService)
 local ZoneAccessService = require(script.Parent.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.Parent.ZoneService)
+local EventHelpers = require(script.Parent.EventHelpers)
 local EventTypes = require(script.Parent.EventTypes)
 local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
-local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
-local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local SupplyDrop = {}
 
 local random = Random.new()
 local crate: Part? = nil
-local hitBy: { [Player]: boolean } = {}
 local opener: Player? = nil
-
-local function meltPerSecond(player: Player): number
-	local data = DataService.IsReady(player) and DataService.GetData(player)
-	if not data then
-		return 0
-	end
-	local toolId = data.Tools.Equipped
-	local level = data.Tools.Levels[toolId]
-	local tool = ToolConfig.Tools[toolId]
-	if not tool or not level then
-		return 0
-	end
-	return ToolConfig.GetDamage(toolId, level)
-		* tool.HitsPerSecond
-		* UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower)
-		* BoostService.GetMultiplier(player, "MeltPower")
-end
-
-local function eventFolder(zoneId: number): Folder?
-	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
-	if not zoneFolder then
-		return nil
-	end
-	local existing = zoneFolder:FindFirstChild("EventBlocks")
-	if existing and existing:IsA("Folder") then
-		return existing
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "EventBlocks"
-	folder.Parent = zoneFolder
-	return folder
-end
 
 -- A random spot on the ground just outside one of the four sides of the zone's field.
 local function pickSpot(zoneId: number, size: number): Vector3
@@ -79,7 +43,6 @@ end
 
 local function destroyCrate()
 	if crate then
-		IceService.UnregisterEventBlock(crate)
 		crate:Destroy()
 		crate = nil
 	end
@@ -127,21 +90,12 @@ local function rollLoot(ctx: EventTypes.Context, player: Player)
 end
 
 function SupplyDrop.Start(ctx: EventTypes.Context)
-	hitBy = {}
 	opener = nil
 	destroyCrate()
-	local folder = eventFolder(ctx.ZoneId)
+	local folder = EventHelpers.EventFolder(ctx.ZoneId)
 	if not folder then
 		error("no zone folder")
 	end
-
-	local strongest = 0
-	for _, player in ctx.GetPlayers() do
-		if ZoneAccessService.IsUnlocked(player, ctx.ZoneId) then
-			strongest = math.max(strongest, meltPerSecond(player))
-		end
-	end
-	local maxHp = math.max(strongest, 1) * EventConfig.SupplyHitSeconds
 
 	local size = EventConfig.SupplyCrateSize
 	local landing = pickSpot(ctx.ZoneId, size)
@@ -154,10 +108,6 @@ function SupplyDrop.Start(ctx: EventTypes.Context)
 	part.Position = landing + Vector3.new(0, startHeight, 0)
 	part.Material = Enum.Material.WoodPlanks
 	part.Color = Color3.fromRGB(200, 60, 60)
-	part:SetAttribute("Hp", maxHp)
-	part:SetAttribute("MaxHp", maxHp)
-	part:SetAttribute("ZoneId", ctx.ZoneId)
-	part:SetAttribute("EventBlock", true)
 
 	local chute = Instance.new("Part")
 	chute.Name = "Parachute"
@@ -181,7 +131,7 @@ function SupplyDrop.Start(ctx: EventTypes.Context)
 	crate = part
 	ctx.SetSpot(landing + Vector3.new(0, size / 2, 0))
 	for _, player in ctx.GetPlayers() do
-		ctx.Notice(player, "An elf supply crate is parachuting in! Melt it open first.")
+		ctx.Notice(player, "An elf supply crate is parachuting in! Run to it and open it first.")
 	end
 
 	local fall = TweenService:Create(part, TweenInfo.new(EventConfig.SupplyFallSeconds, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Position = landing })
@@ -190,13 +140,22 @@ function SupplyDrop.Start(ctx: EventTypes.Context)
 			return
 		end
 		chute:Destroy()
-		IceService.RegisterEventBlock(part, ctx.ZoneId, function(player: Player, _dealt: number)
-			hitBy[player] = true
-			local hp = part:GetAttribute("Hp")
-			if opener == nil and type(hp) == "number" and hp <= 0.0001 then
-				opener = player
-				ctx.Finish("Won", `{player.DisplayName} opened the supply crate!`)
+		-- Only now can it be opened. The prompt checks the distance; the server checks who may open it.
+		local openPrompt = Instance.new("ProximityPrompt")
+		openPrompt.ActionText = "Open"
+		openPrompt.ObjectText = "Supply crate"
+		openPrompt.HoldDuration = EventConfig.SupplyOpenSeconds
+		openPrompt.MaxActivationDistance = EventConfig.SupplyOpenDistance
+		openPrompt.RequiresLineOfSight = false
+		openPrompt.Parent = part
+		prompt = openPrompt
+		openPrompt.Triggered:Connect(function(player: Player)
+			if opener ~= nil or crate ~= part or not ZoneAccessService.IsUnlocked(player, ctx.ZoneId) then
+				return
 			end
+			opener = player
+			openPrompt.Enabled = false
+			ctx.Finish("Won", `{player.DisplayName} opened the supply crate!`)
 		end)
 	end)
 	fall:Play()
@@ -204,17 +163,21 @@ end
 
 function SupplyDrop.Stop(ctx: EventTypes.Context, _result: string)
 	local winner = opener
+	local at = if crate then crate.Position else nil
 	destroyCrate()
 	if winner and winner.Parent == Players then
 		rollLoot(ctx, winner)
-	end
-	for player in hitBy do
-		if player ~= winner and player.Parent == Players then
-			local amount = ctx.GiveMeltwater(player, EventConfig.SupplyConsolationBlocks)
-			ctx.Notice(player, `Thanks for helping with the crate: +{amount} Meltwater.`)
+		-- A thank-you for the others in the zone who were close enough to help.
+		if at then
+			for _, player in EventHelpers.PlayersInZone(ctx.ZoneId) do
+				local root = EventHelpers.RootOf(player)
+				if player ~= winner and root and (root.Position - at).Magnitude <= EventConfig.SupplyThanksRange then
+					local amount = ctx.GiveMeltwater(player, EventConfig.SupplyConsolationBlocks)
+					ctx.Notice(player, `Thanks for helping with the crate: +{amount} Meltwater.`)
+				end
+			end
 		end
 	end
-	hitBy = {}
 	opener = nil
 end
 

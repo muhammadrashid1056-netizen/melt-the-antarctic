@@ -1,0 +1,140 @@
+--!strict
+-- DebugController: a small Debug panel for testing in Studio (bottom-right "Debug" button). Never created in a live game.
+-- Every button calls the server's DebugCommand RemoteFunction (see DebugService) and shows its reply.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local DebugController = {}
+
+local SECTIONS = {
+	{ "Go to a zone (unlocks it)", { { "Zone 1", "Zone", 1 }, { "Zone 2", "Zone", 2 }, { "Zone 3", "Zone", 3 }, { "Zone 4", "Zone", 4 } } },
+	{ "Start an event here", {
+		{ "Golden Glacier", "Event", "GoldenGlacier" },
+		{ "Supply drop", "Event", "SupplyDrop" },
+		{ "Penguin thief", "Event", "PenguinThief" },
+		{ "Blizzard", "Event", "Blizzard" },
+		{ "Aurora Night", "Event", "AuroraNight" },
+		{ "Fall through ice (Z3)", "Event", "FallThroughIce" },
+		{ "Yeti abduction", "Event", "YetiAbduction" },
+		{ "Creature thaw", "Event", "CreatureThaw" },
+		{ "Cancel event", "Cancel", nil },
+	} },
+	{ "Helpers", {
+		{ "Toggle Low Performance (this client)", "ClientLowPerf", nil },
+		{ "Melt power x10", "Power", nil },
+		{ "Fill backpack", "FillBackpack", nil },
+		{ "Leave 1 block (zone event)", "AlmostMelt", nil },
+		{ "Refreeze this zone", "Refreeze", nil },
+		{ "RESET SAVE", "Reset", nil },
+	} },
+}
+
+function DebugController.Start()
+	if not RunService:IsStudio() then
+		return
+	end
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("DebugCommand") :: RemoteFunction
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "DebugPanel"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 50
+	gui.Parent = playerGui
+
+	local toggle = Instance.new("TextButton")
+	toggle.AnchorPoint = Vector2.new(1, 1)
+	toggle.Position = UDim2.new(1, -8, 1, -8)
+	toggle.Size = UDim2.fromOffset(80, 32)
+	toggle.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+	toggle.TextColor3 = Color3.new(1, 1, 1)
+	toggle.Font = Enum.Font.GothamBold
+	toggle.TextSize = 15
+	toggle.Text = "Debug"
+	toggle.Parent = gui
+	Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 8)
+
+	local panel = Instance.new("ScrollingFrame")
+	panel.AnchorPoint = Vector2.new(1, 1)
+	panel.Position = UDim2.new(1, -8, 1, -46)
+	panel.Size = UDim2.fromOffset(250, 380)
+	panel.BackgroundColor3 = Color3.fromRGB(25, 30, 45)
+	panel.BackgroundTransparency = 0.1
+	panel.BorderSizePixel = 0
+	panel.ScrollBarThickness = 6
+	panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	panel.CanvasSize = UDim2.new()
+	panel.Visible = false
+	panel.Parent = gui
+	Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 8)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 4)
+	layout.Parent = panel
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+	padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)
+	padding.Parent = panel
+
+	local status = Instance.new("TextLabel")
+	status.LayoutOrder = 0
+	status.Size = UDim2.new(1, 0, 0, 34)
+	status.BackgroundTransparency = 1
+	status.TextWrapped = true
+	status.Font = Enum.Font.Gotham
+	status.TextSize = 13
+	status.TextColor3 = Color3.fromRGB(190, 255, 200)
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.Text = "Pick a button."
+	status.Parent = panel
+
+	local order = 1
+	for _, section in SECTIONS do
+		local title = Instance.new("TextLabel")
+		title.LayoutOrder = order
+		order += 1
+		title.Size = UDim2.new(1, 0, 0, 20)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBold
+		title.TextSize = 13
+		title.TextColor3 = Color3.fromRGB(255, 220, 120)
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Text = section[1] :: string
+		title.Parent = panel
+		for _, entry in section[2] :: { any } do
+			local button = Instance.new("TextButton")
+			button.LayoutOrder = order
+			order += 1
+			button.Size = UDim2.new(1, 0, 0, 28)
+			button.BackgroundColor3 = if entry[2] == "Reset" then Color3.fromRGB(170, 60, 60) else Color3.fromRGB(60, 80, 120)
+			button.TextColor3 = Color3.new(1, 1, 1)
+			button.Font = Enum.Font.GothamMedium
+			button.TextSize = 14
+			button.Text = entry[1] :: string
+			button.Parent = panel
+			Instance.new("UICorner", button).CornerRadius = UDim.new(0, 6)
+			button.Activated:Connect(function()
+				if entry[2] == "ClientLowPerf" then
+					-- Client only: shows whether a stutter comes from the visual effects (bloom, sun rays, depth of field, clouds).
+					local player = Players.LocalPlayer
+					local on = player:GetAttribute("LowPerformance") ~= true
+					player:SetAttribute("LowPerformance", on)
+					status.Text = if on then "Low Performance ON (effects reduced)" else "Low Performance OFF (full effects)"
+					return
+				end
+				status.Text = "..."
+				local ok, reply = pcall(function()
+					return remote:InvokeServer(entry[2], entry[3])
+				end)
+				status.Text = if ok then tostring(reply) else "Error talking to the server"
+			end)
+		end
+	end
+
+	toggle.Activated:Connect(function()
+		panel.Visible = not panel.Visible
+	end)
+end
+
+return DebugController
