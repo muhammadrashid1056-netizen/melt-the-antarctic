@@ -29,6 +29,7 @@ local EventService = require(Services.EventService)
 local DailyRewardService = require(Services.DailyRewardService)
 local QuestService = require(Services.QuestService)
 local CodesService = require(Services.CodesService)
+local TutorialService = require(Services.TutorialService)
 local DebugService = require(Services.DebugService)
 local MonetizationService = require(Services.MonetizationService)
 
@@ -56,6 +57,7 @@ EventService.Start()
 DailyRewardService.Start()
 QuestService.Start()
 CodesService.Start()
+TutorialService.Start()
 DebugService.Start() -- Studio only
 DataService.Start()
 

@@ -178,6 +178,15 @@ local function CanBuyPaidEggGate(player: Player): (boolean, string?)
 	return EggService.CanBuyPaidEgg(player)
 end
 
+-- Studio only (Debug RESET SAVE): removes every found egg.
+function EggService.DebugClearEggs(player: Player)
+	local data = readyData(player)
+	if data then
+		data.Eggs = {}
+		publish(player, data)
+	end
+end
+
 -- Studio only (DebugService): pretend the player's region does or does not allow paid random items.
 function EggService.DebugSetPaidRestricted(player: Player, restricted: boolean)
 	paidRestricted[player] = restricted

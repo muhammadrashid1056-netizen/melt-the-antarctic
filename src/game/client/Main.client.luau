@@ -29,6 +29,7 @@ local BoostHudController = require(Controllers:WaitForChild("BoostHudController"
 local RewardsController = require(Controllers:WaitForChild("RewardsController"))
 local QuestsController = require(Controllers:WaitForChild("QuestsController"))
 local CodesController = require(Controllers:WaitForChild("CodesController"))
+local TutorialController = require(Controllers:WaitForChild("TutorialController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
@@ -60,6 +61,7 @@ BoostHudController.Start()
 RewardsController.Start()
 QuestsController.Start()
 CodesController.Start()
+TutorialController.Start()
 VipChat.Start()
 CreditsController.Start()
 DebugController.Start() -- Studio only

@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.9 · 2026-12-23 · Milestone 8: tutorial
+- **Added:** a four-step tutorial for new players (melt, sell, first upgrade, hatch a pet) with a guided arrow, a guaranteed first egg, and first-session analytics funnel steps. Saves gain `Tutorial`.
+
 ## 0.8.8 · 2026-12-23 · Milestone 8: codes
 - **Added:** a Codes box to redeem promo codes (once per player), and a "Next update" line in the Lobby. Saves gain `Codes`.
 
