@@ -26,6 +26,7 @@ export type PlayerData = {
 	HighestZone: number, -- the furthest zone unlocked (1 = only Zone 1)
 	Refreezes: number,
 	Receipts: { string }, -- Robux purchase ids already handled (newest last), so a repeated receipt never pays twice
+	PaidBoosts: { [string]: number }, -- bought boost kind -> os.time() when it ends (counts while offline)
 	TamedCreatures: { [string]: boolean }, -- pet species id -> already tamed from a creature thaw (once per save)
 	Stats: {
 		BlocksMelted: number,
@@ -71,6 +72,7 @@ DataConfig.Template = {
 	HighestZone = 1,
 	Refreezes = 0,
 	TamedCreatures = {},
+	PaidBoosts = {},
 	Receipts = {},
 	Stats = {
 		BlocksMelted = 0,

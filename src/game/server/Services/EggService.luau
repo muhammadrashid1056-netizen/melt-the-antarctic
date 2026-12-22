@@ -23,6 +23,7 @@ local BoostService = require(script.Parent.BoostService)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local IceService = require(script.Parent.IceService)
+local MonetizationService = require(script.Parent.MonetizationService)
 local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -136,6 +137,49 @@ function EggService.CanSellPaidEggs(player: Player): boolean
 	return paidRestricted[player] == false
 end
 
+-- Paid eggs (Robux) ---------------------------------------------------------------
+
+-- Checked BEFORE a paid egg is offered or paid for: the player may buy paid random items, and has room for a pet.
+function EggService.CanBuyPaidEgg(player: Player): (boolean, string?)
+	if not EggService.CanSellPaidEggs(player) then
+		return false, if paidRestricted[player] == nil then "Checking if paid eggs are available for you, try again in a moment" else "Paid eggs are not available for your account"
+	end
+	local data = readyData(player)
+	if not data then
+		return false, "Still loading"
+	end
+	if #data.Pets >= PetConfig.MaxOwned then
+		return false, "Your pet collection is full"
+	end
+	return true, nil
+end
+
+-- Hatches one paid egg for the player now, rolling on the server with the same odds the shop showed. Returns
+-- (species, rarity), or nil if it could not be given (nothing is lost then: the receipt is retried).
+function EggService.HatchPaid(player: Player, eggId: string): (string?, number?)
+	local egg = EggOdds.Get(eggId)
+	if not egg or not egg.Paid or not EggService.CanBuyPaidEgg(player) then
+		return nil, nil
+	end
+	local speciesId, rarity = EggOdds.Roll(egg.Id, luckOf(player), random)
+	local pet = PetService.Grant(player, speciesId, rarity, false)
+	if not pet then
+		return nil, nil
+	end
+	task.spawn(DataService.SaveNow, player)
+	return speciesId, rarity
+end
+
+local function CanBuyPaidEggGate(player: Player): (boolean, string?)
+	return EggService.CanBuyPaidEgg(player)
+end
+
+-- Studio only (DebugService): pretend the player's region does or does not allow paid random items.
+function EggService.DebugSetPaidRestricted(player: Player, restricted: boolean)
+	paidRestricted[player] = restricted
+	eggInfo(player):SetAttribute("PaidEggsRestricted", restricted)
+end
+
 -- Thawing -----------------------------------------------------------------------
 
 local function nearStation(player: Player, zoneId: number): boolean
@@ -153,7 +197,7 @@ local function onThaw(player: Player, eggId: unknown, useOwned: unknown): (boole
 		return false, "Unknown egg"
 	end
 	local egg = EggOdds.Get(eggId)
-	if not egg then
+	if not egg or egg.Paid then
 		return false, "Unknown egg"
 	end
 	local now = os.clock()
@@ -278,6 +322,19 @@ function EggService.Start()
 	noticeRemote = Remotes.Event("Notice")
 	showRemote = Remotes.Event("ShowEgg")
 	Remotes.Function("ThawEgg").OnServerInvoke = onThaw
+
+	-- The Premium egg is a Robux product. The gate runs before the player is asked to pay (PolicyService check and room
+	-- for a pet); the handler hatches it when the purchase is confirmed and tells the client what came out.
+	local paidHatchedRemote = Remotes.Event("PaidEggHatched")
+	MonetizationService.RegisterProductGate("PremiumEgg", CanBuyPaidEggGate)
+	MonetizationService.RegisterProduct("PremiumEgg", function(player: Player): boolean
+		local speciesId, rarity = EggService.HatchPaid(player, "PremiumEgg")
+		if not speciesId or not rarity then
+			return false
+		end
+		paidHatchedRemote:FireClient(player, speciesId, rarity)
+		return true
+	end)
 	BoostService.OnChanged(function(player)
 		eggInfo(player):SetAttribute("EggLuck", luckOf(player))
 	end)

@@ -13,6 +13,8 @@ local EventService = require(script.Parent.EventService)
 local InventoryService = require(script.Parent.InventoryService)
 local MonetizationService = require(script.Parent.MonetizationService)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
+local EggService = require(script.Parent.EggService)
+local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -184,11 +186,26 @@ handlers.TestReceipts = function(player, _arg)
 	return table.concat(lines, "\n")
 end
 
+handlers.PaidEggs = function(player, arg)
+	EggService.DebugSetPaidRestricted(player, arg == "restricted")
+	return `Paid eggs now {if arg == "restricted" then "restricted" else "allowed"} for you (until you rejoin)`
+end
+
 handlers.Reset = function(player, _arg)
 	ZoneAccessService.Reset(player)
 	CurrencyService.Spend(player, CurrencyService.Get(player))
 	InventoryService.TakeAll(player)
 	BoostService.RemoveSource("Debug")
+	for _, product in MonetizationConfig.Products do
+		if product.Boost then
+			BoostService.RemoveSource(MonetizationConfig.PaidBoostSourcePrefix .. product.Boost.Kind)
+		end
+	end
+	local resetData = DataService.GetData(player)
+	if resetData then
+		resetData.PaidBoosts = {}
+		PetService.DebugClear(player)
+	end
 	for id in MonetizationConfig.Passes do
 		MonetizationService.SetTestPass(player, id, false)
 	end

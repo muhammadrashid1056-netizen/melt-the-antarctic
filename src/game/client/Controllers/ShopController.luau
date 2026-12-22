@@ -13,7 +13,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
+local EggOdds = require(ReplicatedStorage.Shared.Config.EggOdds)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
+local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local NotificationController = require(script.Parent.NotificationController)
@@ -288,6 +290,86 @@ local function buildStoreSection(list: ScrollingFrame, order: number, title: str
 	header.Text = title
 end
 
+-- Paid eggs: the odds of every pet are shown BEFORE the purchase can be confirmed (and the server refuses the
+-- purchase for players whose region or age does not allow paid random items; the row says so).
+local eggOddsDialog: Frame? = nil
+
+local function eggDataValue(name: string): any
+	local folder = player:FindFirstChild("EggData")
+	return if folder then folder:GetAttribute(name) else nil
+end
+
+local function paidEggState(): string -- "ok", "restricted" or "checking"
+	local restricted = eggDataValue("PaidEggsRestricted")
+	if restricted == false then
+		return "ok"
+	end
+	return if restricted == true then "restricted" else "checking"
+end
+
+local function showEggOdds(item: any, confirm: () -> ())
+	if eggOddsDialog then
+		eggOddsDialog:Destroy()
+	end
+	local dialog = Instance.new("Frame")
+	dialog.Name = "EggOdds"
+	dialog.Size = UDim2.fromScale(1, 1)
+	dialog.BackgroundColor3 = PANEL_COLOR
+	dialog.ZIndex = 20
+	corner(dialog, 12)
+	dialog.Parent = panel
+	eggOddsDialog = dialog
+
+	local title = text(dialog, "Title", UDim2.new(1, -20, 0, 26), UDim2.fromOffset(12, 10), 20, Color3.new(1, 1, 1))
+	title.Text = item.Name
+	title.ZIndex = 21
+	local note = text(dialog, "Note", UDim2.new(1, -24, 0, 34), UDim2.fromOffset(12, 38), 13, TEXT_DIM)
+	note.Text = "This is a random item. One pet hatches when you buy. Your chances:"
+	note.TextWrapped = true
+	note.TextTruncate = Enum.TextTruncate.None
+	note.ZIndex = 21
+
+	local luck = eggDataValue("EggLuck")
+	local y = 76
+	for _, outcome in EggOdds.GetOutcomes("PremiumEgg", if type(luck) == "number" then luck else 1) do
+		local species = PetConfig.Get(outcome.Species)
+		local rarity = PetConfig.GetRarity(outcome.Rarity)
+		local line = text(dialog, "Outcome", UDim2.new(1, -90, 0, 22), UDim2.fromOffset(12, y), 15, if rarity then rarity.Color else Color3.new(1, 1, 1))
+		line.Text = `{species.DisplayName}  ·  {if rarity then rarity.Id else "?"}`
+		line.ZIndex = 21
+		local pct = text(dialog, "Percent", UDim2.fromOffset(70, 22), UDim2.new(1, -82, 0, y), 15, Color3.new(1, 1, 1))
+		pct.TextXAlignment = Enum.TextXAlignment.Right
+		pct.Text = if outcome.Percent >= 10 then string.format("%.0f%%", outcome.Percent) else string.format("%.1f%%", outcome.Percent)
+		pct.ZIndex = 21
+		y += 24
+	end
+
+	local state = paidEggState()
+	local confirmButton = button(dialog, "Confirm", UDim2.new(0.5, -18, 0, 44), UDim2.new(0.5, 6, 1, -56))
+	confirmButton.ZIndex = 21
+	confirmButton.Text = if state == "ok" then "Buy" elseif state == "restricted" then "Not available for you" else "Checking..."
+	if state ~= "ok" then
+		confirmButton.BackgroundColor3 = DISABLED_COLOR
+		confirmButton.Active = false
+	end
+	local cancel = button(dialog, "Cancel", UDim2.new(0.5, -18, 0, 44), UDim2.new(0, 12, 1, -56))
+	cancel.ZIndex = 21
+	cancel.Text = "Cancel"
+	cancel.BackgroundColor3 = DISABLED_COLOR
+	cancel.Activated:Connect(function()
+		dialog:Destroy()
+		eggOddsDialog = nil
+	end)
+	confirmButton.Activated:Connect(function()
+		if paidEggState() ~= "ok" then
+			return
+		end
+		dialog:Destroy()
+		eggOddsDialog = nil
+		confirm()
+	end)
+end
+
 local function buildStoreRow(list: ScrollingFrame, order: number, kind: string, item: any, robloxId: number)
 	local row = makeRow(list, order, 84)
 	local name = text(row, "Title", UDim2.new(1, -130, 0, 22), UDim2.fromOffset(10, 6), 17, Color3.new(1, 1, 1))
@@ -314,7 +396,7 @@ local function buildStoreRow(list: ScrollingFrame, order: number, kind: string, 
 		end)
 	end
 
-	buy.Activated:Connect(function()
+	local function purchase()
 		task.spawn(function()
 			local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Purchase") :: RemoteFunction
 			local ok, message = remote:InvokeServer(kind, item.Id)
@@ -322,6 +404,14 @@ local function buildStoreRow(list: ScrollingFrame, order: number, kind: string, 
 				NotificationController.Show(message, if ok then 4 else 3.5)
 			end
 		end)
+	end
+	local isPaidEgg = kind == "Product" and item.Id == "PremiumEgg"
+	buy.Activated:Connect(function()
+		if isPaidEgg then
+			showEggOdds(item, purchase) -- odds first, then the player confirms
+		else
+			purchase()
+		end
 	end)
 
 	table.insert(rowUpdaters, function()
@@ -329,8 +419,12 @@ local function buildStoreRow(list: ScrollingFrame, order: number, kind: string, 
 			buy.Text = "Owned"
 			buy.BackgroundColor3 = DISABLED_COLOR
 			buy.Active = false
+		elseif isPaidEgg and paidEggState() == "restricted" then
+			buy.Text = "Not available"
+			buy.BackgroundColor3 = DISABLED_COLOR
+			buy.Active = false
 		else
-			buy.Text = "Buy"
+			buy.Text = if isPaidEgg then "See odds" else "Buy"
 			buy.BackgroundColor3 = BUY_COLOR
 			buy.Active = true
 		end
@@ -338,6 +432,15 @@ local function buildStoreRow(list: ScrollingFrame, order: number, kind: string, 
 end
 
 local function buildStore(list: ScrollingFrame)
+	task.spawn(function()
+		local hatched = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PaidEggHatched") :: RemoteEvent
+		hatched.OnClientEvent:Connect(function(speciesId: unknown, rarityIndex: unknown)
+			if type(speciesId) == "string" and type(rarityIndex) == "number" and PetConfig.Species[speciesId] then
+				local rarity = PetConfig.GetRarity(rarityIndex)
+				NotificationController.Show(`Hatched: {PetConfig.Get(speciesId).DisplayName} ({if rarity then rarity.Id else "?"})!`, 5, if rarity then rarity.Color else nil)
+			end
+		end)
+	end)
 	buildStoreSection(list, 0, "Game passes (yours forever)")
 	for index, pass in MonetizationConfig.SortedPasses() do
 		buildStoreRow(list, index, "Pass", pass, pass.PassId)

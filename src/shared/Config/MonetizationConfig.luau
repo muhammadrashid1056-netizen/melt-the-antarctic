@@ -16,8 +16,15 @@ export type Pass = {
 	Order: number,
 }
 
+export type BoostInfo = {
+	Kind: string, -- a BoostConfig kind
+	Multiplier: number,
+	Seconds: number,
+}
+
 export type Product = {
 	Id: string,
+	Boost: BoostInfo?, -- set for the boost products
 	Name: string,
 	Description: string,
 	ProductId: number,
@@ -36,6 +43,8 @@ MonetizationConfig.BackpackMultiplier = 2 -- GiantBackpack
 MonetizationConfig.PickupRangeMultiplier = 2 -- SuperMagnet
 MonetizationConfig.ExtraPetSlots = 3 -- PetSlots (PetConfig.MaxSlots still caps the total)
 
+MonetizationConfig.PaidBoostSourcePrefix = "Paid_" -- BoostService source of a bought boost: Paid_<kind>
+
 MonetizationConfig.ReceiptHistory = 200 -- handled purchase ids kept in the save, so a repeated receipt never pays twice
 
 MonetizationConfig.Passes = {
@@ -49,9 +58,9 @@ MonetizationConfig.Passes = {
 } :: { [string]: Pass }
 
 MonetizationConfig.Products = {
-	BoostMelt = { Id = "BoostMelt", Name = "2x Melt (15 min)", Description = "Double melt power for 15 minutes.", ProductId = 0, SuggestedPrice = 49, Order = 1 },
-	BoostShards = { Id = "BoostShards", Name = "2x Shards (15 min)", Description = "Double shards from every block for 15 minutes.", ProductId = 0, SuggestedPrice = 49, Order = 2 },
-	BoostEggLuck = { Id = "BoostEggLuck", Name = "2x Egg Luck (15 min)", Description = "Double egg luck for 15 minutes.", ProductId = 0, SuggestedPrice = 49, Order = 3 },
+	BoostMelt = { Id = "BoostMelt", Name = "2x Melt (15 min)", Description = "Double melt power for 15 minutes.", Boost = { Kind = "MeltPower", Multiplier = 2, Seconds = 900 }, ProductId = 0, SuggestedPrice = 49, Order = 1 },
+	BoostShards = { Id = "BoostShards", Name = "2x Shards (15 min)", Description = "Double shards from every block for 15 minutes.", Boost = { Kind = "ShardYield", Multiplier = 2, Seconds = 900 }, ProductId = 0, SuggestedPrice = 49, Order = 2 },
+	BoostEggLuck = { Id = "BoostEggLuck", Name = "2x Egg Luck (15 min)", Description = "Double egg luck for 15 minutes.", Boost = { Kind = "EggLuck", Multiplier = 2, Seconds = 900 }, ProductId = 0, SuggestedPrice = 49, Order = 3 },
 	PremiumEgg = { Id = "PremiumEgg", Name = "Premium Frozen Egg", Description = "A frozen egg with better odds. Odds are shown before you buy.", ProductId = 0, SuggestedPrice = 99, Order = 4 },
 } :: { [string]: Product }
 

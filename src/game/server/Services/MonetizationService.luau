@@ -17,8 +17,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local Remotes = require(script.Parent.Parent.Remotes)
+local BoostConfig = require(ReplicatedStorage.Shared.Config.BoostConfig)
+local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 
 local MonetizationService = {}
@@ -27,6 +30,7 @@ type ProductHandler = (Player) -> boolean
 
 local owned: { [Player]: { [string]: boolean } } = {}
 local testOwned: { [Player]: { [string]: boolean } } = {}
+local gates: { [string]: (Player) -> (boolean, string?) } = {}
 local handlers: { [string]: ProductHandler } = {}
 local listeners: { (Player, string, boolean) -> () } = {}
 local lastPurchaseAt: { [Player]: number } = {}
@@ -76,6 +80,11 @@ end
 -- false or errored, never after it returned true.
 function MonetizationService.RegisterProduct(productId: string, handler: ProductHandler)
 	handlers[productId] = handler
+end
+
+-- gate(player) -> (ok, message): runs before a product is prompted for or test-granted. A refusal costs nothing.
+function MonetizationService.RegisterProductGate(productKey: string, gate: (Player) -> (boolean, string?))
+	gates[productKey] = gate
 end
 
 function MonetizationService.HasProduct(productId: string): boolean
@@ -173,6 +182,13 @@ local function onPurchase(player: Player, kind: unknown, id: unknown): (boolean,
 		if not product then
 			return false, "Unknown item"
 		end
+		local gate = gates[id]
+		if gate then
+			local allowed, why = gate(player)
+			if not allowed then
+				return false, why or "Not available right now"
+			end
+		end
 		if product.ProductId == 0 then
 			if not isStudio() then
 				return false, "Not on sale yet"
@@ -193,7 +209,34 @@ local function onPurchase(player: Player, kind: unknown, id: unknown): (boolean,
 	return false, "Bad request"
 end
 
+-- Boost products: buying one starts (or extends) a boost of that kind. The end time is saved in data.PaidBoosts as an
+-- os.time() so it survives leaving and rejoining (it keeps counting while offline). Buying again adds the time.
+local function startPaidBoost(player: Player, data: DataConfig.PlayerData, product: MonetizationConfig.Product, addSeconds: number)
+	local info = product.Boost
+	if not info then
+		return
+	end
+	local now = os.time()
+	local endsAt = math.max(data.PaidBoosts[info.Kind] or 0, now) + addSeconds
+	endsAt = math.min(endsAt, now + BoostConfig.MaxSeconds)
+	data.PaidBoosts[info.Kind] = endsAt
+	BoostService.Add(player, info.Kind, info.Multiplier, endsAt - now, MonetizationConfig.PaidBoostSourcePrefix .. info.Kind, product.Name)
+end
+
 function MonetizationService.Start()
+	for id, product in MonetizationConfig.Products do
+		if product.Boost then
+			MonetizationService.RegisterProduct(id, function(player: Player): boolean
+				local data = DataService.GetData(player)
+				if not data or not product.Boost then
+					return false
+				end
+				startPaidBoost(player, data, product, product.Boost.Seconds)
+				return true
+			end)
+		end
+	end
+
 	MarketplaceService.ProcessReceipt = MonetizationService.ProcessReceipt
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, robloxId: number, wasPurchased: boolean)
@@ -207,7 +250,15 @@ function MonetizationService.Start()
 		end
 	end)
 
-	DataService.OnPlayerReady(function(player: Player)
+	DataService.OnPlayerReady(function(player: Player, data: DataConfig.PlayerData)
+		-- Bought boosts that are still running (or came back from a save).
+		for _, product in MonetizationConfig.Products do
+			local info = product.Boost
+			local endsAt = if info then data.PaidBoosts[info.Kind] else nil
+			if info and endsAt and endsAt > os.time() then
+				BoostService.Add(player, info.Kind, info.Multiplier, endsAt - os.time(), MonetizationConfig.PaidBoostSourcePrefix .. info.Kind, product.Name)
+			end
+		end
 		local set: { [string]: boolean } = {}
 		owned[player] = set
 		for id, pass in MonetizationConfig.Passes do

@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.4 · 2026-12-23 · Milestone 8: paid eggs
+- **Added:** the Premium Frozen Egg in the Store tab, with its odds shown before you can buy, blocked for accounts that cannot buy paid random items.
+
+## 0.8.3 · 2026-12-23 · Milestone 8: boost products
+- **Added:** 15-minute 2x Melt, Shards and Egg Luck boosts you can buy (stack by adding time, saved across rejoin) and a boost timer row at the top of the screen.
+
 ## 0.8.2 · 2026-12-23 · Milestone 8: behaviour passes
 - **Added:** the Auto-Sell pass (sells from anywhere when the backpack is full) and the Auto-Melt pass (the tool fires while you aim; a toggle on touch and gamepad).
 

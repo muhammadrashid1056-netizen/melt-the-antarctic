@@ -24,6 +24,7 @@ local AtmosphereController = require(Controllers:WaitForChild("AtmosphereControl
 local CreditsController = require(Controllers:WaitForChild("CreditsController"))
 local DebugController = require(Controllers:WaitForChild("DebugController"))
 local EventController = require(Controllers:WaitForChild("EventController"))
+local BoostHudController = require(Controllers:WaitForChild("BoostHudController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
@@ -51,6 +52,7 @@ GrenadeController.Start()
 HazardController.Start()
 AtmosphereController.Start()
 EventController.Start()
+BoostHudController.Start()
 CreditsController.Start()
 DebugController.Start() -- Studio only
 DepositController.Start()

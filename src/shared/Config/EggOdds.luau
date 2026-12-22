@@ -16,6 +16,7 @@ export type Egg = {
 	Zone: number, -- the zone whose Thaw Station sells it, and where it is found
 	Price: number, -- Meltwater to buy and thaw one at the station
 	FindChance: number, -- chance per block broken in its zone to find one (0 to 1)
+	Paid: boolean?, -- sold only for Robux (a PAID random item): no zone, no station, never thawed with Meltwater
 	RobuxProductId: number?, -- set only if the egg is ever sold for Robux: then it is a PAID random item (EggService.CanSellPaidEggs, odds shown first)
 	Outcomes: { Outcome },
 }
@@ -84,6 +85,25 @@ EggOdds.Eggs = {
 			{ Species = "BabyMammoth", Rarity = 4, Weight = 15 },
 			{ Species = "BabySabertooth", Rarity = 5, Weight = 5 },
 			{ Species = "BabyMammoth", Rarity = 5, Weight = 5 },
+		},
+	},
+
+	-- Sold for Robux in the shop's Store tab (MonetizationConfig.Products.PremiumEgg). Better than a Zone 1 egg, but only
+	-- pets from Zones 1 to 3, so it never skips the zones. The shop shows these percents before the player can buy.
+	PremiumEgg = {
+		Id = "PremiumEgg",
+		DisplayName = "Premium Frozen Egg",
+		Zone = 0,
+		Price = 0,
+		FindChance = 0,
+		Paid = true,
+		Outcomes = {
+			{ Species = "SnowOwl", Rarity = 2, Weight = 20 },
+			{ Species = "Penguin", Rarity = 2, Weight = 20 },
+			{ Species = "ArcticFox", Rarity = 3, Weight = 25 },
+			{ Species = "DireWolfPup", Rarity = 3, Weight = 20 },
+			{ Species = "DireWolfPup", Rarity = 4, Weight = 10 },
+			{ Species = "SealPup", Rarity = 4, Weight = 5 },
 		},
 	},
 } :: { [string]: Egg }

@@ -276,6 +276,16 @@ function PetService.Grant(player: Player, speciesId: string, rarity: number, gol
 end
 
 -- The pets the player has equipped, in equip order (a copy, safe to keep).
+-- Studio only (Debug RESET SAVE): removes every pet.
+function PetService.DebugClear(player: Player)
+	local data = DataService.GetData(player)
+	if data then
+		data.Pets = {}
+		data.EquippedPets = {}
+		publish(player, data)
+	end
+end
+
 function PetService.GetEquipped(player: Player): { Pet }
 	local list: { Pet } = {}
 	local data = readyData(player)
