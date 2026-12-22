@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.4.5 · 2026-12-22 · Milestone 4: party size scaling
+- **Changed:** when a party arrives in the Game, every zone refreezes once at the party's size, so ice HP is solo HP x (1 + 0.6 x (size - 1)). Shards per block are unchanged.
+- **Added:** `ZoneConfig.GetEventSeconds` and `PartyEventTimeScale` for event timers to use in milestone 7.
+
 ## 0.4.4 · 2026-12-22 · Milestone 4: Roblox Party grouping
 - **Added:** players who joined through Roblox's Party feature are put on the same pad: when one takes a pad, the rest of their party are moved on as far as there is room. They also skip the Friends only check for their own party's host.
 - **Not yet tested:** with a real Roblox party (needs Studio's Party Simulator). Solo play is unchanged.

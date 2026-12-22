@@ -26,6 +26,10 @@ local ZoneConfig = {}
 -- HP = BlockHp * (1 + PartyHpScale * (partySize - 1))
 ZoneConfig.PartyHpScale = 0.6
 
+-- Event timers (milestone 7) scale too: a party gets this much extra time per extra player, because a bigger
+-- party is spread over a bigger area. Use ZoneConfig.GetEventSeconds for every party-sized event timer.
+ZoneConfig.PartyEventTimeScale = 0.15
+
 ZoneConfig.Zones = {
 	[1] = {
 		Id = 1,
@@ -66,6 +70,10 @@ function ZoneConfig.Get(zoneId: number): Zone
 	local zone = ZoneConfig.Zones[zoneId]
 	assert(zone, `ZoneConfig: no zone {zoneId}`)
 	return zone
+end
+
+function ZoneConfig.GetEventSeconds(baseSeconds: number, partySize: number): number
+	return math.ceil(baseSeconds * (1 + ZoneConfig.PartyEventTimeScale * (math.max(partySize, 1) - 1)))
 end
 
 function ZoneConfig.GetBlockHp(zoneId: number, partySize: number): number
