@@ -10,7 +10,11 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ---
 
-## Active milestone: 3 · Upgrades and progression
+## Active milestone: none (milestone 3 closed 2026-12-22; milestone 4, Lobby and parties, is next)
+
+Milestone 3 "Upgrades and progression" is done: Zone 2 unlocks through normal play and the upgrades, tool levels, shop, deposits and Refreeze all work. Its playtest was deferred (see Parked). At the next session, load milestone 4's tasks here with the user.
+
+### Milestone 3 (closed)
 
 **Done when:** Zone 2 can be unlocked by normal play, and upgrades feel meaningful.
 
@@ -24,13 +28,14 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - [x] Zone 2 config and the gate: Zone 2 opens through normal play (Frozen Forest, gate costs 2,500 Meltwater; price and numbers are start values for the balance pass)
 - [x] Refreeze (rebirth): reset progress for a permanent sell boost, with a confirm step (needs Zone 2 unlocked; keeps upgrades; +50% sell per refreeze)
 - [x] Balance pass: time from a fresh save to unlocking Zone 2 (done on paper; real-play check comes in the playtest task)
-- [ ] Playtest: fresh save to Zone 2, and a mobile check of the shop
+- [x] Playtest: fresh save to Zone 2, and a mobile check of the shop (DEFERRED by the user's call on 2026-12-22; moved to Parked)
 
 ### Change requests (inbox)
 <!-- Add new ideas or changes here as: - YYYY-MM-DD · what · why -->
 - 2026-12-20 · Consider Roblox Server Authority (Workspace.AuthorityMode = Server) · best practices recommend it against speed and fly hacks; it changes how movement and gameplay scripts are built, so decide before the Move Speed upgrade (milestone 3)
 
 ### Parked (not this milestone)
+- 2026-12-22 · Deferred from milestone 3: a timed real play from a fresh save to the Zone 2 gate (modelled at about 17 minutes, design wants 10 to 20; the gate price 2,500 is the easiest knob), and a phone check: shop in portrait and on touch, the gate prompt hold on touch, Place deposit and Pick up buttons not overlapping, melting not starting when a shop button is tapped. Also untested: two players under Server Authority, Refreeze on touch. Do these with the milestone 8 mobile UI pass at the latest.
 - 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
@@ -58,3 +63,4 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-22 · Refreeze. New RefreezeService with a `Refreeze` RemoteFunction: "request" opens a 15 s confirm window on the server, "confirm" inside it does the refreeze (sets Meltwater to 0, tool back to the starting tool at level 1, zones locked again, back to spawn, saved at once, `Refreezes` +1 and published as an attribute). Needs Zone 2 unlocked (`EconomyConfig.RefreezeMinZone`). Upgrades and backpack contents are kept. New Refreeze tab in the shop with the sell boost now and after, and a two-step Refreeze / Confirm refreeze button. Tested: refused when locked, with junk actions, with confirm and no request, and after the window ran out; real clicks on both steps gave x1.5 and a banner, Meltwater 0, zone 1, tool Lighter; 10 Ice then sold for 15 (x1.5). Not tested: touch, two players, level 1 of ToolService.Reset with a non-starting tool equipped in the shop afterwards. Temporary lines removed; save reset.
 - 2026-12-21 · Zone 2 and the gate. ZoneConfig Zone 2 "Frozen Forest" (16×16 blocks, 90 HP, 9 BlueIce shards per block, sell multiplier 6, field at z=320, its base deposit at z=230) with GatePrice 2,500 and GatePosition. New ZoneAccessService: `HighestZone` in the save (DataConfig) and as a player attribute; a placeholder arch gate with a pedestal and ProximityPrompt ("Unlock", hold E) that spends Meltwater on the server and saves at once; IceService refuses hits in a locked zone (throttled "locked" banner). ToolService now uses HighestZone for tool unlock zones. New `Notice` remote and NoticeController show server messages as banners. The HUD melt bar now follows the nearest zone. Fixed an exploit before it existed: a shard now sells for the multiplier of the zone that drops it, wherever it's sold, so Zone 1 shards sold at a Zone 2 deposit gain nothing. Tested: locked melt refused with a banner and the block untouched; with 2,430 Meltwater the gate said "Not enough"; with 3,430 it unlocked (930 left, HighestZone 2); melting then hurt the block (90 → 75 in 5 Blowtorch hits); 20 Ice + 20 BlueIce sold for exactly 380. Not tested: touch on the gate prompt, walking the whole route on a phone, two players. Temporary test and reset lines removed; save reset after. Note: the first prompt sat on the arch's beam at y=15 and never showed; it now sits on a pedestal at chest height.
 - 2026-12-21 · Workspace.PlayerScriptsUseInputActionSystem is Enabled (done by the user). Decision: systems first with placeholder looks; the art and button style pass waits for milestone 8.
+- 2026-12-22 · Milestone 3 closed. The playtest and mobile check were deferred by the user's call (see Parked).

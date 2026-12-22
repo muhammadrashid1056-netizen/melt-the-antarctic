@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.9 · 2026-12-22 · Milestone 3 done
+- **Done:** Upgrades and progression: the 6 upgrades, tool levels, shop, placeable deposits, Zone 2 and its gate, Refreeze, balance pass, and Server Authority with Move Speed.
+- **Deferred:** the timed playtest and the phone and touch check, by the user's call. They are listed in NOW.md under Parked.
+
 ## 0.3.8 · 2026-12-22 · Milestone 3: balance pass
 - **Changed:** Zone 1 blocks drop 4 shards instead of 2 (`ShardsPerHp` 0.4). Zone 2 sells at 12x instead of 6x, so it pays about 9x Zone 1 per HP.
 - **Why:** a fresh save took about 35 minutes (modelled) to afford the 2,500 gate; it is now about 17, inside the design's 10 to 20 minutes.
