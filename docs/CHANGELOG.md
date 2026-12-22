@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.4.6 · 2026-12-22 · Milestone 4 done
+- **Done:** Lobby and parties: party pads, teleport to a private Game server, reconnect, Roblox Party grouping and party-size ice HP.
+- **Deferred:** the two-player playtest, by the user's call. The cases are listed in NOW.md under Parked. Everything was tested with one player or hand-made data only.
+
 ## 0.4.5 · 2026-12-22 · Milestone 4: party size scaling
 - **Changed:** when a party arrives in the Game, every zone refreezes once at the party's size, so ice HP is solo HP x (1 + 0.6 x (size - 1)). Shards per block are unchanged.
 - **Added:** `ZoneConfig.GetEventSeconds` and `PartyEventTimeScale` for event timers to use in milestone 7.
