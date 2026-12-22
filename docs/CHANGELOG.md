@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.5.6 · 2026-12-22 · Milestone 5 closed
+- **Design:** milestone 5 (Pets) is done. Its playtest and phone check were deferred by the user's call and are listed under Parked in `docs/NOW.md`.
+
 ## 0.5.5 · 2026-12-22 · Milestone 5: merging
 - **Added:** merge 5 of the same pet (same species and rarity, not Golden) into one Golden pet that melts at 2x. A Merge row appears at the top of the Pets panel when you have enough. The server picks unequipped pets first and keeps the Golden in an equipped slot if one was used.
 
