@@ -98,7 +98,7 @@ local function onBlockBroken(player: Player, broken: IceService.BrokenBlock)
 	end
 	-- Based on the zone's solo HP, so the shards per block don't change with party size.
 	local yield = UpgradeConfig.GetValue("MiningYield", data.Upgrades.MiningYield)
-	local total = randomRound(zone.BlockHp * zone.ShardsPerHp * yield)
+	local total = randomRound(zone.BlockHp * zone.ShardsPerHp * yield * (if broken.Snow then ZoneConfig.SnowShardFactor else 1))
 	local groundY = broken.Position.Y - zone.BlockSize / 2 + 0.5
 	spawnDrops(broken.ZoneId, broken.Position, groundY, zone.DropShard, total)
 end

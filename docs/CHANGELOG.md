@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.5 · 2026-12-22 · Milestone 6: Bicycle and snow blocks
+- **Added:** snow blocks in every zone (35%, 30%, 20% and 10% of the blocks). They have 10% of an ice block's HP and drop a quarter of the shards. The Bicycle (Zone 1, 1,200 Meltwater) makes you 1.6x faster and the server plows every snow block in a 5-stud lane in front of it. Ice is never plowed. A Ride and Get off button sits under the Pets button.
+- **Changed:** egg values (found eggs, luck, paid-egg restriction) are now attributes on a `Player.EggData` folder, and vehicle values are on `Player.VehicleData`, because the Player's own attributes reached the 1024-byte limit.
+
 ## 0.6.4 · 2026-12-22 · Milestone 6: balance pass for zones 2 to 4
 - **Changed:** the Zone 3 and Zone 4 gates cost 2.1M and 200M Meltwater (were 30K and 300K), the Flamethrower, Plasma Drill and Lava Cannon deal less damage and cost 150K, 1B and 10B, and the Lake and Glacier eggs cost 3.3M and 320M. A model says each zone now takes about 15 minutes (it took under 2 before).
 - **Added:** the balance model, in `docs/balance/`.

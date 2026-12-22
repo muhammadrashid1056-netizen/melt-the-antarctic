@@ -61,6 +61,13 @@ local function buildTemplate(zone: ZoneConfig.Zone): Folder
 			block.TopSurface = Enum.SurfaceType.Smooth
 			block.BottomSurface = Enum.SurfaceType.Smooth
 			block:SetAttribute("ZoneId", zone.Id)
+			-- Which blocks are snow is fixed by a hash of the block's grid cell, so every refreeze gives the same field.
+			local hash = bit32.bxor(ix * 73856093, iz * 19349663, zone.Id * 83492791) % 1000
+			if hash / 1000 < (zone.SnowFraction or 0) then
+				block:SetAttribute("Snow", true)
+				block.Material = Enum.Material.Snow
+				block.Color = Color3.fromRGB(245, 249, 255)
+			end
 			block.Parent = ice
 		end
 	end
@@ -83,9 +90,11 @@ local function spawnField(zoneId: number)
 
 	local ice = template:Clone()
 	ice.Name = "Ice" -- the template itself is named after the zone
-	local hp = ZoneConfig.GetBlockHp(zoneId, partySize)
+	local iceHp = ZoneConfig.GetBlockHp(zoneId, partySize)
+	local snowHp = ZoneConfig.GetBlockHp(zoneId, partySize, true)
 	local count = 0
 	for _, block in ice:GetChildren() do
+		local hp = if block:GetAttribute("Snow") then snowHp else iceHp
 		block:SetAttribute("MaxHp", hp)
 		block:SetAttribute("Hp", hp)
 		count += 1

@@ -52,6 +52,12 @@ local function percentText(percent: number): string
 	return string.format("%.1f%%", percent)
 end
 
+-- Egg values live on the Folder Player.EggData (the Player's own attribute budget is nearly full).
+local function eggAttribute(name: string): any
+	local folder = player:FindFirstChild("EggData")
+	return if folder then folder:GetAttribute(name) else nil
+end
+
 function EggController.Start()
 	local gui = make("ScreenGui", { Name = "Eggs", ResetOnSpawn = false, DisplayOrder = 2 }, player:WaitForChild("PlayerGui"))
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -146,9 +152,9 @@ function EggController.Start()
 			return
 		end
 		title.Text = egg.DisplayName
-		local owned = (player:GetAttribute("Egg_" .. eggId) :: number?) or 0
+		local owned = (eggAttribute("Egg_" .. eggId) :: number?) or 0
 		local meltwater = (player:GetAttribute("Meltwater") :: number?) or 0
-		local luck = (player:GetAttribute("EggLuck") :: number?) or 1
+		local luck = (eggAttribute("EggLuck") :: number?) or 1
 		summary.Text = `Found eggs: {owned}  ·  Meltwater: {Format.Short(meltwater)}`
 
 		for _, child in list:GetChildren() do
@@ -236,9 +242,22 @@ function EggController.Start()
 	end)
 
 	-- Keep the numbers current while the panel is open.
-	player.AttributeChanged:Connect(function()
+	local function refreshIfOpen()
 		if panel.Visible then
 			render()
+		end
+	end
+	player.AttributeChanged:Connect(refreshIfOpen)
+	local function watchData(folder: Instance)
+		folder.AttributeChanged:Connect(refreshIfOpen)
+	end
+	local existingData = player:FindFirstChild("EggData")
+	if existingData then
+		watchData(existingData)
+	end
+	player.ChildAdded:Connect(function(child)
+		if child.Name == "EggData" then
+			watchData(child)
 		end
 	end)
 end

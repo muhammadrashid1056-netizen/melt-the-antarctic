@@ -17,6 +17,7 @@ export type Zone = {
 	IceColor: Color3,
 	ResetDelay: number, -- seconds between 100% melted and the zone refreezing
 	GatePrice: number, -- Meltwater to unlock the zone (0 = open from the start); zones unlock in order
+	SnowFraction: number?, -- share of the zone's blocks that are soft snow (0 to 1): vehicles plow them, tools melt them fast
 	GatePosition: Vector3?, -- centre of the gate on the ground, on the way to the zone (nil when open)
 }
 
@@ -29,6 +30,11 @@ ZoneConfig.PartyHpScale = 0.6
 -- Event timers (milestone 7) scale too: a party gets this much extra time per extra player, because a bigger
 -- party is spread over a bigger area. Use ZoneConfig.GetEventSeconds for every party-sized event timer.
 ZoneConfig.PartyEventTimeScale = 0.15
+
+-- Snow blocks are soft: a fraction of an ice block's HP, and fewer shards. Vehicles plow them (VehicleService); tools
+-- melt them quickly. The same blocks are snow after every refreeze (they come from the template).
+ZoneConfig.SnowHpFactor = 0.1
+ZoneConfig.SnowShardFactor = 0.25
 
 ZoneConfig.Zones = {
 	[1] = {
@@ -44,6 +50,7 @@ ZoneConfig.Zones = {
 		Origin = Vector3.new(0, 0, 80), -- in front of the spawn, on the baseplate
 		IceColor = Color3.fromRGB(175, 220, 245),
 		GatePrice = 0,
+		SnowFraction = 0.35,
 		ResetDelay = 10,
 	},
 	-- About 9x the HP of Zone 1 and about 9x the Meltwater per HP: 9 BlueIce shards per block,
@@ -62,6 +69,7 @@ ZoneConfig.Zones = {
 		IceColor = Color3.fromRGB(150, 205, 215),
 		ResetDelay = 10,
 		GatePrice = 2500,
+		SnowFraction = 0.3,
 		GatePosition = Vector3.new(0, 0, 200),
 	},
 	-- Each zone is about 9x the HP and about 9x the Meltwater per HP of the last, in 8 bigger shards a block
@@ -81,6 +89,7 @@ ZoneConfig.Zones = {
 		IceColor = Color3.fromRGB(110, 170, 230),
 		ResetDelay = 10,
 		GatePrice = 2100000,
+		SnowFraction = 0.2,
 		GatePosition = Vector3.new(0, 0, 420),
 	},
 	-- Zone 4, Glacier Fields: FossilChip (25) x 9,720 = 243,000 per shard, 1,944,000 per block.
@@ -98,6 +107,7 @@ ZoneConfig.Zones = {
 		IceColor = Color3.fromRGB(205, 235, 240),
 		ResetDelay = 10,
 		GatePrice = 200000000,
+		SnowFraction = 0.1,
 		GatePosition = Vector3.new(0, 0, 620),
 	},
 } :: { [number]: Zone }
@@ -112,10 +122,14 @@ function ZoneConfig.GetEventSeconds(baseSeconds: number, partySize: number): num
 	return math.ceil(baseSeconds * (1 + ZoneConfig.PartyEventTimeScale * (math.max(partySize, 1) - 1)))
 end
 
-function ZoneConfig.GetBlockHp(zoneId: number, partySize: number): number
+function ZoneConfig.GetBlockHp(zoneId: number, partySize: number, snow: boolean?): number
 	local zone = ZoneConfig.Get(zoneId)
 	local size = math.max(partySize, 1)
-	return math.ceil(zone.BlockHp * (1 + ZoneConfig.PartyHpScale * (size - 1)))
+	local hp = zone.BlockHp * (1 + ZoneConfig.PartyHpScale * (size - 1))
+	if snow then
+		hp *= ZoneConfig.SnowHpFactor
+	end
+	return math.max(math.ceil(hp), 1)
 end
 
 return ZoneConfig

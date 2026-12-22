@@ -18,7 +18,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - [x] Zone 3 (Ice Lakes) and Zone 4 (Glacier Fields): config-driven placeholder zones with gates, base deposits, Thaw Stations, eggs and the Zone 3 and 4 pets (Seal Pup, Baby Sabertooth, Baby Mammoth)
 - [ ] Real zone art from Creator Store models for zones 2 to 4, and zone hazards
 - [ ] Tools: Solar Lens and Flamethrower are built (see the session log); Plasma Drill and Lava Cannon too; still to do: Thermite grenades (needs a throw input)
-- [ ] Vehicles: Bicycle, ATV, Snowplow, Steamroller (starting with the Bicycle)
+- [ ] Vehicles: Bicycle is built (snow blocks, ride button, plowing). ATV, Snowplow and Steamroller still to do.
 - [x] Balance pass for zones 3 and 4 (tool damage against 800 and 7,200 HP blocks, gate prices, pets against tools) (a model, not a timed play; the real timing is in the deferred playtest)
 - [ ] Playtest: reach Zone 4, use a vehicle and a new tool; phone check
 
@@ -57,6 +57,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
+- 2026-12-22 · Milestone 6: Bicycle and snow blocks. Zones now have soft snow blocks (10% HP, a quarter of the shards); the Bicycle (1,200 Meltwater, 1.6x speed) plows snow in a 5-stud lane and leaves ice alone. Egg values moved to a Player.EggData folder because the Player's attributes hit the 1024-byte limit.
 - 2026-12-20 · Planning done (game design document). Project scaffold created.
 - 2026-12-20 · Milestone 1 done: Rokit, Rojo, Git and GitHub set up. Lobby and Game places created, and both sync from the repo.
 - 2026-12-20 · Milestone 2 started: ZoneConfig, ToolConfig, ShardConfig, UpgradeConfig, DataConfig and DataService (session lock, autosave, Presence-gated ready). Loads in Studio with the unsaved fallback; turn on Studio API access to test real saves.

@@ -8,7 +8,7 @@
 --   ThawEgg(eggId, useOwned)     RemoteFunction -> ok, message, speciesId?, rarity?
 --                                  useOwned = true thaws a found egg, false buys and thaws one
 --   Notice (text)                RemoteEvent, shared banner event (also used by ZoneAccessService)
--- Player attributes (replicated): Egg_<EggId> = found eggs held.
+-- Replicated on the Folder Player.EggData (attributes): Egg_<EggId> = found eggs held, EggLuck, PaidEggsRestricted.
 -- Eggs found are in data.Eggs; the pet goes to PetService.Grant. Nothing is spent unless the pet is granted.
 
 local Players = game:GetService("Players")
@@ -36,6 +36,19 @@ local paidRestricted: { [Player]: boolean } = {} -- filled once per player; miss
 local noticeRemote: RemoteEvent
 local showRemote: RemoteEvent
 
+-- A Player holds at most 1024 bytes of attributes in total, and the main attribute set is nearly full, so this
+-- system keeps its replicated values on its own Folder under the Player.
+local function eggInfo(player: Player): Folder
+	local existing = player:FindFirstChild("EggData")
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "EggData"
+	folder.Parent = player
+	return folder
+end
+
 local function readyData(player: Player): PlayerData?
 	return if DataService.IsReady(player) then DataService.GetData(player) else nil
 end
@@ -52,9 +65,9 @@ local function luckOf(_player: Player): number
 end
 
 local function publish(player: Player, data: PlayerData)
-	player:SetAttribute("EggLuck", luckOf(player))
+	eggInfo(player):SetAttribute("EggLuck", luckOf(player))
 	for eggId in EggOdds.Eggs do
-		player:SetAttribute("Egg_" .. eggId, data.Eggs[eggId] or 0)
+		eggInfo(player):SetAttribute("Egg_" .. eggId, data.Eggs[eggId] or 0)
 	end
 end
 
@@ -96,7 +109,7 @@ local function lookUpPolicy(player: Player)
 	end
 	if player.Parent then
 		paidRestricted[player] = restricted
-		player:SetAttribute("PaidEggsRestricted", restricted)
+		eggInfo(player):SetAttribute("PaidEggsRestricted", restricted)
 	end
 end
 

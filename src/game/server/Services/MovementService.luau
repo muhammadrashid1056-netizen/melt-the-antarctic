@@ -11,16 +11,28 @@ local DataService = require(script.Parent.DataService)
 
 local MovementService = {}
 
+local vehicleMultiplier: { [Player]: number } = {} -- set by VehicleService while a player rides
+
 local function apply(player: Player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if root then
-		root:SetAttribute(MoveSpeedSimulation.Attribute, UpgradeService.GetValue(player, "MoveSpeed"))
+		root:SetAttribute(MoveSpeedSimulation.Attribute, UpgradeService.GetValue(player, "MoveSpeed") * (vehicleMultiplier[player] or 1))
 	end
+end
+
+-- Multiplies the player's speed (1 = no vehicle). Reapplied on respawn, cleared when the player leaves.
+function MovementService.SetVehicleMultiplier(player: Player, multiplier: number)
+	vehicleMultiplier[player] = if multiplier == 1 then nil else multiplier
+	apply(player)
 end
 
 function MovementService.Start()
 	MoveSpeedSimulation.Start()
+
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		vehicleMultiplier[player] = nil
+	end)
 
 	DataService.OnPlayerReady(function(player)
 		apply(player)

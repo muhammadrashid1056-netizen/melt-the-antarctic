@@ -22,6 +22,7 @@ export type BrokenBlock = {
 	ZoneId: number,
 	Position: Vector3,
 	MaxHp: number,
+	Snow: boolean, -- a soft snow block (fewer shards, see ZoneConfig.SnowShardFactor)
 }
 
 local IceService = {}
@@ -80,6 +81,7 @@ local function breakBlock(player: Player, block: BasePart, zoneId: number)
 		ZoneId = zoneId,
 		Position = block.Position,
 		MaxHp = (block:GetAttribute("MaxHp") :: number?) or 0,
+		Snow = block:GetAttribute("Snow") == true,
 	}
 	-- Hp 0 replicates before the removal, so clients can tell a break from streaming out.
 	block:SetAttribute("Hp", 0)
