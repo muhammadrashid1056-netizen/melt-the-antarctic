@@ -12,6 +12,7 @@
 -- Eggs found are in data.Eggs; the pet goes to PetService.Grant. Nothing is spent unless the pet is granted.
 
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
@@ -31,6 +32,7 @@ local EggService = {}
 
 local random = Random.new()
 local lastThaw: { [Player]: number } = {}
+local paidRestricted: { [Player]: boolean } = {} -- filled once per player; missing means not looked up yet
 local noticeRemote: RemoteEvent
 local showRemote: RemoteEvent
 
@@ -75,6 +77,32 @@ local function onBlockBroken(player: Player, broken: IceService.BrokenBlock)
 	data.Eggs[egg.Id] = held + 1
 	publish(player, data)
 	noticeRemote:FireClient(player, `You found a {egg.DisplayName}! Thaw it at the Thaw Station.`)
+end
+
+-- Paid random items ---------------------------------------------------------------
+-- Eggs are bought with Meltwater today, which is not real money. If an egg is ever sold for Robux it is a paid
+-- random item, which some players' regions or ages do not allow. PolicyService says so per player. If the lookup
+-- fails we treat the player as restricted (the safe side). Mirrored to the player attribute PaidEggsRestricted.
+
+local function lookUpPolicy(player: Player)
+	local ok, info = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	local restricted = true
+	if ok and type(info) == "table" then
+		restricted = (info :: any).ArePaidRandomItemsRestricted ~= false
+	else
+		warn(`[EggService] Policy lookup failed for {player.Name}: {info}`)
+	end
+	if player.Parent then
+		paidRestricted[player] = restricted
+		player:SetAttribute("PaidEggsRestricted", restricted)
+	end
+end
+
+-- Use before offering or accepting ANY egg purchase with Robux: false while the lookup is pending or failed.
+function EggService.CanSellPaidEggs(player: Player): boolean
+	return paidRestricted[player] == false
 end
 
 -- Thawing -----------------------------------------------------------------------
@@ -239,10 +267,12 @@ function EggService.Start()
 			end
 		end
 		publish(player, data)
+		task.spawn(lookUpPolicy, player)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastThaw[player] = nil
+		paidRestricted[player] = nil
 	end)
 end
 

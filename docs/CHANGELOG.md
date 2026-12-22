@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.5.4 · 2026-12-22 · Milestone 5: paid-egg policy check
+- **Added:** a per-player PolicyService lookup for paid random items (`PaidEggsRestricted`, `EggService.CanSellPaidEggs`). Failure counts as restricted. Eggs are still Meltwater only, so nothing changes for players yet.
+
 ## 0.5.3 · 2026-12-22 · Milestone 5: eggs and Thaw Stations
 - **Added:** frozen eggs found while melting (1% a block, tool or pet), a Thaw Station in each zone, and an egg panel that shows the odds of every pet as percentages before you thaw. Thaw a found egg for free or buy one with Meltwater; the roll is on the server.
 - **Added:** `EggOdds` config (one source for the shown odds and the roll), `EggService`, `EggController`, `Eggs` in the save.

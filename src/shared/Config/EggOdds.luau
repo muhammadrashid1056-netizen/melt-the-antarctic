@@ -16,6 +16,7 @@ export type Egg = {
 	Zone: number, -- the zone whose Thaw Station sells it, and where it is found
 	Price: number, -- Meltwater to buy and thaw one at the station
 	FindChance: number, -- chance per block broken in its zone to find one (0 to 1)
+	RobuxProductId: number?, -- set only if the egg is ever sold for Robux: then it is a PAID random item (EggService.CanSellPaidEggs, odds shown first)
 	Outcomes: { Outcome },
 }
 
