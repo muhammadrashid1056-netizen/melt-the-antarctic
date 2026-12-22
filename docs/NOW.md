@@ -10,9 +10,18 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 ---
 
-## Active milestone: none (milestone 4 closed 2026-12-22; milestone 5, Pets, is next)
+## Active milestone: 5 · Pets
 
-Milestone 4 "Lobby and parties" is done: party pads (1 to 8, Open or Friends only, kick, countdown, Start), teleport to a reserved server, reconnect, Roblox Party grouping and party-size ice HP. Its two-player playtest was deferred (see Parked). At the next session, load milestone 5's tasks here with the user.
+**Done when:** a player can hatch pets from eggs, equip them, and watch them melt ice for them.
+
+### Tasks
+- [x] Pet config, save data and equip slots: the first 4 pets, rarity rolled per pet inside the species' range, 3 slots, equip and unequip, a pets panel (placeholder looks)
+- [ ] Pet models and auto-melt: equipped pets follow you and chip away at nearby ice (server-checked), melt power from species, rarity and Golden
+- [ ] Eggs: `EggOdds`, frozen eggs found while melting and thawed at each zone's Thaw Station with Meltwater; the roll is on the server
+- [ ] Odds shown before thawing (percentages, adjusted for luck boosts); PolicyService check ready for paid eggs (`ArePaidRandomItemsRestricted`)
+- [ ] Merging: 5 copies of the same pet become a Golden one that melts at 2x
+- [ ] Playtest: hatch, equip, auto-melt, merge; and the phone check of the pets panel
+
 
 ### Milestone 4 (closed)
 ### Tasks
@@ -64,3 +73,4 @@ Milestone 4 "Lobby and parties" is done: party pads (1 to 8, Open or Friends onl
 - 2026-12-22 · Roblox Party grouping. In `PartyService`, when a player with a Roblox `PartyId` takes a pad, `bringRobloxParty` finds the rest of their Roblox party in this server (`SocialService:GetPlayersByPartyId`, pcall'd), adds those who are not on a pad, not kicked, and fit, moves them onto the pad (spread round the middle so the pad check keeps them), tells them with a banner, and tells the first player how many did not fit. Members of the host's Roblox party also skip the Friends only check. Solo regression tested (PartyId is empty, `GetPlayersByPartyId("")` returns 0, pad join and leave still work, no errors). NOT tested: anything with a real PartyId, because it is read-only and only Studio's Party Simulator can set it: join as a party of 2 on a pad of 4, party of 3 on a pad of 2, Friends only with a Roblox party, a kicked Roblox party member.
 - 2026-12-22 · Party size in the Game. `ArrivalService.adopt` (new, used when a valid party arrives) calls `ZoneService.SetPartySize(size)` and refreezes every zone once so the ice HP uses `ZoneConfig.GetBlockHp(zone, size)` (HP = solo HP x (1 + 0.6 x (size - 1))). Shards per block still use the solo HP, so a party member earns the same per block. Added `ZoneConfig.PartyEventTimeScale` (0.15) and `GetEventSeconds(base, size)` for milestone 7's event timers (nothing uses them yet). Tested with a temporary fake party of 4 (removed): Zone 1 blocks became 28 HP, Zone 2 252 HP (as the formula says), 400 blocks kept, both zones logged a reset, `PartySize` attribute 4, `GetEventSeconds(60, 4)` = 87. NOT tested: a real arrival, melting with a party, and whether HP x5.2 for 8 players clears in a similar time (balance check for the playtest). A party member who fails to arrive still counts in the size.
 - 2026-12-22 · Milestone 4 closed. The two-player playtest was deferred by the user's call (see Parked).
+- 2026-12-22 · Milestone 5 started: pet config, save data and equip slots. `PetConfig` (shared): 5 rarities (Common 1x, Rare 1.6x, Epic 2.6x, Legendary 4.2x, Mythic 7x), the first 4 species (Snow Owl and Penguin zone 1; Arctic Fox and Dire Wolf Pup zone 2) each with a rarity range and a base melt power, 3 base slots (max 8), Golden 2x, `GetPower`. Save: `Pets`, `EquippedPets`, `NextPetId` (the template fills old saves). `PetService`: `Grant` (for eggs and merging), `GetEquipped`, `EquipPet` and `UnequipPet` remotes (ownership, slot limit, duplicate, type and cooldown checks), a clean-up of old saves on load. Replication: a Folder `Pets` under the Player with a child per pet (attributes Species, Rarity, Golden, Slot) plus attributes PetSlots, PetCount, PetsEquipped. LESSON: attribute strings are limited to 50 characters, so a string attribute can't hold a collection. `PetsController`: a Pets button under the deposit buttons and a panel (equipped first, rarity colour, melt power, Equip or Unequip). Rarity is rolled per pet (the user's choice). Tested with 4 temporary pets: equip 3, refuse the 4th (no slot), refuse duplicates, strangers, strings, NaN, 1.5 and nil, unequip then equip, real mouse click on Unequip updated the list. Temporary lines removed; save reset (Meltwater, backpack, pets). Not tested: phone layout, many pets (200) scrolling, a pet being sanitized from a bad save. Pets do not appear in the world yet.

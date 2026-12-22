@@ -2,6 +2,13 @@
 -- Player save settings and the default save. New fields added to Template are filled in
 -- automatically for old saves when they load, so adding a field never needs a migration.
 
+export type Pet = {
+	Id: number, -- unique within this save
+	Species: string, -- PetConfig species id
+	Rarity: number, -- index into PetConfig.Rarities
+	Golden: boolean,
+}
+
 export type PlayerData = {
 	Meltwater: number,
 	Backpack: { [string]: number }, -- shard id -> count carried
@@ -10,6 +17,9 @@ export type PlayerData = {
 		Equipped: string,
 		Levels: { [string]: number }, -- tool id -> level; owning a tool = having a level
 	},
+	Pets: { Pet }, -- every pet owned
+	EquippedPets: { number }, -- Pet ids, at most the player's slots
+	NextPetId: number,
 	HighestZone: number, -- the furthest zone unlocked (1 = only Zone 1)
 	Refreezes: number,
 	Stats: {
@@ -47,6 +57,9 @@ DataConfig.Template = {
 		Equipped = "Lighter",
 		Levels = { Lighter = 1 },
 	},
+	Pets = {},
+	EquippedPets = {},
+	NextPetId = 1,
 	HighestZone = 1,
 	Refreezes = 0,
 	Stats = {

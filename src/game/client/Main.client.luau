@@ -14,6 +14,7 @@ local NoticeController = require(Controllers:WaitForChild("NoticeController"))
 local DepositController = require(Controllers:WaitForChild("DepositController"))
 local ShardController = require(Controllers:WaitForChild("ShardController"))
 local ShopController = require(Controllers:WaitForChild("ShopController"))
+local PetsController = require(Controllers:WaitForChild("PetsController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
@@ -33,6 +34,7 @@ end
 ToolController.Start()
 BackpackController.Start()
 ShopController.Start()
+PetsController.Start()
 DepositController.Start()
 
 print(`[{GameInfo.Name}] Game client started.`)

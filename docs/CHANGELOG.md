@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.5.1 · 2026-12-22 · Milestone 5: pets, save data and equip slots
+- **Added:** `PetConfig` (5 rarities, the first 4 pets, 3 equip slots, Golden 2x), pets in the save, `PetService` with Equip and Unequip remotes, and a Pets button and panel.
+- **Design:** a pet's rarity is rolled per pet inside its species' range.
+- **Not yet:** eggs, pets appearing in the world and auto-melt, merging.
+
 ## 0.4.6 · 2026-12-22 · Milestone 4 done
 - **Done:** Lobby and parties: party pads, teleport to a private Game server, reconnect, Roblox Party grouping and party-size ice HP.
 - **Deferred:** the two-player playtest, by the user's call. The cases are listed in NOW.md under Parked. Everything was tested with one player or hand-made data only.

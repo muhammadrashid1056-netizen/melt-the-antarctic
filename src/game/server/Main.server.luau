@@ -19,6 +19,7 @@ local MovementService = require(Services.MovementService)
 local ZoneAccessService = require(Services.ZoneAccessService)
 local RefreezeService = require(Services.RefreezeService)
 local ArrivalService = require(Services.ArrivalService)
+local PetService = require(Services.PetService)
 
 ZoneService.Start() -- first: building the map doesn't yield, DataService's Studio check does
 ZoneAccessService.Start() -- builds the gates, so it follows ZoneService
@@ -33,6 +34,7 @@ UpgradeService.Start()
 MovementService.Start()
 RefreezeService.Start()
 ArrivalService.Start()
+PetService.Start()
 DataService.Start()
 
 print(`[{GameInfo.Name}] Game server started (v{GameInfo.Version}).`)
