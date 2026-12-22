@@ -10,16 +10,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NotificationController = require(script.Parent.NotificationController)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local DepositController = {}
 
 local player = Players.LocalPlayer
 
-local function makeButton(parent: Instance, name: string, text: string, y: number, color: Color3): TextButton
+local function makeButton(parent: Instance, name: string, text: string, x: number, width: number, color: Color3): TextButton
 	local b = Instance.new("TextButton")
 	b.Name = name
-	b.AnchorPoint = Vector2.new(0, 0.5)
-	b.Position = UDim2.new(0, 12, 0.5, y)
-	b.Size = UDim2.fromOffset(96, 44)
+	HudLayout.PlaceLeft(b, x, HudLayout.DepositRowY)
+	b.Size = UDim2.fromOffset(width, 44)
 	b.BackgroundColor3 = color
 	b.Text = text
 	b.TextColor3 = Color3.new(1, 1, 1)
@@ -50,8 +51,8 @@ function DepositController.Start()
 	gui.DisplayOrder = 0 -- under the shop panel
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local place = makeButton(gui, "PlaceDeposit", "Place deposit", 66, Color3.fromRGB(60, 170, 120))
-	local pickUp = makeButton(gui, "PickUpDeposit", "Pick up", 116, Color3.fromRGB(150, 110, 70))
+	local place = makeButton(gui, "PlaceDeposit", "Place deposit", 12, 130, Color3.fromRGB(60, 170, 120))
+	local pickUp = makeButton(gui, "PickUpDeposit", "Pick up", 148, 90, Color3.fromRGB(150, 110, 70))
 
 	place.Activated:Connect(function()
 		call("PlaceDeposit")

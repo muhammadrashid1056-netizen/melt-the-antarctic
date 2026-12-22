@@ -45,16 +45,38 @@ function TutorialController.Start()
 
 	local panel = make("Frame", {
 		Name = "Panel",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 88),
-		Size = UDim2.new(0.8, 0, 0, 74),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(232, 92),
 		BackgroundColor3 = Color3.fromRGB(20, 35, 55),
 		BackgroundTransparency = 0.1,
 		Visible = false,
 	}, gui)
-	make("UISizeConstraint", { MaxSize = Vector2.new(420, 74) }, panel)
-	round(panel, 12)
+		round(panel, 12)
 	make("UIStroke", { Color = Color3.fromRGB(255, 200, 80), Thickness = 2 }, panel)
+
+	-- Landscape: top right, right of the zone melt bar (which ends 150 studs right of the centre). Portrait: under the HUD.
+	local function layoutPanel()
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local size = camera.ViewportSize
+		if size.Y > size.X then
+			panel.AnchorPoint = Vector2.new(0.5, 0)
+			panel.Position = UDim2.new(0.5, 0, 0, 168 + 60 + 100)
+			panel.Size = UDim2.new(0.94, 0, 0, 92)
+		else
+			panel.AnchorPoint = Vector2.new(1, 0)
+			panel.Position = UDim2.new(1, -8, 0, 8)
+			panel.Size = UDim2.fromOffset(math.clamp(size.X / 2 - 166, 220, 340), 92)
+		end
+	end
+	local viewCamera = workspace.CurrentCamera
+	if viewCamera then
+		viewCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layoutPanel)
+	end
+	layoutPanel()
 
 	local stepLabel = make("TextLabel", {
 		Position = UDim2.fromOffset(12, 6),
@@ -67,11 +89,11 @@ function TutorialController.Start()
 	}, panel)
 	local text = make("TextLabel", {
 		Position = UDim2.fromOffset(12, 24),
-		Size = UDim2.new(1, -86, 0, 46),
+		Size = UDim2.new(1, -78, 0, 64),
 		BackgroundTransparency = 1,
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamMedium,
-		TextSize = 14,
+		TextSize = 13,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,

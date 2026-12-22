@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CreditsConfig = require(ReplicatedStorage.Shared.Config.CreditsConfig)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local CreditsController = {}
 
 local player = Players.LocalPlayer
@@ -20,13 +22,12 @@ function CreditsController.Start()
 
 	local button = Instance.new("TextButton")
 	button.Name = "CreditsButton"
-	button.Position = UDim2.fromOffset(12, 202)
-	button.Size = UDim2.fromOffset(66, 24)
 	button.BackgroundColor3 = Color3.fromRGB(80, 90, 105)
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 11
 	button.Text = "Credits"
+	HudLayout.Dock(button, 7)
 	button.Parent = gui
 	local buttonCorner = Instance.new("UICorner")
 	buttonCorner.CornerRadius = UDim.new(0, 6)

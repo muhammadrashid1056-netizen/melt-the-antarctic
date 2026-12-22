@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local NotificationController = require(script.Parent.NotificationController)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local PetsController = {}
 
 local player = Players.LocalPlayer
@@ -92,9 +94,7 @@ function PetsController.Start()
 
 	local open = button(gui, "Pets", Color3.fromRGB(120, 90, 190))
 	open.Name = "OpenPets"
-	open.AnchorPoint = Vector2.new(0, 0.5)
-	open.Position = UDim2.new(0, 12, 0.5, 166)
-	open.Size = UDim2.fromOffset(96, 44)
+	HudLayout.Dock(open, 2)
 
 	local panel = make("Frame", {
 		Name = "Panel",

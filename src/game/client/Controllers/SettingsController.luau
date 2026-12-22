@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SettingsConfig = require(ReplicatedStorage.Shared.Config.SettingsConfig)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local SettingsController = {}
 
 local player = Players.LocalPlayer
@@ -39,9 +41,7 @@ function SettingsController.Start()
 
 	local open = button(gui, "Settings", Color3.fromRGB(90, 100, 120))
 	open.Name = "Open"
-	open.AnchorPoint = Vector2.new(0, 1)
-	open.Position = UDim2.new(0, 324, 1, -12)
-	open.Size = UDim2.fromOffset(96, 44)
+	HudLayout.Dock(open, 6)
 
 	local panel = make("Frame", {
 		Name = "Panel",

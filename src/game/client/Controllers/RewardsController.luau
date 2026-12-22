@@ -10,6 +10,8 @@ local DailyRewardConfig = require(ReplicatedStorage.Shared.Config.DailyRewardCon
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local NotificationController = require(script.Parent.NotificationController)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local RewardsController = {}
 
 local player = Players.LocalPlayer
@@ -73,9 +75,7 @@ function RewardsController.Start()
 
 	local open = button(gui, "Rewards", Color3.fromRGB(200, 120, 40))
 	open.Name = "Open"
-	open.AnchorPoint = Vector2.new(0, 1)
-	open.Position = UDim2.new(0, 12, 1, -12)
-	open.Size = UDim2.fromOffset(96, 44)
+	HudLayout.Dock(open, 3)
 	local dot = make("Frame", {
 		Name = "Dot",
 		AnchorPoint = Vector2.new(0.5, 0.5),

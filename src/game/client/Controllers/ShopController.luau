@@ -20,6 +20,8 @@ local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local NotificationController = require(script.Parent.NotificationController)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local ShopController = {}
 
 local player = Players.LocalPlayer
@@ -536,11 +538,9 @@ function ShopController.Start()
 	-- Open button: left edge, middle of the screen, clear of the HUD and the touch melt buttons.
 	local openButton = Instance.new("TextButton")
 	openButton.Name = "OpenShop"
-	openButton.AnchorPoint = Vector2.new(0, 0.5)
-	openButton.Position = UDim2.new(0, 12, 0.5, 0)
-	openButton.Size = UDim2.fromOffset(72, 48)
 	openButton.BackgroundColor3 = Color3.fromRGB(255, 140, 50)
 	openButton.Text = "Shop"
+	HudLayout.Dock(openButton, 1)
 	openButton.TextColor3 = Color3.new(1, 1, 1)
 	openButton.Font = Enum.Font.GothamBold
 	openButton.TextSize = 18

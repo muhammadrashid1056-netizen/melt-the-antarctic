@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local QuestConfig = require(ReplicatedStorage.Shared.Config.QuestConfig)
 local NotificationController = require(script.Parent.NotificationController)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local QuestsController = {}
 
 local player = Players.LocalPlayer
@@ -69,9 +71,7 @@ function QuestsController.Start()
 
 	local open = button(gui, "Quests", Color3.fromRGB(70, 120, 200))
 	open.Name = "Open"
-	open.AnchorPoint = Vector2.new(0, 1)
-	open.Position = UDim2.new(0, 116, 1, -12) -- right of the Rewards button
-	open.Size = UDim2.fromOffset(96, 44)
+	HudLayout.Dock(open, 4)
 	local dot = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = Color3.fromRGB(230, 60, 60), Visible = false }, open)
 	round(dot, 8)
 

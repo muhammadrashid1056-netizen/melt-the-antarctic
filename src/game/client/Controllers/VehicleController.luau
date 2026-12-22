@@ -12,6 +12,8 @@ local VehicleConfig = require(ReplicatedStorage.Shared.Config.VehicleConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local NotificationController = require(script.Parent.NotificationController)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local VehicleController = {}
 
 local player = Players.LocalPlayer
@@ -43,7 +45,7 @@ function VehicleController.Start()
 	for index, vehicle in VehicleConfig.GetOrdered() do
 		local button = Instance.new("TextButton")
 		button.Name = "Vehicle_" .. vehicle.Id
-		button.Position = UDim2.fromOffset(12 + 70 * (index - 1), 152)
+		HudLayout.PlaceLeft(button, 12 + 70 * (index - 1), HudLayout.VehicleRowY)
 		button.Size = UDim2.fromOffset(66, 44)
 		button.TextColor3 = Color3.new(1, 1, 1)
 		button.Font = Enum.Font.GothamBold

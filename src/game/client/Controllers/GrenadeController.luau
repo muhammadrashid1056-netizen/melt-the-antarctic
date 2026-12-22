@@ -17,6 +17,8 @@ local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local NotificationController = require(script.Parent.NotificationController)
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local GrenadeController = {}
 
 local player = Players.LocalPlayer
@@ -133,7 +135,7 @@ function GrenadeController.Start()
 
 	local button = Instance.new("TextButton")
 	button.Name = "GrenadeButton"
-	button.Position = UDim2.fromOffset(12 + 70 * 4, 152) -- the fifth slot of the row VehicleController starts
+	HudLayout.PlaceLeft(button, 12 + 70 * 4, HudLayout.VehicleRowY) -- the fifth slot of the row VehicleController starts
 	button.Size = UDim2.fromOffset(66, 44)
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.Font = Enum.Font.GothamBold

@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.12 · 2026-12-23 · Milestone 8: mobile UI pass
+- **Changed:** HUD buttons no longer overlap on phones: one wrapping menu row, a fixed left stack, a tutorial panel that moves with the screen shape, and portrait support.
+
 ## 0.8.11 · 2026-12-23 · Milestone 8: sound system
 - **Added:** the sound system (Audio API): effects, zone music with cross-fade, volumes from the Settings panel. Audio ids are still empty in `SoundConfig`, so the game is silent until they are chosen.
 

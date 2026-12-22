@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 
+local HudLayout = require(script.Parent.HudLayout)
+
 local CodesController = {}
 
 local function make(className: string, props: { [string]: any }, parent: Instance): any
@@ -29,15 +31,13 @@ function CodesController.Start()
 	local open = make("TextButton", {
 		Name = "Open",
 		Text = "Codes",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 220, 1, -12),
-		Size = UDim2.fromOffset(96, 44),
 		BackgroundColor3 = Color3.fromRGB(120, 90, 190),
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
 		TextSize = 15,
 	}, gui)
 	round(open, 8)
+	HudLayout.Dock(open, 5)
 
 	local panel = make("Frame", {
 		Name = "Panel",
