@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.7.1 · 2026-12-23 · Milestone 7: event and boost framework
+- **Added:** the event framework (`EventConfig`, `EventService`: a random event every 3 to 5 minutes once events exist, one at a time, with reward helpers) and `BoostService` (timed melt, shard, egg luck and egg find multipliers for a player or the server). No real event is built yet; a Studio-only test event and force command are there for testing.
+
+## 0.6.11 · 2026-12-23 · Milestone 6 closed
+- **Changed:** milestone 6 is closed. Its playtest (reach Zone 4, ride the vehicles, use the new tools, phone check) was deferred by the user's call and moved to Parked in `NOW.md`.
+
 ## 0.6.10 · 2026-12-23 · Milestone 6: the ice world
 - **Added:** an ice-world map: snow ground with a different surface per zone, a ring of ice mountains, and richer scenery in all four zones (10 free Creator Store models). A sky and lighting mood per zone that blends as you walk, a Credits panel and `docs/CREDITS.md`, and an automatic Low Performance mode for weak phones.
 

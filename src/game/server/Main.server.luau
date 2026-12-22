@@ -24,7 +24,10 @@ local EggService = require(Services.EggService)
 local VehicleService = require(Services.VehicleService)
 local GrenadeService = require(Services.GrenadeService)
 local HazardService = require(Services.HazardService)
+local BoostService = require(Services.BoostService)
+local EventService = require(Services.EventService)
 
+BoostService.Start() -- before the services that read boosts
 ZoneService.Start() -- first: building the map doesn't yield, DataService's Studio check does
 ZoneAccessService.Start() -- builds the gates, so it follows ZoneService
 IceService.Start()
@@ -43,6 +46,7 @@ EggService.Start()
 VehicleService.Start()
 GrenadeService.Start()
 HazardService.Start()
+EventService.Start()
 DataService.Start()
 
 print(`[{GameInfo.Name}] Game server started (v{GameInfo.Version}).`)

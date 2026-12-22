@@ -13,8 +13,8 @@ Full design: [Game design document](https://claude.ai/artifact/AftBCRTkUXAn7ZVNY
 | 3 | Upgrades and progression | ✅ | 2–3 |
 | 4 | Lobby and parties | ✅ | 2–3 |
 | 5 | Pets | ✅ | 2 |
-| 6 | Zones 2–4, vehicles and tools | 🟨 | 4–6 |
-| 7 | Events | ⬜ | 3–4 |
+| 6 | Zones 2–4, vehicles and tools | ✅ | 4–6 |
+| 7 | Events | 🟨 | 3–4 |
 | 8 | Monetization, retention and polish | ⬜ | 3 |
 | 9 | Launch | ⬜ | 1–2 |
 

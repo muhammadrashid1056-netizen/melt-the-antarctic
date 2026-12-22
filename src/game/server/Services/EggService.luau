@@ -19,6 +19,7 @@ local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local EggOdds = require(ReplicatedStorage.Shared.Config.EggOdds)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local BoostService = require(script.Parent.BoostService)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local IceService = require(script.Parent.IceService)
@@ -59,9 +60,9 @@ local function rootOf(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- Egg luck for a player: 1 for now. Events (Aurora Night, 2x) and boosts will raise it later.
-local function luckOf(_player: Player): number
-	return 1
+-- Egg luck for a player: 1 times any EggLuck boosts (Aurora Night, 2x; BoostService).
+local function luckOf(player: Player): number
+	return BoostService.GetMultiplier(player, "EggLuck")
 end
 
 local function publish(player: Player, data: PlayerData)
@@ -80,7 +81,7 @@ local function onBlockBroken(player: Player, broken: IceService.BrokenBlock)
 	if not data or not egg then
 		return
 	end
-	if random:NextNumber() >= egg.FindChance then
+	if random:NextNumber() >= egg.FindChance * BoostService.GetMultiplier(player, "EggFind") then
 		return
 	end
 	local held = data.Eggs[egg.Id] or 0
@@ -90,6 +91,23 @@ local function onBlockBroken(player: Player, broken: IceService.BrokenBlock)
 	data.Eggs[egg.Id] = held + 1
 	publish(player, data)
 	noticeRemote:FireClient(player, `You found a {egg.DisplayName}! Thaw it at the Thaw Station.`)
+end
+
+-- Gives a player found eggs (event rewards). Returns how many were added (0 at the per-egg limit).
+function EggService.GiveEgg(player: Player, eggId: string, count: number): number
+	local data = readyData(player)
+	local egg = if EggOdds.Eggs[eggId] then EggOdds.Get(eggId) else nil
+	if not data or not egg or count < 1 then
+		return 0
+	end
+	local held = data.Eggs[egg.Id] or 0
+	local added = math.min(math.floor(count), EggOdds.MaxPerEgg - held)
+	if added <= 0 then
+		return 0
+	end
+	data.Eggs[egg.Id] = held + added
+	publish(player, data)
+	return added
 end
 
 -- Paid random items ---------------------------------------------------------------
@@ -260,6 +278,9 @@ function EggService.Start()
 	noticeRemote = Remotes.Event("Notice")
 	showRemote = Remotes.Event("ShowEgg")
 	Remotes.Function("ThawEgg").OnServerInvoke = onThaw
+	BoostService.OnChanged(function(player)
+		eggInfo(player):SetAttribute("EggLuck", luckOf(player))
+	end)
 
 	local folder = Instance.new("Folder")
 	folder.Name = "ThawStations"

@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
+local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -211,7 +212,7 @@ local function onMeltBlock(player: Player, block: unknown)
 
 	lastHitAt[player] = now
 
-	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower)
+	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
 	local center = part.Position
 	applyDamage(player, part, zoneId, damage)
 	if tool.SplashRadius and tool.SplashFactor then
