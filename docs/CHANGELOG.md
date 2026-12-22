@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.4.2 · 2026-12-22 · Milestone 4: teleport
+- **Added:** `PartyTeleportService` (Lobby): a launched party is moved to its own reserved server of the Game place in one `TeleportAsync` call, with the party details as teleport data. One retry, then a banner.
+- **Added:** `ArrivalService` (Game): reads and checks that teleport data and publishes `PartyId` and `PartySize` on Workspace.
+- **Added:** `GameInfo.PlaceIds` for the Lobby and Game places.
+- **Tested:** a real Studio test teleport from the Lobby into the Game place carried the party data. Two-player teleport and the Game place side with the new scripts are still untested.
+
 ## 0.4.1 · 2026-12-22 · Milestone 4: party pads
 - **Added:** `PartyConfig`, the Lobby's `PartyService` and `PartyController`. Eight pads (parties of 1 to 8) stand in a row in front of the spawn. Step on one to start or join a party; the host picks Open or Friends only, can kick members and can start early; a full pad launches after 10 seconds. Stepping off leaves.
 - **Added:** a party panel with the members, the countdown and the host's buttons, plus banners for refusals.

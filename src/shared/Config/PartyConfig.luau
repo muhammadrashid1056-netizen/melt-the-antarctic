@@ -12,6 +12,9 @@ PartyConfig.PadTick = 0.25 -- seconds between the server's pad checks
 PartyConfig.ActionCooldown = 0.3 -- seconds between a player's host actions (server-checked)
 PartyConfig.NoticeCooldown = 2 -- seconds between refusal banners for one player
 
+PartyConfig.TeleportRetries = 1 -- extra tries after a failed TeleportAsync call
+PartyConfig.TeleportRetryDelay = 2 -- seconds before a retry
+
 PartyConfig.Modes = { "Open", "Friends" } -- Friends = only Roblox friends of the host may join
 PartyConfig.DefaultMode = "Open"
 
