@@ -8,7 +8,8 @@
 --
 -- Riding multiplies the player's speed (MovementService.SetVehicleMultiplier, server authoritative) and a loop
 -- every VehicleConfig.PlowTick seconds breaks every SNOW block in the vehicle's lane through
--- IceService.DamageBlock, so plowed snow drops shards like any broken block. Ice blocks are never touched.
+-- IceService.DamageBlock, so plowed snow drops shards like any broken block. Ice blocks are untouched, except by a
+-- vehicle with IceMeltPerSecond (the heated Steamroller), which wears ice down while you drive over it.
 -- The vehicle model is a placeholder welded to the character; it goes away when the player gets off, dies or leaves.
 
 local Players = game:GetService("Players")
@@ -215,14 +216,20 @@ local function plowTick()
 						local ice = if near and ZoneAccessService.IsUnlocked(player, zoneId) then ZoneService.GetIceFolder(zoneId) else nil
 						if ice then
 							for _, block in ice:GetChildren() do
-								if block:IsA("BasePart") and block:GetAttribute("Snow") == true then
+								local isSnow = block:GetAttribute("Snow") == true
+								if block:IsA("BasePart") and (isSnow or vehicle.IceMeltPerSecond) then
 									local offset = block.Position - position
 									local half = block.Size.X / 2
 									if math.abs(offset.Y) <= 8 then
 										local ahead = offset.X * forward.X + offset.Z * forward.Z
 										local side = math.abs(offset.X * right.X + offset.Z * right.Z)
 										if ahead > -half and ahead < vehicle.PlowReach + half and side < vehicle.PlowWidth / 2 + half then
-											IceService.DamageBlock(player, block, VehicleConfig.PlowDamage)
+											if isSnow then
+												IceService.DamageBlock(player, block, VehicleConfig.PlowDamage)
+											else
+												local maxHp = (block:GetAttribute("MaxHp") :: number?) or 0
+												IceService.DamageBlock(player, block, maxHp * (vehicle.IceMeltPerSecond :: number) * VehicleConfig.PlowTick)
+											end
 										end
 									end
 								end

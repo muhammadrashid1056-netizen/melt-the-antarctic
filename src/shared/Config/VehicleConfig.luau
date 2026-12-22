@@ -2,7 +2,7 @@
 -- Vehicles. A vehicle makes you faster and plows the soft SNOW blocks in front of it as you drive (design doc:
 -- "vehicles plow snow and get you around faster, but they barely touch thick ice, so tools never become
 -- pointless"). Plowed snow breaks and drops its shards like any block. Start values: tune in playtests.
--- Only the Bicycle exists so far; the ATV, Snowplow and Steamroller follow in this milestone.
+-- The Snowplow's passenger seat and the Sleigh are not built yet.
 
 export type Vehicle = {
 	Id: string,
@@ -12,6 +12,7 @@ export type Vehicle = {
 	SpeedMultiplier: number, -- on the player's Move Speed while riding
 	PlowWidth: number, -- studs: the lane it clears, centred on the vehicle
 	PlowReach: number, -- studs in front of the vehicle that count
+	IceMeltPerSecond: number?, -- share of an ice block's max HP melted per second of contact (heated steamroller only)
 	Order: number,
 	Color: Color3, -- placeholder model colour
 }
@@ -34,6 +35,40 @@ VehicleConfig.Vehicles = {
 		PlowReach = 4,
 		Order = 1,
 		Color = Color3.fromRGB(220, 70, 60),
+	},
+	ATV = {
+		Id = "ATV",
+		DisplayName = "ATV",
+		Price = 60000,
+		UnlockZone = 2,
+		SpeedMultiplier = 1.9,
+		PlowWidth = 9,
+		PlowReach = 5,
+		Order = 2,
+		Color = Color3.fromRGB(70, 150, 70),
+	},
+	Snowplow = {
+		Id = "Snowplow",
+		DisplayName = "Snowplow",
+		Price = 3000000,
+		UnlockZone = 3,
+		SpeedMultiplier = 2.1,
+		PlowWidth = 16,
+		PlowReach = 6,
+		Order = 3,
+		Color = Color3.fromRGB(235, 170, 40),
+	},
+	Steamroller = {
+		Id = "Steamroller",
+		DisplayName = "Steamroller",
+		Price = 250000000,
+		UnlockZone = 4,
+		SpeedMultiplier = 2.2,
+		PlowWidth = 16,
+		PlowReach = 6,
+		IceMeltPerSecond = 0.6,
+		Order = 4,
+		Color = Color3.fromRGB(200, 90, 40),
 	},
 } :: { [string]: Vehicle }
 

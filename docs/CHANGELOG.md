@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.6 · 2026-12-22 · Milestone 6: ATV, Snowplow and Steamroller
+- **Added:** the ATV (Zone 2, 60K, lane 9), Snowplow (Zone 3, 3M, lane 16) and Steamroller (Zone 4, 250M, lane 16, also wears down ice). The Snowplow has no passenger seat yet.
+
 ## 0.6.5 · 2026-12-22 · Milestone 6: Bicycle and snow blocks
 - **Added:** snow blocks in every zone (35%, 30%, 20% and 10% of the blocks). They have 10% of an ice block's HP and drop a quarter of the shards. The Bicycle (Zone 1, 1,200 Meltwater) makes you 1.6x faster and the server plows every snow block in a 5-stud lane in front of it. Ice is never plowed. A Ride and Get off button sits under the Pets button.
 - **Changed:** egg values (found eggs, luck, paid-egg restriction) are now attributes on a `Player.EggData` folder, and vehicle values are on `Player.VehicleData`, because the Player's own attributes reached the 1024-byte limit.
