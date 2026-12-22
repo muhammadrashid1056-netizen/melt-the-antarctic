@@ -19,6 +19,9 @@
           "$path": "src/lobby/client"
         }
       }
+    },
+    "ReplicatedFirst": {
+      "$path": "src/shared/First"
     }
   }
 }

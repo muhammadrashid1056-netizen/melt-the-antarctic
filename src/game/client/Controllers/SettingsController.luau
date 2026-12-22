@@ -41,7 +41,7 @@ function SettingsController.Start()
 
 	local open = button(gui, "Settings", Color3.fromRGB(90, 100, 120))
 	open.Name = "Open"
-	HudLayout.Dock(open, 6)
+	HudLayout.AddToGroup("More", open, 2)
 
 	local panel = make("Frame", {
 		Name = "Panel",

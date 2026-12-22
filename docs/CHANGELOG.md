@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.13 · 2026-12-23 · Milestone 8: UI art pass
+- **Changed:** menu bar cut to Shop, Pets, Rewards, Quests plus Rides and More pop-ups; panels no longer cover the menu bar (menu hides on short screens while a panel is open).
+- **Added:** right-side offer tiles (next game pass, Boosts and packs).
+- **Changed:** one cartoon-and-snow UI style for all panels, buttons, text and cards (UiSkin), plus a new loading screen and teleport screen. Placeholder 3D models are not part of this change.
+
 ## 0.8.12 · 2026-12-23 · Milestone 8: mobile UI pass
 - **Changed:** HUD buttons no longer overlap on phones: one wrapping menu row, a fixed left stack, a tutorial panel that moves with the screen shape, and portrait support.
 

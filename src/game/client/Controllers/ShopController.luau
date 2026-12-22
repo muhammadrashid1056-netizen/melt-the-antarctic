@@ -528,6 +528,17 @@ local function buildInput(openButton: GuiButton)
 	end)
 end
 
+-- Opens the shop, on one of its tabs when given ("Upgrades", "Tools", "Refreeze" or "Store").
+function ShopController.Open(tab: string?)
+	if not panel then
+		return
+	end
+	if tab and lists[tab] then
+		activeTab = tab
+	end
+	setOpen(true)
+end
+
 function ShopController.Start()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "Shop"

@@ -130,12 +130,12 @@ function GrenadeController.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Grenade"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 1
+	gui.DisplayOrder = 0 -- under the panels (Shop and others are 1 or more)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local button = Instance.new("TextButton")
 	button.Name = "GrenadeButton"
-	HudLayout.PlaceLeft(button, 12 + 70 * 4, HudLayout.VehicleRowY) -- the fifth slot of the row VehicleController starts
+	HudLayout.PlaceLeft(button, 12, HudLayout.GrenadeRowY) -- under the deposit buttons
 	button.Size = UDim2.fromOffset(66, 44)
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.Font = Enum.Font.GothamBold

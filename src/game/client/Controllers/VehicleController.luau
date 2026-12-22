@@ -33,7 +33,7 @@ function VehicleController.Start()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Vehicles"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 1
+	gui.DisplayOrder = 0 -- under the panels (Shop and others are 1 or more)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local buyRemote = remotes:WaitForChild("BuyVehicle") :: RemoteFunction
@@ -45,13 +45,11 @@ function VehicleController.Start()
 	for index, vehicle in VehicleConfig.GetOrdered() do
 		local button = Instance.new("TextButton")
 		button.Name = "Vehicle_" .. vehicle.Id
-		HudLayout.PlaceLeft(button, 12 + 70 * (index - 1), HudLayout.VehicleRowY)
-		button.Size = UDim2.fromOffset(66, 44)
 		button.TextColor3 = Color3.new(1, 1, 1)
 		button.Font = Enum.Font.GothamBold
 		button.TextSize = 11
 		button.TextWrapped = true
-		button.Parent = gui
+		HudLayout.AddToGroup("Rides", button, index)
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 8)
 		corner.Parent = button

@@ -37,7 +37,7 @@ function CodesController.Start()
 		TextSize = 15,
 	}, gui)
 	round(open, 8)
-	HudLayout.Dock(open, 5)
+	HudLayout.AddToGroup("More", open, 1)
 
 	local panel = make("Frame", {
 		Name = "Panel",

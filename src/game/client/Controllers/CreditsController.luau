@@ -27,8 +27,7 @@ function CreditsController.Start()
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 11
 	button.Text = "Credits"
-	HudLayout.Dock(button, 7)
-	button.Parent = gui
+	HudLayout.AddToGroup("More", button, 3)
 	local buttonCorner = Instance.new("UICorner")
 	buttonCorner.CornerRadius = UDim.new(0, 6)
 	buttonCorner.Parent = button

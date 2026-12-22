@@ -42,7 +42,7 @@ local function build()
 	title.BackgroundTransparency = 1
 	title.Text = "TOP MELTERS\nrecent players, blocks melted"
 	title.TextColor3 = Color3.fromRGB(255, 215, 120)
-	title.Font = Enum.Font.GothamBold
+	title.Font = Enum.Font.FredokaOne
 	title.TextSize = 38
 	title.Parent = gui
 
@@ -53,7 +53,7 @@ local function build()
 		row.Size = UDim2.new(1, -48, 0, rowHeight)
 		row.BackgroundTransparency = 1
 		row.TextColor3 = Color3.new(1, 1, 1)
-		row.Font = Enum.Font.GothamMedium
+		row.Font = Enum.Font.FredokaOne
 		row.TextSize = 30
 		row.TextXAlignment = Enum.TextXAlignment.Left
 		row.Text = ""

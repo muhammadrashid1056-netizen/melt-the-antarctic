@@ -1,11 +1,17 @@
 --!strict
 -- HudLayout: where the always-on HUD buttons sit, so they never overlap on a small phone screen.
---   Menu bar: Shop, Pets, Rewards, Quests, Codes, Settings, Credits as small buttons along the bottom-left. When the row would
+--   Menu bar: Shop, Pets, Rewards, Quests plus two pop-up tiles along the bottom-left: "Rides" (the vehicle buttons) and "More"
+--   (Codes, Settings, Credits). A tile opens a small grid above the bar; tapping anything in it closes it again. When the bar would
 --   run into the touch melt and jump buttons (bottom right), it wraps to a second row above the first.
---   Left stack (under the HUD panel): vehicle row, then the deposit buttons. Constants here keep the controllers in step.
+--   Left stack (under the HUD panel): deposit buttons, then the grenade button. Constants here keep the controllers in step.
+--   The bar's height is published as the PlayerGui attribute BottomClear so centred panels (UiSkin) stop above it.
 -- A ModuleScript used by controllers; it is not started by Main.client.
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+
+local UiStyleConfig = require(ReplicatedStorage.Shared.Config.UiStyleConfig)
 
 local HudLayout = {}
 
@@ -13,14 +19,33 @@ HudLayout.MenuButtonSize = Vector2.new(58, 44)
 HudLayout.MenuGap = 4
 HudLayout.Margin = 8
 HudLayout.TouchReserve = 250 -- width kept free at the bottom right for the touch Melt and jump buttons
-HudLayout.VehicleRowY = 104
-HudLayout.DepositRowY = 154
+HudLayout.DepositRowY = 104
+HudLayout.GrenadeRowY = 154
+HudLayout.PopupGap = 4
+HudLayout.PopupPadding = 6
 HudLayout.PortraitTouchLift = 130 -- portrait touch: the menu sits above the Melt, jump and thumbstick area instead of beside it
 HudLayout.PortraitShift = 60 -- in portrait the zone melt bar sits under the HUD panel, so the left stack moves down
 
+-- The pop-up groups: slot is the tile's place in the menu bar, cols and cell shape the grid inside the pop-up.
+local GROUPS = {
+	Rides = { slot = 5, label = "Rides", cols = 2, cell = Vector2.new(92, 44), color = Color3.fromRGB(60, 150, 200) },
+	More = { slot = 6, label = "More", cols = 3, cell = Vector2.new(70, 44), color = Color3.fromRGB(120, 125, 150) },
+}
+type GroupConfig = { slot: number, label: string, cols: number, cell: Vector2, color: Color3 }
+type Group = { config: GroupConfig, tile: TextButton, popup: Frame, items: number }
+
 local docked: { [number]: GuiObject } = {}
 local leftStack: { { object: GuiObject, x: number, y: number } } = {}
+local groups: { [string]: Group } = {}
+local menuGui: ScreenGui? = nil
+local listeners: { () -> () } = {}
 local connected = false
+
+local function closeAll()
+	for _, group in groups do
+		group.popup.Visible = false
+	end
+end
 
 function HudLayout.IsPortrait(): boolean
 	local camera = workspace.CurrentCamera
@@ -67,6 +92,38 @@ local function layout()
 		object.Size = UDim2.fromOffset(HudLayout.MenuButtonSize.X, HudLayout.MenuButtonSize.Y)
 		object.Position = UDim2.new(0, HudLayout.Margin + column * pitchX, 1, -(HudLayout.Margin + lift + row * pitchY))
 	end
+	local rows = math.max(1, math.ceil(#slots / perRow))
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui then
+		playerGui:SetAttribute("BottomClear", HudLayout.Margin + lift + rows * pitchY + 4)
+	end
+	for _, group in groups do
+		local config = group.config
+		local position = table.find(slots, config.slot) or 1
+		local column = (position - 1) % perRow
+		local row = math.floor((position - 1) / perRow)
+		local cols = math.min(config.cols, math.max(1, group.items))
+		local popupRows = math.max(1, math.ceil(group.items / config.cols))
+		local pad = HudLayout.PopupPadding
+		local popupWidth = cols * config.cell.X + (cols - 1) * HudLayout.PopupGap + pad * 2
+		local popupHeight = popupRows * config.cell.Y + (popupRows - 1) * HudLayout.PopupGap + pad * 2
+		group.popup.Size = UDim2.fromOffset(popupWidth, popupHeight)
+		local maxX = math.max(HudLayout.Margin, camera.ViewportSize.X - popupWidth - HudLayout.Margin)
+		local x = math.clamp(HudLayout.Margin + column * pitchX, HudLayout.Margin, maxX)
+		group.popup.AnchorPoint = Vector2.new(0, 1)
+		group.popup.Position = UDim2.new(0, x, 1, -(HudLayout.Margin + lift + row * pitchY + HudLayout.MenuButtonSize.Y + 6))
+	end
+	-- On a short screen the bar steps aside while a panel is open (UiSkin sets PanelOpen), so the panel can use the whole height.
+	local hidden = camera.ViewportSize.Y < 420 and playerGui ~= nil and playerGui:GetAttribute("PanelOpen") == true
+	for _, object in docked do
+		object.Visible = not hidden
+	end
+	if hidden then
+		closeAll()
+	end
+	for _, listener in listeners do
+		listener()
+	end
 end
 
 local function connect()
@@ -79,21 +136,119 @@ local function connect()
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui then
+		playerGui:GetAttributeChangedSignal("PanelOpen"):Connect(layout)
+	end
 end
 
--- Puts an object in the left stack: x from the left, y is one of VehicleRowY or DepositRowY (moved down in portrait).
+-- How much of the right edge the touch Melt and jump buttons use (0 with a mouse, or in portrait).
+function HudLayout.RightInset(): number
+	return if usingTouch() and not HudLayout.IsPortrait() then HudLayout.TouchReserve else 0
+end
+
+-- Calls fn now and every time the layout is recalculated (screen size or input type changed).
+function HudLayout.OnLayout(fn: () -> ())
+	table.insert(listeners, fn)
+	connect()
+	fn()
+end
+
+-- Puts an object in the left stack: x from the left, y is DepositRowY or GrenadeRowY (moved down in portrait).
 function HudLayout.PlaceLeft(object: GuiObject, x: number, y: number)
 	table.insert(leftStack, { object = object, x = x, y = y })
 	connect()
 	layout()
 end
 
--- Puts a button in the menu bar. slot decides the order (1 = leftmost).
-function HudLayout.Dock(object: GuiObject, slot: number)
+-- Puts a button in the menu bar. slot decides the order (1 = leftmost). Pressing it closes any open pop-up.
+function HudLayout.Dock(object: GuiObject, slot: number, keepPopups: boolean?)
 	docked[slot] = object
 	if object:IsA("TextButton") then
 		object.TextSize = 12
 		object.TextWrapped = true
+		if not keepPopups then
+			object.Activated:Connect(closeAll)
+		end
+	end
+	connect()
+	layout()
+end
+
+local function ensureGroup(name: string): Group
+	local existing = groups[name]
+	if existing then
+		return existing
+	end
+	local config: GroupConfig = GROUPS[name]
+	if not menuGui then
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "HudMenus"
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 0 -- under the panels, like the rest of the HUD
+		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		menuGui = gui
+	end
+	local gui = menuGui :: ScreenGui
+
+	local tile = Instance.new("TextButton")
+	tile.Name = "Menu_" .. name
+	tile.Text = config.label
+	tile.BackgroundColor3 = config.color
+	tile.TextColor3 = Color3.new(1, 1, 1)
+	tile.Font = Enum.Font.FredokaOne
+	tile.Parent = gui
+
+	local popup = Instance.new("Frame")
+	popup.Name = "MenuPopup_" .. name
+	popup.BackgroundColor3 = UiStyleConfig.Navy
+	popup.Visible = false
+	popup.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, UiStyleConfig.PanelCorner)
+	corner.Parent = popup
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = UiStyleConfig.Outline
+	stroke.Thickness = UiStyleConfig.PanelStroke
+	stroke.Parent = popup
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, HudLayout.PopupPadding)
+	padding.PaddingBottom = UDim.new(0, HudLayout.PopupPadding)
+	padding.PaddingLeft = UDim.new(0, HudLayout.PopupPadding)
+	padding.PaddingRight = UDim.new(0, HudLayout.PopupPadding)
+	padding.Parent = popup
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(config.cell.X, config.cell.Y)
+	grid.CellPadding = UDim2.fromOffset(HudLayout.PopupGap, HudLayout.PopupGap)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.FillDirectionMaxCells = config.cols
+	grid.Parent = popup
+
+	local group: Group = { config = config, tile = tile, popup = popup, items = 0 }
+	groups[name] = group
+	tile.Activated:Connect(function()
+		local open = not popup.Visible
+		closeAll()
+		popup.Visible = open
+	end)
+	HudLayout.Dock(tile, config.slot, true)
+	return group
+end
+
+-- Moves a button into a pop-up grid ("Rides" or "More"). order is its place in the grid. Pressing it closes the pop-up.
+function HudLayout.AddToGroup(groupName: string, object: GuiObject, order: number)
+	local group = ensureGroup(groupName)
+	group.items += 1
+	object.LayoutOrder = order
+	object.AnchorPoint = Vector2.zero
+	if object:IsA("TextButton") then
+		object.TextSize = 14
+		object.TextWrapped = true
+	end
+	object.Parent = group.popup
+	if object:IsA("TextButton") then
+		object.Activated:Connect(closeAll)
 	end
 	connect()
 	layout()

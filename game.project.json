@@ -19,6 +19,9 @@
           "$path": "src/game/client"
         }
       }
+    },
+    "ReplicatedFirst": {
+      "$path": "src/shared/First"
     }
   }
 }
