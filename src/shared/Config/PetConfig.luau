@@ -29,6 +29,12 @@ PetConfig.GoldenMultiplier = 2 -- a Golden pet melts at 2x (5 copies of one pet 
 PetConfig.MergeCount = 5
 PetConfig.ActionCooldown = 0.2 -- seconds between a player's pet actions (server-checked)
 
+-- Auto-melt: every AutoMeltTick seconds the server lets each equipped pet chip the nearest ice blocks within
+-- AutoMeltRange studs of its owner (measured to the block's nearest face), for power x tick HP.
+PetConfig.AutoMeltRange = 26
+PetConfig.AutoMeltTick = 0.5
+PetConfig.HitEventsPerTick = 64 -- most hit effects sent to clients per tick, server-wide
+
 -- Weakest first. A species' range is MinRarity to MaxRarity.
 PetConfig.Rarities = {
 	{ Id = "Common", Multiplier = 1, Color = Color3.fromRGB(190, 200, 210) },

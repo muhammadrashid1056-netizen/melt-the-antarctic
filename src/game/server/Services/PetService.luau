@@ -6,6 +6,12 @@
 --   UnequipPet(petId)  unequips an equipped pet
 -- Replicated for the pets panel: a Folder "Pets" under the Player (one child per pet, see publish) and the
 -- Player attributes PetSlots, PetCount and PetsEquipped.
+-- Auto-melt: a loop every PetConfig.AutoMeltTick seconds lets each player's equipped pets chip the nearest ice
+-- blocks within PetConfig.AutoMeltRange of the player, through IceService.DamageBlock (so breaking, drops and
+-- the melt bar work exactly as for a tool). Pets only work in zones the player has unlocked. Clients show the
+-- pets themselves (PetsWorldController); the PetHit event (a batch of {ownerUserId, petId, x, y, z}) tells them
+-- which block each pet just hit.
+--
 -- API for other services: Grant, GetEquipped, GetSlots. Pets are saved in data.Pets and data.EquippedPets.
 
 local Players = game:GetService("Players")
@@ -13,7 +19,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local DataService = require(script.Parent.DataService)
+local IceService = require(script.Parent.IceService)
+local ZoneAccessService = require(script.Parent.ZoneAccessService)
+local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 type PlayerData = DataConfig.PlayerData
@@ -22,6 +32,7 @@ type Pet = DataConfig.Pet
 local PetService = {}
 
 local lastAction: { [Player]: number } = {}
+local hitRemote: RemoteEvent
 
 local function slotsFor(_data: PlayerData): number
 	return PetConfig.GetSlots(0) -- slot upgrades and the game pass add to this later
@@ -207,7 +218,72 @@ function PetService.GetSlots(player: Player): number
 	return if data then slotsFor(data) else PetConfig.BaseSlots
 end
 
+-- Auto-melt -----------------------------------------------------------------
+
+type Candidate = { Block: BasePart, Distance: number }
+
+local function nearbyBlocks(player: Player, root: BasePart, limit: number): { Candidate }
+	local found: { Candidate } = {}
+	local range = PetConfig.AutoMeltRange
+	local position = root.Position
+	for zoneId, zone in ZoneConfig.Zones do
+		if ZoneAccessService.IsUnlocked(player, zoneId) then
+			local min, max = ZoneService.GetFieldBounds(zoneId)
+			local near = position.X >= min.X - range
+				and position.X <= max.X + range
+				and position.Z >= min.Z - range
+				and position.Z <= max.Z + range
+			local ice = if near then ZoneService.GetIceFolder(zoneId) else nil
+			if ice then
+				local half = zone.BlockSize / 2
+				for _, block in ice:GetChildren() do
+					if block:IsA("BasePart") then
+						local distance = (block.Position - position).Magnitude - half
+						if distance <= range then
+							table.insert(found, { Block = block, Distance = distance })
+						end
+					end
+				end
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.Distance < b.Distance
+	end)
+	while #found > limit do
+		table.remove(found)
+	end
+	return found
+end
+
+local function autoMeltTick()
+	local events: { { any } } = {}
+	for _, player in Players:GetPlayers() do
+		local data = readyData(player)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if data and #data.EquippedPets > 0 and root and root:IsA("BasePart") and player.Presence == Enum.PlayerPresence.Connected then
+			local pets = PetService.GetEquipped(player)
+			local targets = nearbyBlocks(player, root, #pets)
+			if #targets > 0 then
+				for index, pet in pets do
+					local target = targets[(index - 1) % #targets + 1].Block
+					local damage = PetConfig.GetPower(pet.Species, pet.Rarity, pet.Golden) * PetConfig.AutoMeltTick
+					local position = target.Position
+					if target.Parent and IceService.DamageBlock(player, target, damage) and #events < PetConfig.HitEventsPerTick then
+						table.insert(events, { player.UserId, pet.Id, position.X, position.Y, position.Z })
+					end
+				end
+			end
+		end
+	end
+	if #events > 0 then
+		hitRemote:FireAllClients(events)
+	end
+end
+
 function PetService.Start()
+	hitRemote = Remotes.Event("PetHit")
 	Remotes.Function("EquipPet").OnServerInvoke = onEquip
 	Remotes.Function("UnequipPet").OnServerInvoke = onUnequip
 
@@ -218,6 +294,13 @@ function PetService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastAction[player] = nil
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(PetConfig.AutoMeltTick)
+			autoMeltTick()
+		end
 	end)
 end
 

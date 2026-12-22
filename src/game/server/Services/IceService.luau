@@ -160,6 +160,31 @@ local function onMeltBlock(player: Player, block: unknown)
 	end
 end
 
+-- Damages a live ice block for a player without a tool hit (pets use this). The caller has already checked
+-- range; we check that the block is real, alive and in a zone the player has unlocked (silently, no banner).
+-- Returns true if the block took damage. A block that reaches 0 breaks and counts for the player exactly
+-- like a tool kill: stats, melt bar and drops.
+function IceService.DamageBlock(player: Player, block: BasePart, damage: number): boolean
+	if damage <= 0 or damage ~= damage or not DataService.IsReady(player) then
+		return false
+	end
+	local zoneId = getZoneOfBlock(block)
+	if not zoneId or not ZoneAccessService.IsUnlocked(player, zoneId) then
+		return false
+	end
+	local hp = block:GetAttribute("Hp")
+	if type(hp) ~= "number" or hp <= 0 then
+		return false
+	end
+	local newHp = math.max(hp - damage, 0)
+	if newHp <= 0 then
+		breakBlock(player, block, zoneId)
+	else
+		block:SetAttribute("Hp", newHp)
+	end
+	return true
+end
+
 -- Public API ----------------------------------------------------------------
 
 -- callback(player, block) runs after a player breaks a block. ShardService uses this for drops.

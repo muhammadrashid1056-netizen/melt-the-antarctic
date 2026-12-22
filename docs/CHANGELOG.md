@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.5.2 · 2026-12-22 · Milestone 5: pet models and auto-melt
+- **Added:** equipped pets follow you as placeholder models and melt nearby ice on the server (nearest blocks within 26 studs, power per rarity and Golden). Their hits break blocks, drop shards and count for the owner exactly like the tool.
+- **Added:** `IceService.DamageBlock`, the `PetHit` event for hit effects, and `PetsWorldController`.
+- **Note:** pets can out-melt the tool right now; the egg and balance work will tune it.
+
 ## 0.5.1 · 2026-12-22 · Milestone 5: pets, save data and equip slots
 - **Added:** `PetConfig` (5 rarities, the first 4 pets, 3 equip slots, Golden 2x), pets in the save, `PetService` with Equip and Unequip remotes, and a Pets button and panel.
 - **Design:** a pet's rarity is rolled per pet inside its species' range.
