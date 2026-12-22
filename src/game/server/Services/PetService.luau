@@ -177,6 +177,80 @@ local function onUnequip(player: Player, petId: unknown): (boolean, string?)
 	return true, nil
 end
 
+-- Merging: PetConfig.MergeCount (5) pets of the same species AND rarity, none Golden, become one Golden pet
+-- of that species and rarity (melts at GoldenMultiplier). Pets that are not equipped are used first; if an
+-- equipped pet has to be used, the Golden takes its slot. The merge is saved straight away.
+local function onMerge(player: Player, speciesId: unknown, rarity: unknown): (boolean, string?, number?)
+	if type(speciesId) ~= "string" or type(rarity) ~= "number" or rarity ~= math.floor(rarity) then
+		return false, "Unknown pet"
+	end
+	if not PetConfig.Species[speciesId] or not PetConfig.IsValidRarity(speciesId, rarity) then
+		return false, "Unknown pet"
+	end
+	if throttled(player) then
+		return false, "Too fast"
+	end
+	local data = readyData(player)
+	if not data then
+		return false, "Still loading"
+	end
+
+	local matches: { Pet } = {}
+	for _, pet in data.Pets do
+		if pet.Species == speciesId and pet.Rarity == rarity and not pet.Golden then
+			table.insert(matches, pet)
+		end
+	end
+	local need = PetConfig.MergeCount
+	if #matches < need then
+		return false, `You need {need} of the same pet to merge`
+	end
+	-- Not equipped first, then equipped; oldest first within each.
+	table.sort(matches, function(a, b)
+		local ea, eb = isEquipped(data, a.Id) ~= nil, isEquipped(data, b.Id) ~= nil
+		if ea ~= eb then
+			return eb
+		end
+		return a.Id < b.Id
+	end)
+
+	local used: { [number]: boolean } = {}
+	local inheritedSlot: number? = nil -- position in EquippedPets the Golden takes over
+	for index = 1, need do
+		local id = matches[index].Id
+		used[id] = true
+		local slot = isEquipped(data, id)
+		if slot and (inheritedSlot == nil or slot < inheritedSlot) then
+			inheritedSlot = slot
+		end
+	end
+
+	local kept: { Pet } = {}
+	for _, pet in data.Pets do
+		if not used[pet.Id] then
+			table.insert(kept, pet)
+		end
+	end
+	local golden: Pet = { Id = data.NextPetId, Species = speciesId, Rarity = rarity, Golden = true }
+	data.NextPetId += 1
+	table.insert(kept, golden)
+	data.Pets = kept
+
+	local equipped: { number } = {}
+	for position, id in data.EquippedPets do
+		if position == inheritedSlot then
+			table.insert(equipped, golden.Id)
+		elseif not used[id] then
+			table.insert(equipped, id)
+		end
+	end
+	data.EquippedPets = equipped
+
+	publish(player, data)
+	task.spawn(DataService.SaveNow, player)
+	return true, nil, golden.Id
+end
+
 -- Public API ----------------------------------------------------------------
 
 -- Adds a pet to the player's collection. Returns the pet, or nil and why (full, bad species or rarity).
@@ -286,6 +360,7 @@ function PetService.Start()
 	hitRemote = Remotes.Event("PetHit")
 	Remotes.Function("EquipPet").OnServerInvoke = onEquip
 	Remotes.Function("UnequipPet").OnServerInvoke = onUnequip
+	Remotes.Function("MergePets").OnServerInvoke = onMerge
 
 	DataService.OnPlayerReady(function(player, data)
 		sanitize(data)

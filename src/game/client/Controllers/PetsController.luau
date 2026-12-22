@@ -65,6 +65,18 @@ local function readOwned(): ({ OwnedPet }, { [number]: number })
 	return list, slotOf
 end
 
+local function mergeCall(species: string, rarity: number)
+	task.spawn(function()
+		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MergePets") :: RemoteFunction
+		local ok, why = remote:InvokeServer(species, rarity)
+		if ok then
+			NotificationController.Show("Merged into a Golden pet! It melts at 2x.")
+		elseif type(why) == "string" then
+			NotificationController.Show(why)
+		end
+	end)
+end
+
 local function call(remoteName: string, petId: number)
 	task.spawn(function()
 		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(remoteName) :: RemoteFunction
@@ -136,7 +148,7 @@ function PetsController.Start()
 	}, panel)
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	local empty = make("TextLabel", {
-		Text = "No pets yet. Eggs will give you pets.",
+		Text = "No pets yet. Thaw eggs at a Thaw Station to get pets. Merge 5 of the same pet into a Golden one.",
 		Size = UDim2.new(1, 0, 0, 60),
 		BackgroundTransparency = 1,
 		TextColor3 = Color3.fromRGB(170, 180, 195),
@@ -161,6 +173,67 @@ function PetsController.Start()
 		local slots = (player:GetAttribute("PetSlots") :: number?) or PetConfig.BaseSlots
 		summary.Text = `Equipped {equippedCount}/{slots}  ·  Owned {#owned}`
 		empty.Visible = #owned == 0
+
+		-- Groups of the same species and rarity (not Golden) that have enough to merge.
+		local groups: { [string]: { Species: string, Rarity: number, Count: number } } = {}
+		for _, pet in owned do
+			if not pet.Golden then
+				local key = `{pet.Species}:{pet.Rarity}`
+				local group = groups[key]
+				if group then
+					group.Count += 1
+				else
+					groups[key] = { Species = pet.Species, Rarity = pet.Rarity, Count = 1 }
+				end
+			end
+		end
+		local mergeable = {}
+		for _, group in groups do
+			if group.Count >= PetConfig.MergeCount then
+				table.insert(mergeable, group)
+			end
+		end
+		table.sort(mergeable, function(a, b)
+			if a.Rarity ~= b.Rarity then
+				return a.Rarity > b.Rarity
+			end
+			return a.Species < b.Species
+		end)
+		for index, group in mergeable do
+			local species = PetConfig.Get(group.Species)
+			local rarity = PetConfig.GetRarity(group.Rarity)
+			local row = make("Frame", { Size = UDim2.new(1, -8, 0, 56), BackgroundColor3 = Color3.fromRGB(70, 60, 30), LayoutOrder = index - 1000 }, list)
+			make("UICorner", { CornerRadius = UDim.new(0, 8) }, row)
+			make("TextLabel", {
+				Text = `Merge {PetConfig.MergeCount} {species.DisplayName} ({if rarity then rarity.Id else "?"})`,
+				Position = UDim2.fromOffset(12, 4),
+				Size = UDim2.new(1, -120, 0, 24),
+				BackgroundTransparency = 1,
+				TextColor3 = Color3.fromRGB(255, 210, 80),
+				Font = Enum.Font.GothamBold,
+				TextSize = 15,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, row)
+			make("TextLabel", {
+				Text = `You have {group.Count}. Makes 1 Golden that melts at {PetConfig.GoldenMultiplier}x`,
+				Position = UDim2.fromOffset(12, 28),
+				Size = UDim2.new(1, -120, 0, 22),
+				BackgroundTransparency = 1,
+				TextColor3 = Color3.fromRGB(230, 220, 170),
+				Font = Enum.Font.Gotham,
+				TextSize = 13,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, row)
+			local mergeButton = button(row, "Merge", Color3.fromRGB(200, 150, 40))
+			mergeButton.AnchorPoint = Vector2.new(1, 0.5)
+			mergeButton.Position = UDim2.new(1, -8, 0.5, 0)
+			mergeButton.Size = UDim2.fromOffset(88, 38)
+			mergeButton.Activated:Connect(function()
+				mergeCall(group.Species, group.Rarity)
+			end)
+		end
 
 		table.sort(owned, function(a, b)
 			local ea, eb = slotOf[a.Id] ~= nil, slotOf[b.Id] ~= nil

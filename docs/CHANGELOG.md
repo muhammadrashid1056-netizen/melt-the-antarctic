@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.5.5 · 2026-12-22 · Milestone 5: merging
+- **Added:** merge 5 of the same pet (same species and rarity, not Golden) into one Golden pet that melts at 2x. A Merge row appears at the top of the Pets panel when you have enough. The server picks unequipped pets first and keeps the Golden in an equipped slot if one was used.
+
 ## 0.5.4 · 2026-12-22 · Milestone 5: paid-egg policy check
 - **Added:** a per-player PolicyService lookup for paid random items (`PaidEggsRestricted`, `EggService.CanSellPaidEggs`). Failure counts as restricted. Eggs are still Meltwater only, so nothing changes for players yet.
 
