@@ -17,7 +17,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 ### Tasks
 - [x] Zone 3 (Ice Lakes) and Zone 4 (Glacier Fields): config-driven placeholder zones with gates, base deposits, Thaw Stations, eggs and the Zone 3 and 4 pets (Seal Pup, Baby Sabertooth, Baby Mammoth)
 - [ ] Real zone art from Creator Store models for zones 2 to 4, and zone hazards
-- [ ] Tools: Solar Lens and Flamethrower are built (see the session log); Plasma Drill and Lava Cannon too; still to do: Thermite grenades (needs a throw input)
+- [x] Tools: Solar Lens, Flamethrower, Plasma Drill, Lava Cannon and Thermite grenades are built (see the session log)
 - [x] Vehicles: Bicycle, ATV, Snowplow and Steamroller are built (snow blocks, ride buttons, plowing). The Snowplow's passenger seat is not built.
 - [x] Balance pass for zones 3 and 4 (tool damage against 800 and 7,200 HP blocks, gate prices, pets against tools) (a model, not a timed play; the real timing is in the deferred playtest)
 - [ ] Playtest: reach Zone 4, use a vehicle and a new tool; phone check
@@ -57,6 +57,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 - 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
+- 2026-12-22 · Milestone 6: Thermite grenade. Bought once for 400K in Zone 3; G, gamepad X or the on-screen button throws it. The server blasts every block within 14 studs for 50% of its max HP, 8 s cooldown. The vehicle and Thermite buttons now sit in one row under the Backpack panel so they fit on screen. Not tested: a phone touch tap, a gamepad.
 - 2026-12-22 · Milestone 6: ATV, Snowplow and Steamroller added as config entries (60K, 3M, 250M Meltwater; lanes 9, 16 and 16 studs). The Steamroller also wears ice down (60% of max HP per second of contact). Tested the Steamroller in Zone 4; the ATV and Snowplow share the same code but were not driven. Four buttons in a column may overflow on a phone.
 - 2026-12-22 · Milestone 6: Bicycle and snow blocks. Zones now have soft snow blocks (10% HP, a quarter of the shards); the Bicycle (1,200 Meltwater, 1.6x speed) plows snow in a 5-stud lane and leaves ice alone. Egg values moved to a Player.EggData folder because the Player's attributes hit the 1024-byte limit.
 - 2026-12-20 · Planning done (game design document). Project scaffold created.

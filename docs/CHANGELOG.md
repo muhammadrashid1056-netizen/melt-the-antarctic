@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.6.7 · 2026-12-22 · Milestone 6: Thermite grenade
+- **Added:** the Thermite grenade (Zone 3, 400K Meltwater, bought once). Throw with G, gamepad X or its button; 8 second cooldown; the server damages every block within 14 studs for half its max HP. Placeholder arc and blast effect.
+- **Changed:** the vehicle buttons moved to a row under the Backpack panel, with the Thermite button as the fifth.
+
 ## 0.6.6 · 2026-12-22 · Milestone 6: ATV, Snowplow and Steamroller
 - **Added:** the ATV (Zone 2, 60K, lane 9), Snowplow (Zone 3, 3M, lane 16) and Steamroller (Zone 4, 250M, lane 16, also wears down ice). The Snowplow has no passenger seat yet.
 

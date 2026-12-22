@@ -1,5 +1,5 @@
 --!strict
--- VehicleController: one button per vehicle on the left edge, under the Pets button (placeholder looks; the art
+-- VehicleController: one button per vehicle in a row under the Backpack panel (the Grenade button is the fifth in the row) (placeholder looks; the art
 -- pass is milestone 8; the shop gets a Vehicles tab then).
 --   Not owned: "<Name> <price>" buys it (the server checks the zone, the price and the Meltwater).
 --   Owned: "Ride <Name>" mounts it, "Get off" dismounts.
@@ -43,12 +43,11 @@ function VehicleController.Start()
 	for index, vehicle in VehicleConfig.GetOrdered() do
 		local button = Instance.new("TextButton")
 		button.Name = "Vehicle_" .. vehicle.Id
-		button.AnchorPoint = Vector2.new(0, 0.5)
-		button.Position = UDim2.new(0, 12, 0.5, 166 + 54 * index)
-		button.Size = UDim2.fromOffset(96, 44)
+		button.Position = UDim2.fromOffset(12 + 70 * (index - 1), 152)
+		button.Size = UDim2.fromOffset(66, 44)
 		button.TextColor3 = Color3.new(1, 1, 1)
 		button.Font = Enum.Font.GothamBold
-		button.TextSize = 13
+		button.TextSize = 11
 		button.TextWrapped = true
 		button.Parent = gui
 		local corner = Instance.new("UICorner")

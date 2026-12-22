@@ -22,6 +22,7 @@ export type PlayerData = {
 	NextPetId: number,
 	Eggs: { [string]: number }, -- egg id -> found eggs held (see EggOdds)
 	Vehicles: { [string]: boolean }, -- vehicle id -> owned (see VehicleConfig)
+	Gadgets: { [string]: boolean }, -- gadget id -> owned (see GrenadeConfig)
 	HighestZone: number, -- the furthest zone unlocked (1 = only Zone 1)
 	Refreezes: number,
 	Stats: {
@@ -64,6 +65,7 @@ DataConfig.Template = {
 	NextPetId = 1,
 	Eggs = {},
 	Vehicles = {},
+	Gadgets = {},
 	HighestZone = 1,
 	Refreezes = 0,
 	Stats = {
