@@ -6,6 +6,11 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.3.7 · 2026-12-22 · Milestone 3: Refreeze
+- **Added:** RefreezeService and a Refreeze tab in the shop. After unlocking Zone 2 you can refreeze: Meltwater, tools and zone unlocks reset, upgrades are kept, and every refreeze adds +50% to sell value for good. It takes two steps (Refreeze, then Confirm refreeze); the server checks both and the confirm expires after 15 seconds.
+- **Added:** `ToolService.Reset` and `ZoneAccessService.Reset`.
+- **Design:** Backpack contents are kept through a refreeze.
+
 ## 0.3.6 · 2026-12-21 · Milestone 3: Zone 2 and the gate
 - **Added:** Zone 2, Frozen Forest, in `ZoneConfig` (16×16 blocks, 90 HP, 9 BlueIce shards per block, sell multiplier 6) with its own base deposit. Its ice field is built at server start like Zone 1.
 - **Added:** ZoneAccessService. The save now has `HighestZone`. A placeholder gate at the edge of Zone 2 unlocks it for 2,500 Meltwater (hold E at the pedestal); the server checks the price and saves at once. Melting in a locked zone is refused with a banner. Tools use `HighestZone` for their unlock zone.

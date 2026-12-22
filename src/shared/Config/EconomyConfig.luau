@@ -6,6 +6,11 @@ local EconomyConfig = {}
 
 EconomyConfig.RefreezeSellBonus = 0.5 -- each refreeze adds +50% sell value, permanently
 
+-- Refreeze (rebirth): resets Meltwater, tools and zone unlocks (upgrades are kept) for a permanent
+-- sell boost. The server asks for a confirm within RefreezeConfirmWindow seconds of the request.
+EconomyConfig.RefreezeMinZone = 2 -- the highest zone you must have unlocked to refreeze
+EconomyConfig.RefreezeConfirmWindow = 15
+
 -- Deposits
 EconomyConfig.DepositRadius = 7 -- studs from the pad's centre (flat distance) that count as on it
 EconomyConfig.DepositHeight = 8 -- studs above the pad that still count

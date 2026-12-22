@@ -1,6 +1,6 @@
 --!strict
 -- ShopController: the shop screen (placeholder looks; the art pass is milestone 8).
---   A "Shop" button on the left edge and the B key open it; two tabs: Upgrades and Tools.
+--   A "Shop" button on the left edge and the B key open it; three tabs: Upgrades, Tools and Refreeze.
 --   Upgrades: level, current -> next value, price.   Tools: buy, level up (price), equip.
 -- Reads replicated player attributes only (Meltwater, Upgrade_<Id>, ToolLevel_<Id>, EquippedTool,
 -- OwnedTools). Purchases go through the BuyUpgrade, BuyTool and LevelUpTool remotes; the server
@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local NotificationController = require(script.Parent.NotificationController)
@@ -36,6 +37,7 @@ local tabButtons: { [string]: TextButton } = {}
 local lists: { [string]: ScrollingFrame } = {}
 local activeTab = "Upgrades"
 local refreshPending = false
+local requestRefresh: () -> () -- defined below, after refresh
 
 local rowUpdaters: { () -> () } = {}
 
@@ -202,6 +204,79 @@ local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
 	end)
 end
 
+-- The Refreeze tab: what it does, the sell boost now and after, and a two-step button
+-- ("Refreeze" then "Confirm refreeze"). The server runs the same two steps and checks them.
+local function buildRefreezeRow(list: ScrollingFrame)
+	local row = makeRow(list, 1, 230)
+	local info = text(row, "Info", UDim2.new(1, -20, 0, 130), UDim2.fromOffset(10, 8), 15, Color3.new(1, 1, 1))
+	info.TextWrapped = true
+	info.TextYAlignment = Enum.TextYAlignment.Top
+	info.TextTruncate = Enum.TextTruncate.None
+	local go = button(row, "Go", UDim2.new(1, -20, 0, 52), UDim2.new(0, 10, 1, -62))
+	go.TextSize = 17
+
+	local confirming = false
+	local requestId = 0
+
+	local function minZone(): number
+		return EconomyConfig.RefreezeMinZone
+	end
+
+	local function setConfirming(on: boolean)
+		confirming = on
+		requestId += 1
+		if on then
+			local mine = requestId
+			-- The server's confirm window; drop back to the first step when it runs out.
+			task.delay(EconomyConfig.RefreezeConfirmWindow, function()
+				if confirming and requestId == mine then
+					setConfirming(false)
+					requestRefresh()
+				end
+			end)
+		end
+	end
+
+	go.Activated:Connect(function()
+		task.spawn(function()
+			local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Refreeze") :: RemoteFunction
+			local ok, message = remote:InvokeServer(if confirming then "confirm" else "request")
+			if not ok then
+				setConfirming(false)
+				if type(message) == "string" then
+					NotificationController.Show(message)
+				end
+			elseif confirming then
+				setConfirming(false)
+				if type(message) == "string" then
+					NotificationController.Show(message, 4)
+				end
+			else
+				setConfirming(true)
+			end
+			requestRefresh()
+		end)
+	end)
+
+	table.insert(rowUpdaters, function()
+		local count = attrNumber("Refreezes", 0)
+		local highest = attrNumber("HighestZone", 1)
+		local nowBoost = EconomyConfig.GetSellBoost(count)
+		local nextBoost = EconomyConfig.GetSellBoost(count + 1)
+		info.Text = `Refreeze resets your Meltwater, tools and zone unlocks. You keep your upgrades and gain a permanent sell boost.\n\nRefreezes: {count}\nSell boost: x{trimmed(nowBoost)}  >  x{trimmed(nextBoost)}`
+		if highest < minZone() then
+			go.Text = `Unlock zone {minZone()} first`
+			go.BackgroundColor3 = DISABLED_COLOR
+		elseif confirming then
+			go.Text = "Confirm refreeze"
+			go.BackgroundColor3 = Color3.fromRGB(200, 70, 60)
+		else
+			go.Text = "Refreeze"
+			go.BackgroundColor3 = BUY_COLOR
+		end
+	end)
+end
+
 local function refresh()
 	for _, update in rowUpdaters do
 		update()
@@ -213,7 +288,7 @@ local function refresh()
 end
 
 -- Coalesces bursts of attribute changes into one refresh, and only while the shop is open.
-local function requestRefresh()
+function requestRefresh()
 	if refreshPending or not panel.Visible then
 		return
 	end
@@ -330,8 +405,8 @@ function ShopController.Start()
 	end)
 
 	-- Tabs
-	for i, name in { "Upgrades", "Tools" } do
-		local tab = button(panel, name .. "Tab", UDim2.new(0.5, -4, 0, 34), UDim2.new((i - 1) * 0.5, if i == 1 then 0 else 4, 0, 54))
+	for i, name in { "Upgrades", "Tools", "Refreeze" } do
+		local tab = button(panel, name .. "Tab", UDim2.new(1 / 3, -6, 0, 34), UDim2.new((i - 1) / 3, if i == 1 then 0 else 4 * (i - 1), 0, 54))
 		tab.Text = name
 		tab.TextSize = 17
 		tab.Activated:Connect(function()
@@ -362,6 +437,8 @@ function ShopController.Start()
 	for _, tool in tools do
 		buildToolRow(lists.Tools, tool)
 	end
+
+	buildRefreezeRow(lists.Refreeze)
 
 	table.insert(rowUpdaters, function()
 		wallet.Text = `Meltwater: {Format.Short(meltwater())}`

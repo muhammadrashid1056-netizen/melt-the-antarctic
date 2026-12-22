@@ -237,6 +237,17 @@ end
 
 -- Public API ----------------------------------------------------------------
 
+-- Back to the starting tool at level 1 (used by Refreeze).
+function ToolService.Reset(player: Player)
+	local data = DataService.GetData(player)
+	if not data then
+		return
+	end
+	data.Tools.Levels = { [ToolConfig.StartingTool] = 1 }
+	data.Tools.Equipped = ToolConfig.StartingTool
+	publish(player, data)
+end
+
 -- The tool the player is holding, or nil before their data loads.
 function ToolService.GetEquipped(player: Player): string?
 	local data = DataService.GetData(player)

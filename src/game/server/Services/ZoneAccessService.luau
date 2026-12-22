@@ -125,6 +125,15 @@ function ZoneAccessService.GetHighestZone(player: Player): number
 	return getHighest(player)
 end
 
+-- Locks every zone but the first again (used by Refreeze).
+function ZoneAccessService.Reset(player: Player)
+	local data = DataService.GetData(player)
+	if data then
+		data.HighestZone = 1
+		player:SetAttribute("HighestZone", 1)
+	end
+end
+
 function ZoneAccessService.IsUnlocked(player: Player, zoneId: number): boolean
 	return getHighest(player) >= zoneId
 end
