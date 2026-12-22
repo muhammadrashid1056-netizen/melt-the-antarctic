@@ -135,6 +135,11 @@ local function onClaimPlaytime(player: Player, index: unknown): (boolean, string
 	return true, `Playtime gift: {math.floor(meltwater)} Meltwater!`
 end
 
+-- The current UTC day number (moved by the Studio clock shift). Other services use it so one debug shift moves everything.
+function DailyRewardService.Today(): number
+	return today()
+end
+
 -- Studio only (DebugService): move the clock or the visit time to try the rewards.
 function DailyRewardService.DebugShiftDays(days: number)
 	dayOffset += days

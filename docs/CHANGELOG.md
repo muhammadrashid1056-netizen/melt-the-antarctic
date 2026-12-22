@@ -6,6 +6,9 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.7 · 2026-12-23 · Milestone 8: quests
+- **Added:** 3 daily and 2 weekly quests (melt, sell, earn, events, eggs) with Meltwater rewards, a Quests button and panel. Saves gain `Quests` and two new stats.
+
 ## 0.8.6 · 2026-12-23 · Milestone 8: daily rewards
 - **Added:** a daily login streak (7-day cycle, VIP doubles it, day 7 adds a boost) and playtime gifts every few minutes, with a Rewards button and panel. Saves gain a `Daily` field.
 

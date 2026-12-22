@@ -12,8 +12,10 @@ local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
 local InventoryService = require(script.Parent.InventoryService)
 local MonetizationService = require(script.Parent.MonetizationService)
+local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local DailyRewardService = require(script.Parent.DailyRewardService)
+local QuestService = require(script.Parent.QuestService)
 local EggService = require(script.Parent.EggService)
 local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
@@ -192,9 +194,24 @@ handlers.PaidEggs = function(player, arg)
 	return `Paid eggs now {if arg == "restricted" then "restricted" else "allowed"} for you (until you rejoin)`
 end
 
+-- Adds work to the stats the quests count (blocks +100, shards sold +150, events +1, eggs +1, earned = minutes of income).
+handlers.QuestProgress = function(player, _arg)
+	local data = DataService.GetData(player)
+	if not data then
+		return "Save not loaded"
+	end
+	data.Stats.BlocksMelted += 100
+	data.Stats.ShardsSold += 150
+	data.Stats.EventsJoined += 1
+	data.Stats.EggsHatched += 1
+	data.Stats.MeltwaterEarned += math.floor(60 * 40 * 1 * EventConfig.RewardUnit(math.max(data.HighestZone, 1)))
+	return "Quest stats raised: +100 blocks, +150 shards sold, +1 event, +1 egg, +60 minutes of income"
+end
+
 handlers.DailyShift = function(_player, arg)
 	local days = if type(arg) == "number" then arg else 1
 	DailyRewardService.DebugShiftDays(days)
+	QuestService.Refresh()
 	return `Clock moved {days} day(s) forward (until RESET SAVE or the server stops)`
 end
 
@@ -217,7 +234,11 @@ handlers.Reset = function(player, _arg)
 	local resetData = DataService.GetData(player)
 	if resetData then
 		resetData.PaidBoosts = {}
+		for stat in resetData.Stats do
+			(resetData.Stats :: any)[stat] = 0
+		end
 		DailyRewardService.DebugReset(player)
+		QuestService.DebugReset(player)
 		PetService.DebugClear(player)
 	end
 	for id in MonetizationConfig.Passes do

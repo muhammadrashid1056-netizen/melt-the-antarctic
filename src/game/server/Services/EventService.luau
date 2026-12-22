@@ -155,6 +155,17 @@ end
 local function makeContext(eventId: string, zoneId: number, seconds: number): Context
 	local source = "event:" .. eventId
 	local context: Context
+	-- A player counts as having joined the event (quests) once, when they first get a reward from it.
+	local joined: { [Player]: boolean } = {}
+	local function markJoined(player: Player)
+		if not joined[player] then
+			joined[player] = true
+			local data = if DataService.IsReady(player) then DataService.GetData(player) else nil
+			if data then
+				data.Stats.EventsJoined += 1
+			end
+		end
+	end
 	context = {
 		EventId = eventId,
 		ZoneId = zoneId,
@@ -180,16 +191,25 @@ local function makeContext(eventId: string, zoneId: number, seconds: number): Co
 			local amount = math.floor(EventConfig.RewardUnit(zoneId) * blocks)
 			if amount > 0 and DataService.IsReady(player) then
 				CurrencyService.Add(player, amount)
+				markJoined(player)
 				return amount
 			end
 			return 0
 		end,
 		GiveShards = function(player: Player, count: number): number
-			return InventoryService.Add(player, ZoneConfig.Get(zoneId).DropShard, count)
+			local added = InventoryService.Add(player, ZoneConfig.Get(zoneId).DropShard, count)
+			if added > 0 then
+				markJoined(player)
+			end
+			return added
 		end,
 		GiveEgg = function(player: Player, count: number): number
 			local eggId = EggOdds.EggOfZone[zoneId]
-			return if eggId then EggService.GiveEgg(player, eggId, count) else 0
+			local given = if eggId then EggService.GiveEgg(player, eggId, count) else 0
+			if given > 0 then
+				markJoined(player)
+			end
+			return given
 		end,
 		AddBoost = function(target: Player | string, kind: string, multiplier: number, boostSeconds: number, label: string?)
 			BoostService.Add(target, kind, multiplier, boostSeconds, source, label)

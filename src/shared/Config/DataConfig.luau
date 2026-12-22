@@ -33,7 +33,23 @@ export type PlayerData = {
 		BlocksMelted: number,
 		ShardsSold: number,
 		MeltwaterEarned: number,
+		EventsJoined: number, -- events the player took part in (got a reward from)
+		EggsHatched: number, -- pets hatched from eggs (thawed or bought)
 	},
+	Quests: {
+		Day: number, -- UTC day the daily quests were handed out
+		Week: number, -- UTC week the weekly quests were handed out
+		Daily: { QuestState },
+		Weekly: { QuestState },
+	},
+}
+
+export type QuestState = {
+	Id: string, -- QuestConfig id
+	Base: number, -- the stat's value when the quest was handed out
+	Target: number, -- resolved count
+	Reward: number, -- Meltwater, resolved
+	Claimed: boolean,
 }
 
 local DataConfig = {}
@@ -80,7 +96,10 @@ DataConfig.Template = {
 		BlocksMelted = 0,
 		ShardsSold = 0,
 		MeltwaterEarned = 0,
+		EventsJoined = 0,
+		EggsHatched = 0,
 	},
+	Quests = { Day = 0, Week = -1, Daily = {}, Weekly = {} },
 } :: PlayerData
 
 return DataConfig

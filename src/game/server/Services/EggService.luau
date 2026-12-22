@@ -166,6 +166,10 @@ function EggService.HatchPaid(player: Player, eggId: string): (string?, number?)
 	if not pet then
 		return nil, nil
 	end
+	local paidData = readyData(player)
+	if paidData then
+		paidData.Stats.EggsHatched += 1
+	end
 	task.spawn(DataService.SaveNow, player)
 	return speciesId, rarity
 end
@@ -231,6 +235,9 @@ local function onThaw(player: Player, eggId: unknown, useOwned: unknown): (boole
 
 	local speciesId, rarity = EggOdds.Roll(egg.Id, luckOf(player), random)
 	local pet, why = PetService.Grant(player, speciesId, rarity, false)
+	if pet then
+		data.Stats.EggsHatched += 1
+	end
 	if not pet then
 		-- Cannot happen after the checks above, but never lose a player's payment: give it back.
 		if useOwned then

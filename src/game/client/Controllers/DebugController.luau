@@ -29,6 +29,7 @@ local SECTIONS = {
 		{ "Refreeze this zone", "Refreeze", nil },
 		{ "Grant all passes (test)", "GrantPasses", nil },
 		{ "Remove test passes", "ClearPasses", nil },
+		{ "Quest progress +", "QuestProgress", nil },
 		{ "Next day (daily gift)", "DailyShift", 1 },
 		{ "Skip +5 min playtime", "PlaytimeSkip", 5 },
 		{ "RESET SAVE", "Reset", nil },
