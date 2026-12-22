@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.4.3 · 2026-12-22 · Milestone 4: reconnect
+- **Added:** a player who disconnects from a party can rejoin it from the Lobby. The Game server records its party per member in a MemoryStore (refreshed every 30 s, gone 90 s after the server ends); the Lobby offers a "Rejoin your party" button while a record exists and teleports the player back to the same reserved server.
+- **Not yet tested:** the whole loop with a real arrival, and with two players.
+
 ## 0.4.2 · 2026-12-22 · Milestone 4: teleport
 - **Added:** `PartyTeleportService` (Lobby): a launched party is moved to its own reserved server of the Game place in one `TeleportAsync` call, with the party details as teleport data. One retry, then a banner.
 - **Added:** `ArrivalService` (Game): reads and checks that teleport data and publishes `PartyId` and `PartySize` on Workspace.

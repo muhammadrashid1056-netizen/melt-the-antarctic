@@ -92,6 +92,39 @@ function PartyController.Start()
 		end
 	end)
 
+	-- Rejoin button ----------------------------------------------------------
+	-- Shown while the server says (attribute RejoinPartyId) that your party's game is still running.
+	local rejoin = styledButton(gui, "Rejoin your party", GREEN, UDim2.fromOffset(190, 44))
+	rejoin.AnchorPoint = Vector2.new(0.5, 0)
+	rejoin.Position = UDim2.new(0.5, 0, 0, 60)
+	rejoin.Visible = false
+	local rejoining = false
+	local function updateRejoin()
+		local id = localPlayer:GetAttribute("RejoinPartyId")
+		rejoin.Visible = type(id) == "string" and id ~= "" and not rejoining
+		local size = localPlayer:GetAttribute("RejoinSize")
+		rejoin.Text = if type(size) == "number" then `Rejoin your party ({size})` else "Rejoin your party"
+	end
+	localPlayer:GetAttributeChangedSignal("RejoinPartyId"):Connect(updateRejoin)
+	localPlayer:GetAttributeChangedSignal("RejoinSize"):Connect(updateRejoin)
+	updateRejoin()
+	rejoin.Activated:Connect(function()
+		if rejoining then
+			return
+		end
+		rejoining = true
+		updateRejoin()
+		task.spawn(function()
+			local ok, message = (remotes:WaitForChild("RejoinParty") :: RemoteFunction):InvokeServer()
+			if not ok and type(message) == "string" then
+				showBanner(message)
+			end
+			task.wait(3) -- the teleport takes a moment; don't allow a double tap
+			rejoining = false
+			updateRejoin()
+		end)
+	end)
+
 	-- Panel -------------------------------------------------------------------
 	local panel = make("Frame", {
 		Size = UDim2.new(0.92, 0, 0, 0),

@@ -15,6 +15,13 @@ PartyConfig.NoticeCooldown = 2 -- seconds between refusal banners for one player
 PartyConfig.TeleportRetries = 1 -- extra tries after a failed TeleportAsync call
 PartyConfig.TeleportRetryDelay = 2 -- seconds before a retry
 
+-- Reconnect: a Game server keeps a short-lived record per party member in a MemoryStore hash map. It refreshes
+-- the records every ReconnectHeartbeat seconds, so they expire ReconnectTtl seconds after the server is gone.
+PartyConfig.ReconnectMap = "PartyReconnect"
+PartyConfig.ReconnectTtl = 90 -- seconds a record lives without a refresh
+PartyConfig.ReconnectHeartbeat = 30 -- seconds between refreshes
+PartyConfig.RejoinCooldown = 5 -- seconds between a player's Rejoin requests (server-checked)
+
 PartyConfig.Modes = { "Open", "Friends" } -- Friends = only Roblox friends of the host may join
 PartyConfig.DefaultMode = "Open"
 

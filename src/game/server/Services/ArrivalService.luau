@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 
 local GameInfo = require(game:GetService("ReplicatedStorage").Shared.Config.GameInfo)
+local ReconnectService = require(script.Parent.ReconnectService)
 
 local ArrivalService = {}
 
@@ -77,6 +78,11 @@ local function onPlayerAdded(player: Player)
 		party = arrived
 		workspace:SetAttribute("PartyId", arrived.Id)
 		workspace:SetAttribute("PartySize", arrived.Size)
+		local ids: { number } = {}
+		for userId in arrived.MemberIds do
+			table.insert(ids, userId)
+		end
+		ReconnectService.Begin({ PartyId = arrived.Id, Size = arrived.Size, HostUserId = arrived.HostUserId, MemberIds = ids, Mode = arrived.Mode })
 		print(`[ArrivalService] Party {arrived.Id} of {arrived.Size} (host {arrived.HostUserId}, {arrived.Mode})`)
 	elseif party.Id ~= arrived.Id then
 		warn(`[ArrivalService] {player.Name} arrived with a different party id; ignored`)

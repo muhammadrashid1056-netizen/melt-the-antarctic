@@ -7,8 +7,10 @@ local GameInfo = require(ReplicatedStorage.Shared.Config.GameInfo)
 local Services = script.Parent.Services
 local PartyService = require(Services.PartyService)
 local PartyTeleportService = require(Services.PartyTeleportService)
+local RejoinService = require(Services.RejoinService)
 
 PartyService.Start()
 PartyTeleportService.Start()
+RejoinService.Start()
 
 print(`[{GameInfo.Name}] Lobby server started (v{GameInfo.Version}).`)
