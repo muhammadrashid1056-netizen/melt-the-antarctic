@@ -12,7 +12,7 @@ export type Step = {
 local TutorialConfig = {}
 
 TutorialConfig.Steps = {
-	{ Id = "Melt", Text = "Hold the Melt button (or click) on the ice to melt it!" },
+	{ Id = "Melt", Text = "Point at the snow and hold Melt (or the mouse button) to melt it!" },
 	{ Id = "Sell", Text = "Shards fly into your backpack. Stand on the deposit to sell them.", Target = "Deposit" },
 	{ Id = "Upgrade", Text = "Open the Shop and buy your first upgrade." },
 	{ Id = "Hatch", Text = "You found a frozen egg! Thaw it at the Thaw Station.", Target = "Station" },

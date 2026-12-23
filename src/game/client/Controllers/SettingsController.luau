@@ -47,11 +47,11 @@ function SettingsController.Start()
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0.92, 0, 0, 250),
+		Size = UDim2.new(0.92, 0, 0, 302),
 		BackgroundColor3 = Color3.fromRGB(20, 35, 55),
 		Visible = false,
 	}, gui)
-	make("UISizeConstraint", { MaxSize = Vector2.new(400, 250) }, panel)
+	make("UISizeConstraint", { MaxSize = Vector2.new(400, 302) }, panel)
 	round(panel, 12)
 	make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, panel)
 	make("TextLabel", { Text = "Settings", Size = UDim2.new(1, -60, 0, 28), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left }, panel)
@@ -112,6 +112,18 @@ function SettingsController.Start()
 	data:GetAttributeChangedSignal("Performance"):Connect(showPerf)
 	showPerf()
 	make("TextLabel", { Text = "Auto turns it on by itself if the game runs slowly.", Position = UDim2.fromOffset(0, 212), Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(190, 215, 235), Font = Enum.Font.Gotham, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left }, panel)
+
+	local view = button(panel, "", Color3.fromRGB(60, 120, 190))
+	view.Position = UDim2.fromOffset(0, 236)
+	view.Size = UDim2.new(1, 0, 0, 40)
+	local function showView()
+		view.Text = if data:GetAttribute("Camera") == "Third" then "View: third person" else "View: first person"
+	end
+	view.Activated:Connect(function()
+		send("Camera", if data:GetAttribute("Camera") == "Third" then "First" else "Third")
+	end)
+	data:GetAttributeChangedSignal("Camera"):Connect(showView)
+	showView()
 
 	open.Activated:Connect(function()
 		panel.Visible = not panel.Visible

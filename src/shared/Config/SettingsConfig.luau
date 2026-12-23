@@ -8,9 +8,11 @@ SettingsConfig.Defaults = {
 	Music = 0.7,
 	Sfx = 1,
 	Performance = "Auto", -- "Auto", "On" or "Off": Low Performance mode
+	Camera = "First", -- "First" or "Third" person view
 } :: { [string]: number | string }
 
 SettingsConfig.PerformanceChoices = { "Auto", "On", "Off" }
+SettingsConfig.CameraChoices = { "First", "Third" }
 SettingsConfig.VolumeStep = 0.1
 SettingsConfig.ChangeCooldown = 0.05 -- seconds between changes (a held button repeats quickly, but not hundreds a second)
 
@@ -24,6 +26,11 @@ function SettingsConfig.Clean(key: string, value: unknown): (number | string)?
 		return math.floor(stepped * 100 + 0.5) / 100
 	elseif key == "Performance" then
 		if type(value) == "string" and table.find(SettingsConfig.PerformanceChoices, value) then
+			return value
+		end
+		return nil
+	elseif key == "Camera" then
+		if type(value) == "string" and table.find(SettingsConfig.CameraChoices, value) then
 			return value
 		end
 		return nil

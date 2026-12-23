@@ -41,10 +41,23 @@ local menuGui: ScreenGui? = nil
 local listeners: { () -> () } = {}
 local connected = false
 
+-- PlayerGui.MenuOpen: a pop-up is open, so the mouse is free to click it (CameraController).
+local function publishOpen()
+	local open = false
+	for _, group in groups do
+		open = open or group.popup.Visible
+	end
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui then
+		playerGui:SetAttribute("MenuOpen", open)
+	end
+end
+
 local function closeAll()
 	for _, group in groups do
 		group.popup.Visible = false
 	end
+	publishOpen()
 end
 
 function HudLayout.IsPortrait(): boolean
@@ -231,6 +244,7 @@ local function ensureGroup(name: string): Group
 		local open = not popup.Visible
 		closeAll()
 		popup.Visible = open
+		publishOpen()
 	end)
 	HudLayout.Dock(tile, config.slot, true)
 	return group

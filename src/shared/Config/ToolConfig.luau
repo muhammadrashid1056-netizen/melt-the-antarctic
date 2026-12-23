@@ -1,5 +1,6 @@
 --!strict
 -- Melting tools. Each tier changes how you melt; each tool also has 10 levels bought with Meltwater.
+-- Hits are small and frequent, so melting looks smooth.
 -- Start values: a fresh Lighter breaks a Zone 1 block (10 HP) in about 2.5 seconds.
 
 export type Tool = {
@@ -37,9 +38,9 @@ ToolConfig.Tools = {
 		Id = "Lighter",
 		DisplayName = "Lighter",
 		Tier = 1,
-		Damage = 1,
-		HitsPerSecond = 4,
-		Range = 12,
+		Damage = 0.5,
+		HitsPerSecond = 8,
+		Range = 14,
 		Price = 0,
 		UnlockZone = 1,
 		Order = 1,
@@ -50,8 +51,8 @@ ToolConfig.Tools = {
 		Id = "Blowtorch",
 		DisplayName = "Blowtorch",
 		Tier = 2,
-		Damage = 3,
-		HitsPerSecond = 6,
+		Damage = 2,
+		HitsPerSecond = 9,
 		Range = 20,
 		Price = 750,
 		UnlockZone = 1,
@@ -59,13 +60,13 @@ ToolConfig.Tools = {
 		FlameColor = Color3.fromRGB(90, 170, 255),
 		BeamWidth = 0.6,
 	},
-	-- Tier 3: a long-range focused beam. Zone 2 tool. 15 x 4 = 60 HP/s at level 1.
+	-- Tier 3: a long-range focused beam. Zone 2 tool. 7.5 x 8 = 60 HP/s at level 1.
 	SolarLens = {
 		Id = "SolarLens",
 		DisplayName = "Solar Lens",
 		Tier = 3,
-		Damage = 15,
-		HitsPerSecond = 4,
+		Damage = 7.5,
+		HitsPerSecond = 8,
 		Range = 30,
 		Price = 8000,
 		UnlockZone = 2,

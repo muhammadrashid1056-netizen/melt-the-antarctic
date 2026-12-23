@@ -3,7 +3,7 @@
 --
 -- Input Action System: ReplicatedStorage.Inputs.GadgetContext.ThrowGrenade (press)
 --   G / ButtonX / the on-screen button (the same button buys the grenade until you own it).
--- Aim: the ice under the mouse cursor, else a point 30 studs in front of the character. The server checks range,
+-- Aim: the ice under the crosshair (or the cursor in third person), else a point 30 studs in front of the character. The server checks range,
 -- cooldown, ownership and zone, and does all the damage; this script only sends the intent and plays the effect.
 -- Reads Player.GadgetData: ThermiteOwned, ThermiteReadyAt (server time).
 
@@ -11,10 +11,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local CameraController = require(script.Parent.CameraController)
 local NotificationController = require(script.Parent.NotificationController)
 
 local HudLayout = require(script.Parent.HudLayout)
@@ -22,7 +22,6 @@ local HudLayout = require(script.Parent.HudLayout)
 local GrenadeController = {}
 
 local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
 
 local BUY_COLOR = Color3.fromRGB(60, 170, 100)
 local THROW_COLOR = Color3.fromRGB(230, 90, 40)
@@ -42,11 +41,10 @@ local function aimPoint(): Vector3?
 	if not root or not root:IsA("BasePart") then
 		return nil
 	end
-	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+	do
 		local zones = workspace:FindFirstChild("Zones")
 		if zones then
-			local mouse = UserInputService:GetMouseLocation()
-			local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+			local ray = CameraController.GetAimRay()
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Include
 			params.FilterDescendantsInstances = { zones, workspace.Terrain }

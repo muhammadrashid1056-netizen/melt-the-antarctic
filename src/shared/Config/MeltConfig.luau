@@ -43,6 +43,25 @@ MeltConfig.SnowSnapDepth = 0.5 -- studs
 MeltConfig.IceSnapFill = 0.2 -- share of a cell
 MeltConfig.BareHeight = 0.3 -- studs above the field's corner: terrain lower than this is ground, not something to melt
 
+-- What the snow, ice and ground look like. Each entry is one of the terrain's own material slots (2 to 22 are Roblox's
+-- defaults). Variant is a MaterialVariant in MaterialService, saved with the place; without it the plain material shows.
+export type Surface = { Slot: number, Base: Enum.Material, Variant: string, Color: Color3 }
+MeltConfig.Surfaces = {
+	Snow = { Slot = 40, Base = Enum.Material.Snow, Variant = "MeltSnow", Color = Color3.fromRGB(255, 255, 255) },
+	Ice = { Slot = 41, Base = Enum.Material.Glacier, Variant = "MeltIce", Color = Color3.fromRGB(150, 214, 240) },
+	CrackedIce = { Slot = 42, Base = Enum.Material.Glacier, Variant = "MeltCrackedIce", Color = Color3.fromRGB(235, 248, 255) },
+} :: { [string]: Surface }
+MeltConfig.CrackAt = 0.65 -- ice below this share of its first amount shows cracks: it is about to break off
+
+-- Ground that was just uncovered is dark and wet, then dries.
+MeltConfig.WetSeconds = 14
+MeltConfig.WetGround = {
+	{ Slot = 43, Base = Enum.Material.Sand, Variant = "", Color = Color3.fromRGB(170, 146, 106) },
+	{ Slot = 44, Base = Enum.Material.LeafyGrass, Variant = "", Color = Color3.fromRGB(80, 116, 58) },
+	{ Slot = 45, Base = Enum.Material.Ground, Variant = "", Color = Color3.fromRGB(86, 72, 54) },
+	{ Slot = 46, Base = Enum.Material.Rock, Variant = "", Color = Color3.fromRGB(62, 66, 76) },
+} :: { Surface }
+
 -- The fields hold what the old grids held: Zone 1 was 400 blocks, 2,740 HP and 1,180 shards.
 MeltConfig.Fields = {
 	[1] = {

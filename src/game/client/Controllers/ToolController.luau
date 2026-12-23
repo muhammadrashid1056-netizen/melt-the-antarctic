@@ -6,12 +6,11 @@
 --     Melt        (hold)  Mouse left / ButtonR2 / on-screen Melt button
 --     SwitchTool  (press) Q / ButtonY / on-screen Swap button
 -- Auto-Melt pass (player attribute Pass_AutoMelt): the tool fires on its own while you aim. With a mouse, it fires
--- whenever the cursor is over an ice block in range (no button held). With touch or a gamepad the Melt button becomes
+-- whenever the crosshair is on ice or snow in range (no button held). With touch or a gamepad the Melt button becomes
 -- a toggle: tap once to start melting, tap again to stop. The server still checks every hit.
--- Aim: with a mouse, the ice block under the cursor; otherwise (or if the cursor misses), the
--- nearest block in range, preferring blocks in front. The server re-checks everything.
--- Terrain fields (MeltConfig) work the same way with a point instead of a block: the snow or ice under the cursor or
--- in front of the camera, else the nearest spot around you.
+-- Aim: only what the crosshair points at (CameraController.GetAimRay), an ice block or a spot of snow. The tool never
+-- picks a target by itself. The arm, tool and flame are ViewmodelController (first person), ToolPoseController (third
+-- person) and ToolFlame.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,14 +20,18 @@ local UserInputService = game:GetService("UserInputService")
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
+local CameraController = require(script.Parent.CameraController)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local NotificationController = require(script.Parent.NotificationController)
 local SoundController = require(script.Parent.SoundController)
+local ToolFlame = require(script.Parent.ToolFlame)
+local ToolPoseController = require(script.Parent.ToolPoseController)
+local ViewmodelController = require(script.Parent.ViewmodelController)
 
 local ToolController = {}
 
 local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
 
 local remotes: Folder
 local meltRemote: RemoteEvent
@@ -38,17 +41,18 @@ local equipRemote: RemoteEvent
 local melting = false
 local autoToggled = false -- Auto-Melt on touch or gamepad: the Melt button toggles
 local nextHitAt = 0
-local zonesFolder: Instance? = nil
-local nearbyPoint: Vector3? = nil -- the last searched spot of snow or ice, reused until the next hit
+local flame: ToolFlame.ToolFlame
+local flameEnd = Vector3.zero
+local wasUsing = false
 
 local terrainOnly = RaycastParams.new()
 terrainOnly.FilterType = Enum.RaycastFilterType.Include
 terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
 terrainOnly.IgnoreWater = true
 
--- Local flame beam, shown only while hitting a block.
-local beam: Beam? = nil
-local targetAttachment: Attachment? = nil
+local aimParams = RaycastParams.new()
+aimParams.FilterType = Enum.RaycastFilterType.Include
+aimParams.IgnoreWater = true
 
 local function getRoot(): BasePart?
 	local character = player.Character
@@ -78,67 +82,6 @@ local function distanceToBlock(point: Vector3, block: BasePart): number
 	return (localPoint - clamped).Magnitude
 end
 
--- The block under the mouse cursor, if it's ice and in range.
-local function blockUnderCursor(root: BasePart, range: number): BasePart?
-	if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse or not zonesFolder then
-		return nil
-	end
-	local mouse = UserInputService:GetMouseLocation()
-	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { zonesFolder :: Instance, workspace.Terrain }
-	params.IgnoreWater = true
-	local result = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
-	local hit = result and result.Instance
-	if hit and isIceBlock(hit) and distanceToBlock(root.Position, hit :: BasePart) <= range then
-		return hit :: BasePart
-	end
-	return nil
-end
-
--- The nearest ice block in range, preferring ones in front of the character.
-local function nearestBlock(root: BasePart, range: number): BasePart?
-	if not zonesFolder then
-		return nil
-	end
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { zonesFolder :: Instance }
-	local parts = workspace:GetPartBoundsInRadius(root.Position, range + 4, params)
-
-	local best: BasePart? = nil
-	local bestScore = math.huge
-	local forward = root.CFrame.LookVector
-	for _, part in parts do
-		if isIceBlock(part) then
-			local distance = distanceToBlock(root.Position, part)
-			if distance <= range then
-				local direction = (part.Position - root.Position).Unit
-				-- Blocks behind the player count as further away.
-				local score = distance + (1 - forward:Dot(direction)) * 4
-				if score < bestScore then
-					bestScore = score
-					best = part
-				end
-			end
-		end
-	end
-	return best
-end
-
--- True if the character is on, or within reach of, a terrain field.
-local function nearTerrainField(position: Vector3, range: number): boolean
-	for _, field in MeltConfig.Fields do
-		local low = field.Corner
-		local high = low + Vector3.new(field.CellsX, field.CellsY, field.CellsZ) * MeltConfig.Cell
-		if position.X >= low.X - range and position.X <= high.X + range and position.Z >= low.Z - range and position.Z <= high.Z + range then
-			return true
-		end
-	end
-	return false
-end
-
 -- True for a spot on a field's snow or ice, false for bare ground (which is terrain too, at the field's lowest height).
 local function isMeltable(position: Vector3): boolean
 	for _, field in MeltConfig.Fields do
@@ -150,159 +93,111 @@ local function isMeltable(position: Vector3): boolean
 	return false
 end
 
--- The snow or ice the player is pointing at, if it is in range: under the cursor, or in front of the camera.
-local function pointAimedAt(root: BasePart, range: number): Vector3?
-	local hit: RaycastResult?
-	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
-		local mouse = UserInputService:GetMouseLocation()
-		local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-		hit = workspace:Raycast(ray.Origin, ray.Direction * 500, terrainOnly)
-	else
-		hit = workspace:Raycast(root.Position + Vector3.new(0, 2, 0), camera.CFrame.LookVector * range, terrainOnly)
-	end
-	if hit and isMeltable(hit.Position) and (hit.Position - root.Position).Magnitude <= range then
-		return hit.Position
-	end
-	return nil
+local function usingMouse(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
 
--- The nearest snow or ice around the character, preferring what is in front: rays straight down on a few rings.
-local function pointNearby(root: BasePart, range: number): Vector3?
-	local best: Vector3? = nil
-	local bestScore = math.huge
-	local forward = root.CFrame.LookVector
-	for ring = 1, 4 do
-		local distance = range * ring / 4.5
-		for index = 0, 11 do
-			local angle = index / 12 * math.pi * 2
-			local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
-			local from = root.Position + direction * distance + Vector3.new(0, 25, 0)
-			local hit = workspace:Raycast(from, Vector3.new(0, -50, 0), terrainOnly)
-			if hit and isMeltable(hit.Position) then
-				local away = (hit.Position - root.Position).Magnitude
-				local score = away + (1 - forward:Dot(direction)) * 4
-				if away <= range and score < bestScore then
-					best, bestScore = hit.Position, score
-				end
-			end
+type Aim = { Block: BasePart?, Point: Vector3?, Ice: boolean, FlameEnd: Vector3, TooFar: boolean? }
+
+-- What the crosshair points at: an ice block, or a spot of snow or ice, in range. If the ray lands on bare ground, snow
+-- within a step of that spot counts (ViewConfig.AssistRadius). Nothing else around the player is ever chosen.
+local function findAim(root: BasePart, range: number): Aim
+	local ray = CameraController.GetAimRay()
+	local result = workspace:Raycast(ray.Origin, ray.Direction * 500, aimParams)
+	local reachEnd = ray.Origin + ray.Direction * ((ray.Origin - root.Position).Magnitude + range)
+	if not result then
+		return { Ice = false, FlameEnd = reachEnd }
+	end
+	local position = result.Position
+	if isIceBlock(result.Instance) then
+		local block = result.Instance :: BasePart
+		if distanceToBlock(root.Position, block) <= range then
+			return { Block = block, Ice = true, FlameEnd = position }
+		end
+		return { Ice = false, FlameEnd = reachEnd, TooFar = true }
+	end
+	if (position - root.Position).Magnitude > range then
+		return { Ice = false, FlameEnd = reachEnd, TooFar = isMeltable(position) }
+	end
+	if isMeltable(position) then
+		return { Point = position, Ice = result.Material == Enum.Material.Glacier or result.Material == Enum.Material.Ice, FlameEnd = position }
+	end
+	local radius = if usingMouse() then ViewConfig.AssistRadius else ViewConfig.AssistRadiusThumb
+	for index = 0, 7 do
+		local angle = index / 8 * math.pi * 2
+		local from = position + Vector3.new(math.cos(angle) * radius, 6, math.sin(angle) * radius)
+		local near = workspace:Raycast(from, Vector3.new(0, -7, 0), terrainOnly)
+		if near and isMeltable(near.Position) and (near.Position - root.Position).Magnitude <= range then
+			return { Point = near.Position, Ice = false, FlameEnd = position }
 		end
 	end
-	return best
-end
-
-local function hideBeam()
-	if beam then
-		beam.Enabled = false
-	end
-end
-
--- The point of a block nearest the player.
-local function faceOfBlock(block: BasePart, root: BasePart): Vector3
-	local localPoint = block.CFrame:PointToObjectSpace(root.Position)
-	local half = block.Size / 2
-	return block.CFrame:PointToWorldSpace(Vector3.new(
-		math.clamp(localPoint.X, -half.X, half.X),
-		math.clamp(localPoint.Y, -half.Y, half.Y),
-		math.clamp(localPoint.Z, -half.Z, half.Z)
-	))
-end
-
-local function showBeam(position: Vector3, tool: ToolConfig.Tool)
-	local tip = getToolTip()
-	if not tip or player:GetAttribute("LowPerformance") then
-		hideBeam()
-		return
-	end
-	if not targetAttachment then
-		local attachment = Instance.new("Attachment")
-		attachment.Name = "MeltTarget"
-		attachment.Parent = workspace.Terrain
-		targetAttachment = attachment
-	end
-	if not beam then
-		local newBeam = Instance.new("Beam")
-		newBeam.Name = "MeltBeam"
-		newBeam.FaceCamera = true
-		newBeam.LightEmission = 1
-		newBeam.Segments = 1
-		newBeam.Transparency = NumberSequence.new(0.1, 0.6)
-		newBeam.Parent = workspace.Terrain
-		beam = newBeam
-	end
-	local target = targetAttachment :: Attachment
-	local flame = beam :: Beam
-	target.WorldPosition = position
-	flame.Attachment0 = tip
-	flame.Attachment1 = target
-	flame.Color = ColorSequence.new(tool.FlameColor, Color3.new(1, 1, 1))
-	flame.Width0 = tool.BeamWidth
-	flame.Width1 = tool.BeamWidth * 2
-	flame.Enabled = true
+	return { Ice = false, FlameEnd = position }
 end
 
 local function hasAutoMelt(): boolean
 	return player:GetAttribute(MonetizationConfig.PassAttributePrefix .. "AutoMelt") == true
 end
 
-local function usingMouse(): boolean
-	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+local function hideAll()
+	flame:Hide()
+	ViewmodelController.Hide()
+	CameraController.SetAimState(false, false)
 end
 
-local function step()
+-- Runs every frame, straight after the camera moved.
+local function step(dt: number)
 	local auto = hasAutoMelt()
 	if not auto then
 		autoToggled = false
-	end
-	if not melting and not autoToggled and not (auto and usingMouse()) then
-		hideBeam()
-		return
 	end
 	local toolId = player:GetAttribute("EquippedTool")
 	local tool = type(toolId) == "string" and ToolConfig.Tools[toolId]
 	local root = getRoot()
 	if not tool or not root then
-		hideBeam()
+		hideAll()
 		return
 	end
 
-	-- What you point at comes first, then the nearest block (event targets), then the nearest snow or ice.
+	local aim = findAim(root, tool.Range)
+	local onTarget = aim.Block ~= nil or aim.Point ~= nil
+	-- With Auto-Melt and a mouse the tool fires by itself, but only at what you point at.
+	local using = (melting or autoToggled or (auto and usingMouse() and onTarget)) and not CameraController.IsMouseFree()
+	CameraController.SetAimState(onTarget, using and aim.TooFar == true)
+
+	-- The flame glides after the crosshair instead of jumping.
+	flameEnd = if using and wasUsing then flameEnd:Lerp(aim.FlameEnd, 1 - math.exp(-ViewConfig.AimSmoothing * dt)) else aim.FlameEnd
+	wasUsing = using
+
+	local tip: Vector3
+	if CameraController.IsFirstPerson() then
+		tip = ViewmodelController.Update(dt, toolId :: string, using, flameEnd)
+	else
+		ViewmodelController.Hide()
+		local attachment = getToolTip()
+		tip = if attachment then attachment.WorldPosition else root.Position
+		if using then
+			ToolPoseController.SetAim(player, flameEnd, 0.15)
+		end
+	end
+	flame:Update(toolId :: string, tip, flameEnd, using, true)
+
 	local now = os.clock()
-	local hitDue = now >= nextHitAt
-	local onField = nearTerrainField(root.Position, tool.Range)
-	local underCursor = blockUnderCursor(root, tool.Range)
-	local point = if onField and not underCursor then pointAimedAt(root, tool.Range) else nil
-	if not melting and not autoToggled and not underCursor and not point then
-		-- Mouse Auto-Melt only fires while you aim at something.
-		hideBeam()
+	if not using or not onTarget or now < nextHitAt then
 		return
 	end
-	local block = underCursor or (if point then nil else nearestBlock(root, tool.Range))
-	if not block and not point and onField then
-		if hitDue then
-			nearbyPoint = pointNearby(root, tool.Range)
-		end
-		point = nearbyPoint
-	end
-	local position = if block then faceOfBlock(block, root) else point
-	if not position then
-		hideBeam()
-		if hitDue then
-			nextHitAt = now + 1 / tool.HitsPerSecond -- don't search again every frame
-		end
-		return
-	end
-	showBeam(position, tool)
-
-	if hitDue then
-		nextHitAt = now + 1 / tool.HitsPerSecond
-		if block then
-			meltRemote:FireServer(block)
-		else
-			meltPointRemote:FireServer(position)
-			-- Shown at once, before the server's answer, which hides the network delay.
-			MeltEffectsController.Steam(position)
-			SoundController.Play("MeltHit")
-		end
+	-- Keeps the average rate exact although frames don't line up with it.
+	local interval = 1 / tool.HitsPerSecond
+	nextHitAt = if now - nextHitAt < interval then nextHitAt + interval else now + interval
+	ViewmodelController.Kick()
+	CameraController.Pulse()
+	if aim.Block then
+		meltRemote:FireServer(aim.Block)
+	else
+		local point = aim.Point :: Vector3
+		meltPointRemote:FireServer(point)
+		-- Shown at once, before the server's answer, which hides the network delay.
+		MeltEffectsController.Melt(point, aim.Ice)
+		SoundController.Play("MeltHit")
 	end
 end
 
@@ -365,6 +260,25 @@ local function buildTouchButtons(): (TextButton, TextButton)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 	player:GetAttributeChangedSignal("OwnedTools"):Connect(refresh)
 	refresh()
+
+	-- The thumb that holds Melt also turns the camera, so you can sweep while melting.
+	local last: { [InputObject]: Vector3 } = {}
+	melt.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			last[input] = input.Position
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		local before = last[input]
+		if before then
+			local moved = input.Position - before
+			last[input] = input.Position
+			CameraController.AddLook(Vector2.new(moved.X, moved.Y))
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		last[input] = nil
+	end)
 	return melt, swap
 end
 
@@ -412,16 +326,10 @@ local function buildInputs(meltButton: TextButton, swapButton: TextButton)
 			if state == true then
 				autoToggled = not autoToggled
 				NotificationController.Show(if autoToggled then "Auto-Melt on (tap Melt to stop)" else "Auto-Melt off", 2)
-				if not autoToggled then
-					hideBeam()
-				end
 			end
 			return
 		end
 		melting = state == true
-		if not melting then
-			hideBeam()
-		end
 	end)
 	switch.Pressed:Connect(switchTool)
 end
@@ -431,7 +339,8 @@ function ToolController.Start()
 	meltRemote = remotes:WaitForChild("MeltBlock") :: RemoteEvent
 	meltPointRemote = remotes:WaitForChild("MeltPoint") :: RemoteEvent
 	equipRemote = remotes:WaitForChild("EquipTool") :: RemoteEvent
-	zonesFolder = workspace:WaitForChild("Zones")
+	aimParams.FilterDescendantsInstances = { workspace:WaitForChild("Zones"), workspace.Terrain }
+	flame = ToolFlame.new()
 
 	local meltButton, swapButton = buildTouchButtons()
 	buildInputs(meltButton, swapButton)
@@ -440,10 +349,9 @@ function ToolController.Start()
 	player.CharacterAdded:Connect(function()
 		melting = false
 		autoToggled = false
-		hideBeam()
 	end)
 
-	RunService.Heartbeat:Connect(step)
+	RunService:BindToRenderStep("MeltTool", Enum.RenderPriority.Camera.Value + 1, step)
 end
 
 -- For tests and other controllers.

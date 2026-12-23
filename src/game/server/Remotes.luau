@@ -29,6 +29,19 @@ function Remotes.Event(name: string): RemoteEvent
 	return remote
 end
 
+-- For effects that may be lost on the way (many a second), never for anything that matters.
+function Remotes.Unreliable(name: string): UnreliableRemoteEvent
+	local folder = getFolder()
+	local existing = folder:FindFirstChild(name)
+	if existing and existing:IsA("UnreliableRemoteEvent") then
+		return existing
+	end
+	local remote = Instance.new("UnreliableRemoteEvent")
+	remote.Name = name
+	remote.Parent = folder
+	return remote
+end
+
 -- Client-to-server calls only. Never call InvokeClient: a client can hang the server thread.
 function Remotes.Function(name: string): RemoteFunction
 	local folder = getFolder()

@@ -6,6 +6,13 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.19 · 2026-12-23 · Milestone 8b: first person and better melting
+- **Added:** first person is the main view, with your arm and tool in front of you. The hand reaches forward and moves while you melt. Settings (or V) offers third person; riding always uses it.
+- **Added:** models for all six tools, real flames and beams, and an arm pose that other players see.
+- **Changed:** tools melt only what the crosshair points at, never the nearest thing. Hits are smaller and more frequent at the same strength, and the Lighter reaches a little further (14 studs).
+- **Added:** new snow and ice textures, cracks in ice that is about to break, wet ground that dries, more steam, meltwater and crumbs, and chunks that tumble and bounce.
+- **Added:** on touch, dragging the Melt button turns the camera. With a mouse, M frees the cursor for the menus.
+
 ## 0.8.18 · 2026-12-23 · Milestone 8b: the shore
 - **Added:** a beach with a camp, dock and sea with icebergs; snowbanks, a forest edge and the glacier's peak in the distance. Players start facing it.
 - **Added:** sand, grass, a rowing boat, driftwood, shells, rocks and flowers to uncover under Zone 1's snow.

@@ -10,7 +10,7 @@
 --   ToolLevel_<Id>: number       level of each tool (0 = not owned)
 --
 -- The model in the hand is ServerStorage.ToolModels[toolId] if it exists (a Model with a PrimaryPart
--- and an Attachment named "Tip" where the flame comes out), else a simple placeholder.
+-- and an Attachment named "Tip" where the flame comes out), else the one from Shared.Util.ToolModels.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +18,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ToolModels = require(ReplicatedStorage.Shared.Util.ToolModels)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -48,64 +49,13 @@ local function ownedToolIds(data: PlayerData): { string }
 	return ids
 end
 
-local function buildPlaceholder(toolId: string): Model
-	local tool = ToolConfig.Get(toolId)
-	local model = Instance.new("Model")
-
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	if toolId == "Blowtorch" then
-		handle.Shape = Enum.PartType.Cylinder
-		handle.Size = Vector3.new(1.8, 0.5, 0.5) -- cylinder length runs along X
-		handle.Color = Color3.fromRGB(70, 75, 85)
-		handle.Material = Enum.Material.Metal
-	elseif toolId == "SolarLens" then
-		handle.Size = Vector3.new(0.9, 0.9, 0.25) -- a thin disc held up, facing forward
-		handle.Color = Color3.fromRGB(255, 220, 90)
-		handle.Material = Enum.Material.Glass
-	elseif toolId == "PlasmaDrill" then
-		handle.Size = Vector3.new(0.4, 0.4, 1.6)
-		handle.Color = Color3.fromRGB(150, 80, 220)
-		handle.Material = Enum.Material.Neon
-	elseif toolId == "LavaCannon" then
-		handle.Size = Vector3.new(0.8, 0.8, 2.2)
-		handle.Color = Color3.fromRGB(60, 40, 35)
-		handle.Material = Enum.Material.Slate
-	elseif toolId == "Flamethrower" then
-		handle.Size = Vector3.new(0.5, 0.5, 1.8)
-		handle.Color = Color3.fromRGB(190, 60, 30)
-		handle.Material = Enum.Material.Metal
-	else
-		handle.Size = Vector3.new(0.35, 0.3, 0.7)
-		handle.Color = Color3.fromRGB(200, 40, 40)
-		handle.Material = Enum.Material.SmoothPlastic
-	end
-	handle.Parent = model
-	model.PrimaryPart = handle
-
-	local tip = Instance.new("Attachment")
-	tip.Name = "Tip"
-	tip.Parent = handle
-	if toolId == "Blowtorch" then
-		-- The cylinder's length is along X: point that axis forward and put the tip at the front end.
-		handle.PivotOffset = CFrame.Angles(0, math.rad(90), 0)
-		tip.Position = Vector3.new(-handle.Size.X / 2, 0, 0)
-	else
-		tip.Position = Vector3.new(0, 0, -handle.Size.Z / 2)
-	end
-
-	model:SetAttribute("Placeholder", true)
-	model:SetAttribute("FlameColor", tool.FlameColor)
-	return model
-end
-
 local function getToolModel(toolId: string): Model
 	local folder = ServerStorage:FindFirstChild("ToolModels")
 	local custom = folder and folder:FindFirstChild(toolId)
 	if custom and custom:IsA("Model") and custom.PrimaryPart then
 		return custom:Clone()
 	end
-	return buildPlaceholder(toolId)
+	return ToolModels.Build(toolId)
 end
 
 -- Puts the equipped tool's model in the character's right hand, replacing any old one.
@@ -135,8 +85,8 @@ local function attachModel(player: Player, toolId: string)
 			part.Massless = true
 		end
 	end
-	-- Held in front of the hand, pointing where the character faces.
-	model:PivotTo(hand.CFrame * CFrame.new(0, -0.25, -0.35))
+	-- In the fist, pointing along the arm: the arm is stretched out while melting (ToolPoseController on the clients).
+	model:PivotTo(hand.CFrame * CFrame.new(0, -0.12, 0) * CFrame.Angles(-math.pi / 2, 0, 0))
 	local primary = model.PrimaryPart :: BasePart
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then

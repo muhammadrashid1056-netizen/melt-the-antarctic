@@ -17,5 +17,8 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Free Low Poly Boat: Rowing Boat & Dock | SpartanXGeneral | 127438786062120 |
 | Seashells | giaxtreme | 12271376162 |
 | low poly pack of rocks | xeroxf41 | 111515386723132 |
+| Snow 3 (material) | Ilovetexturesant | 15418690662 |
+| Glacier 2022 Material | DesignWithMarko | 14358071611 |
+| Cracked Ice Material | seG1as | 15231691279 |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

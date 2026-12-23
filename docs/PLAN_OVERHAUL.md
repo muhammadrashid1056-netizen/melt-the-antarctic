@@ -71,7 +71,7 @@ Tools stop being "the same beam with bigger numbers". Each gets its own **shape*
 
 | Tool today | New feel | Best at |
 |---|---|---|
-| Lighter (rename: **Steam Broom**) | Wide, short, shallow sweep | Snow |
+| Lighter (keeps its name, owner's choice) | Wide, short, shallow sweep | Snow |
 | Blowtorch | Narrow, deeper, longer reach | Cracking ice |
 | Solar Lens | Grows hotter while held on one spot | Large structures |
 | Flamethrower | Wide cone | Snow and thin ice |
@@ -79,7 +79,7 @@ Tools stop being "the same beam with bigger numbers". Each gets its own **shape*
 | Lava Cannon | Lobs a shot that leaves a big crater | The glacier, from a distance |
 | Thermite | Thrown crater on a cooldown | Everything |
 
-The Steam Broom suits sweeping better, and avoids handing a lighter to a young audience.
+Decided 2026-12-23: the owner wants the Lighter to stay a lighter, held in the hand in first person. The Steam Broom rename is dropped.
 
 ### Free carving in the glacier: the rules that make it safe
 - A solid **rock spine** runs through the middle, with the mammoth herd visible deep inside.
@@ -202,7 +202,7 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 ### Stage B: the first slice, Zone 1 only (5 sessions)
 - [x] **B1. Melt field core:** amounts, server checks, percent, and payouts as chunks you pick up (section 3). Zone 1 switches to it; Zones 2 to 4 keep the grid.
 - [x] **B2. Shore landscape:** beach, sea, camp, hidden ground under the snow, and the forest and glacier silhouettes in the distance.
-- [ ] **B3. Sweep feel and materials:** custom snow and ice textures (custom terrain materials), richer steam and melt effects, tumbling chunks, Steam Broom and Blowtorch shapes, wet ground, cracks, thumb-friendly aiming, Low Performance version.
+- [x] **B3. Sweep feel and materials:** custom snow and ice textures (custom terrain materials), richer steam and melt effects, tumbling chunks, Steam Broom and Blowtorch shapes, wet ground, cracks, thumb-friendly aiming, Low Performance version. (done 2026-12-23, with first person view and a tool in the hand; the Lighter keeps its name by the owner's wish)
 - [ ] **B4. Finish and reveal:** leftover clean-up, glow hint, finale, penguins, the way to the forest opens.
 - [ ] **B5. Reconnect the basics for Zone 1:** pets, bicycle, eggs, tutorial, quests, melt bar, temporary prices.
 
@@ -271,7 +271,7 @@ The owner didn't decide these. The plan uses the default unless told otherwise.
 
 1. Player upgrades and vehicles are **kept** between expeditions, as today's Refreeze does.
 2. Quitting midway is saved through **Continue**.
-3. The Lighter becomes the **Steam Broom**.
+3. ~~The Lighter becomes the Steam Broom.~~ Dropped: it stays the Lighter.
 4. Difficulty names are **Cosy** and **Blizzard**, both available from the start.
 5. The Yeti appears once per expedition, in Zone 3.
 

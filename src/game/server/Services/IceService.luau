@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
+local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
@@ -42,6 +43,8 @@ export type FieldMelt = {
 local IceService = {}
 
 local lastHitAt: { [Player]: number } = {}
+local lastShownAt: { [Player]: number } = {}
+local meltShown: UnreliableRemoteEvent
 local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
 local zoneMeltedCallbacks: { (number) -> () } = {}
 local fieldMeltedCallbacks: { (Player, FieldMelt) -> () } = {}
@@ -246,6 +249,20 @@ local function fieldAt(point: Vector3, margin: number): (number?, MeltField.Melt
 	return nil, nil
 end
 
+-- Tells everyone else where a player melts, so they see the arm, flame and steam (ToolPoseController). Effects only.
+local function showMelt(player: Player, point: Vector3, ice: boolean)
+	local now = os.clock()
+	if now - (lastShownAt[player] or 0) < ViewConfig.ShowMeltEvery then
+		return
+	end
+	lastShownAt[player] = now
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			meltShown:FireClient(other, player, point, ice)
+		end
+	end
+end
+
 local function onMeltPoint(player: Player, target: unknown)
 	-- Never trust remote arguments. A NaN fails every comparison, so fieldAt rejects it.
 	if typeof(target) ~= "Vector3" then
@@ -285,7 +302,9 @@ local function onMeltPoint(player: Player, target: unknown)
 
 	local brush = MeltConfig.GetBrush(toolId)
 	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
-	recordField(player, zoneId, field, field:Hit(point, brush.Radius, damage * brush.Power))
+	local removed = field:Hit(point, brush.Radius, damage * brush.Power)
+	recordField(player, zoneId, field, removed)
+	showMelt(player, point, removed.Ice > removed.Snow)
 end
 
 local function onMeltBlock(player: Player, block: unknown)
@@ -343,6 +362,7 @@ local function onMeltBlock(player: Player, block: unknown)
 	end
 
 	lastHitAt[player] = now
+	showMelt(player, part.Position, true)
 
 	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
 	if eventBlock then
@@ -424,10 +444,12 @@ end
 
 function IceService.Start()
 	Remotes.Event("MeltBlock").OnServerEvent:Connect(onMeltBlock)
+	meltShown = Remotes.Unreliable("MeltShown")
 	Remotes.Event("MeltPoint").OnServerEvent:Connect(onMeltPoint)
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastHitAt[player] = nil
+		lastShownAt[player] = nil
 		partBlocks[player] = nil
 	end)
 end

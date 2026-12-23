@@ -3,7 +3,7 @@
 -- collects them; this only plays the effects: pop out of the block, bob on the ground, and fly to
 -- the player who collected them. Everything runs in one Heartbeat loop.
 -- Chunks from terrain fields (look "Snow" or "Ice") are bigger the more they hold, and rest on the snow around them,
--- sinking as it melts.
+-- sinking as it melts. They tumble out, bounce twice and lie still; Low Performance skips the tumbling.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +17,7 @@ local player = Players.LocalPlayer
 
 local POP_TIME = 0.35 -- seconds to arc from the block to the ground
 local POP_HEIGHT = 3
+local TUMBLE_TIME = 0.95 -- seconds for a chunk to fly out and bounce to rest
 local FLY_TIME = 0.3 -- seconds to fly into a player
 local BOB_HEIGHT = 0.3
 local SPIN_SPEED = 2 -- radians per second
@@ -38,6 +39,8 @@ type Visual = {
 	Look: string?,
 	GroundY: number,
 	NextCheck: number,
+	Turn: CFrame, -- how a chunk lies
+	Axis: Vector3, -- what it tumbles around
 }
 
 local visuals: { [number]: Visual } = {}
@@ -74,9 +77,11 @@ local function makePart(shardId: string, look: string?, size: number): BasePart
 		part.Shape = Enum.PartType.Ball
 		part.Color = Color3.fromRGB(245, 249, 255)
 		part.Material = Enum.Material.Snow
+		part.MaterialVariant = "MeltSnow" -- the same look as the ground
 		part.Transparency = 0
 	elseif look == "Ice" then
 		part.Material = Enum.Material.Ice
+		part.Color = Color3.fromRGB(150, 220, 250)
 		part.Transparency = 0.05
 	end
 	part.Anchored = true
@@ -117,6 +122,8 @@ local function onDropped(encoded: { { any } })
 				Look = look,
 				GroundY = landing.Y,
 				NextCheck = now + GROUND_CHECK,
+				Turn = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6),
+				Axis = Vector3.new(math.random() - 0.5, 0.3, math.random() - 0.5).Unit,
 			}
 		end
 	end
@@ -159,7 +166,21 @@ local function update()
 		if visual.State == "Pop" then
 			local t = math.min(elapsed / POP_TIME, 1)
 			local position = visual.From:Lerp(visual.Landing, t) + Vector3.new(0, math.sin(t * math.pi) * POP_HEIGHT, 0)
-			visual.Part.CFrame = CFrame.new(position) * CFrame.Angles(math.rad(45), t * 4, math.rad(45))
+			if visual.Look and not simple then
+				-- Three hops, each lower and shorter: 55%, 28% and 17% of the time.
+				t = math.min(elapsed / TUMBLE_TIME, 1)
+				local hop, from, length = 1, 0, 0.55
+				if t > 0.83 then
+					hop, from, length = 0.1, 0.83, 0.17
+				elseif t > 0.55 then
+					hop, from, length = 0.32, 0.55, 0.28
+				end
+				local rise = math.sin((t - from) / length * math.pi) * POP_HEIGHT * hop
+				local slide = 1 - (1 - t) ^ 2
+				visual.Part.CFrame = CFrame.new(visual.From:Lerp(visual.Landing, slide) + Vector3.new(0, rise, 0)) * CFrame.fromAxisAngle(visual.Axis, (1 - slide) * 11) * visual.Turn
+			else
+				visual.Part.CFrame = CFrame.new(position) * CFrame.Angles(math.rad(45), t * 4, math.rad(45))
+			end
 			if t >= 1 then
 				visual.State = "Idle"
 			end
@@ -167,11 +188,9 @@ local function update()
 			if visual.Look and now >= visual.NextCheck then
 				visual.NextCheck = now + GROUND_CHECK
 				visual.Landing = restingPlace(visual.Landing, visual.GroundY)
-				if simple then
-					visual.Part.CFrame = CFrame.new(visual.Landing)
-				end
+				visual.Part.CFrame = CFrame.new(visual.Landing) * visual.Turn
 			end
-			if not simple then
+			if not simple and not visual.Look then
 				local bob = math.sin(now * 3 + visual.Phase) * BOB_HEIGHT
 				visual.Part.CFrame = CFrame.new(visual.Landing + Vector3.new(0, bob + 0.3, 0))
 					* CFrame.Angles(math.rad(45), now * SPIN_SPEED + visual.Phase, math.rad(45))

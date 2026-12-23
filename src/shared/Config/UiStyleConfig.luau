@@ -34,7 +34,7 @@ UiStyleConfig.PanelStroke = 3
 UiStyleConfig.ButtonStroke = 2
 UiStyleConfig.SnowDrips = 9 -- drips along a panel's top edge (fewer when Low Performance is on)
 
--- Names of ScreenGuis the skin leaves alone (the Studio-only Debug panel).
-UiStyleConfig.SkipGuis = { "Debug", "DebugPanel" } :: { string }
+-- Names of ScreenGuis the skin leaves alone (the Studio-only Debug panel, the crosshair).
+UiStyleConfig.SkipGuis = { "Debug", "DebugPanel", "View" } :: { string }
 
 return UiStyleConfig

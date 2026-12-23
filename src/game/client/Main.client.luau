@@ -34,6 +34,8 @@ local TutorialController = require(Controllers:WaitForChild("TutorialController"
 local SettingsController = require(Controllers:WaitForChild("SettingsController"))
 local SoundController = require(Controllers:WaitForChild("SoundController"))
 local UiSkin = require(ReplicatedStorage.Shared.Util.UiSkin)
+local CameraController = require(Controllers:WaitForChild("CameraController"))
+local ToolPoseController = require(Controllers:WaitForChild("ToolPoseController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
@@ -50,6 +52,8 @@ local player = Players.LocalPlayer
 if not player:GetAttribute("DataLoaded") then
 	player:GetAttributeChangedSignal("DataLoaded"):Wait()
 end
+CameraController.Start() -- first person; before the tool, which aims through it
+ToolPoseController.Start()
 ToolController.Start()
 BackpackController.Start()
 ShopController.Start()

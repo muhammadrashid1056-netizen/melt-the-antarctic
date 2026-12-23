@@ -1,0 +1,298 @@
+--!strict
+-- CameraController: the player's view. First person is the main view (setting Camera = "First"); "Third" shows your character,
+-- and riding a vehicle always does. It also draws the crosshair and decides when the mouse is free to click menus.
+--
+-- Input Action System: ReplicatedStorage.Inputs.ViewContext
+--   FreeMouse  (press)  M: frees or locks the mouse in first person, to click the HUD
+--   SwapView   (press)  V: first or third person (saved with the settings)
+-- The mouse is also free while a panel or pop-up is open (PlayerGui attributes PanelOpen and MenuOpen). Closing the panel,
+-- or clicking the world, locks it again.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
+
+local CameraController = {}
+
+local player = Players.LocalPlayer
+
+local firstPerson = true
+local mouseFreed = false -- by the FreeMouse key
+local pendingLook = Vector2.zero
+local faceSpawn = 0 -- frames left in which a new character's view turns to where the spawn faces
+local crosshair: Frame
+local ring: UIStroke
+local dot: Frame
+local closer: TextLabel
+local hint: TextLabel
+local pulse = 0
+
+local function usingMouse(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+end
+
+local function playerGui(): PlayerGui
+	return player:WaitForChild("PlayerGui") :: PlayerGui
+end
+
+local function isRiding(): boolean
+	local folder = player:FindFirstChild("VehicleData")
+	local vehicle = folder and folder:GetAttribute("Vehicle")
+	return type(vehicle) == "string" and vehicle ~= ""
+end
+
+local function wantsFirst(): boolean
+	local settings = player:FindFirstChild("SettingsData")
+	return not (settings and settings:GetAttribute("Camera") == "Third")
+end
+
+local function refreshView()
+	local riding = isRiding()
+	firstPerson = wantsFirst() and not riding
+	-- Order matters: the smallest zoom may never be above the largest.
+	player.CameraMinZoomDistance = 0.5
+	if firstPerson then
+		-- Not CameraMode.LockFirstPerson: that keeps the mouse locked even when a menu is open.
+		player.CameraMaxZoomDistance = 0.5
+	else
+		player.CameraMaxZoomDistance = ViewConfig.ThirdMaxZoom
+		player.CameraMinZoomDistance = if riding then ViewConfig.RideMinZoom else ViewConfig.ThirdMinZoom
+	end
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera.FieldOfView = if firstPerson then ViewConfig.FieldOfView else 70
+	end
+end
+
+function CameraController.IsFirstPerson(): boolean
+	return firstPerson
+end
+
+-- True while the mouse is for menus, so the tool must not fire.
+function CameraController.IsMouseFree(): boolean
+	local gui = playerGui()
+	return usingMouse() and (mouseFreed or gui:GetAttribute("PanelOpen") == true or gui:GetAttribute("MenuOpen") == true)
+end
+
+-- The ray through what the player points at: the crosshair, or the mouse cursor in third person.
+function CameraController.GetAimRay(): Ray
+	local camera = workspace.CurrentCamera
+	if not firstPerson and usingMouse() then
+		local mouse = UserInputService:GetMouseLocation()
+		return camera:ViewportPointToRay(mouse.X, mouse.Y)
+	end
+	local size = camera.ViewportSize
+	return camera:ViewportPointToRay(size.X / 2, size.Y / 2)
+end
+
+-- Turns the camera by a drag in pixels (the thumb that holds the Melt button).
+function CameraController.AddLook(pixels: Vector2)
+	pendingLook += pixels
+end
+
+-- `ready`: what you point at will melt. `tooFar`: it would, from nearer by.
+function CameraController.SetAimState(ready: boolean, tooFar: boolean)
+	closer.Visible = tooFar
+	local color = if ready then Color3.fromRGB(255, 176, 66) else Color3.new(1, 1, 1)
+	ring.Color = color
+	dot.BackgroundColor3 = color
+	ring.Transparency = if ready then 0.1 else 0.55
+end
+
+function CameraController.Pulse()
+	pulse = 1
+end
+
+local function buildGui()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "View"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = -1
+	gui.Parent = playerGui()
+
+	crosshair = Instance.new("Frame")
+	crosshair.Name = "Crosshair"
+	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+	crosshair.Position = UDim2.fromScale(0.5, 0.5)
+	crosshair.Size = UDim2.fromOffset(24, 24)
+	crosshair.BackgroundTransparency = 1
+	crosshair.Parent = gui
+	Instance.new("UICorner", crosshair).CornerRadius = UDim.new(0.5, 0)
+	ring = Instance.new("UIStroke")
+	ring.Thickness = 2
+	ring.Color = Color3.new(1, 1, 1)
+	ring.Parent = crosshair
+	dot = Instance.new("Frame")
+	dot.Name = "Dot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(5, 5)
+	dot.BorderSizePixel = 0
+	dot.Parent = crosshair
+	Instance.new("UICorner", dot).CornerRadius = UDim.new(0.5, 0)
+	local outline = Instance.new("UIStroke")
+	outline.Color = Color3.fromRGB(20, 30, 50)
+	outline.Transparency = 0.4
+	outline.Parent = dot
+
+	closer = Instance.new("TextLabel")
+	closer.Name = "GetCloser"
+	closer.AnchorPoint = Vector2.new(0.5, 0)
+	closer.Position = UDim2.new(0.5, 0, 1, 6)
+	closer.Size = UDim2.fromOffset(120, 18)
+	closer.BackgroundTransparency = 1
+	closer.Font = Enum.Font.FredokaOne
+	closer.TextSize = 15
+	closer.TextColor3 = Color3.new(1, 1, 1)
+	closer.TextStrokeTransparency = 0.3
+	closer.Text = "Get closer"
+	closer.Visible = false
+	closer.Parent = crosshair
+
+	hint = Instance.new("TextLabel")
+	hint.Name = "MouseHint"
+	hint.AnchorPoint = Vector2.new(0, 1)
+	hint.Size = UDim2.fromOffset(220, 18)
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.FredokaOne
+	hint.TextSize = 14
+	hint.TextColor3 = Color3.new(1, 1, 1)
+	hint.TextStrokeTransparency = 0.4
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.Text = "M: use the menus"
+	hint.Parent = gui
+	local function place()
+		local clear = playerGui():GetAttribute("BottomClear")
+		hint.Position = UDim2.new(0, 12, 1, -(if type(clear) == "number" then clear else 60))
+	end
+	playerGui():GetAttributeChangedSignal("BottomClear"):Connect(place)
+	place()
+end
+
+local function buildInputs()
+	local inputs = ReplicatedStorage:FindFirstChild("Inputs") or Instance.new("Folder")
+	inputs.Name = "Inputs"
+	inputs.Parent = ReplicatedStorage
+	local context = Instance.new("InputContext")
+	context.Name = "ViewContext"
+	local function key(name: string, keyCode: Enum.KeyCode, pressed: () -> ())
+		local action = Instance.new("InputAction")
+		action.Name = name
+		action.Type = Enum.InputActionType.Bool
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = keyCode
+		binding.Parent = action
+		action.Parent = context
+		action.Pressed:Connect(pressed)
+	end
+	key("FreeMouse", Enum.KeyCode.M, function()
+		mouseFreed = not mouseFreed
+	end)
+	local setRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteFunction
+	key("SwapView", Enum.KeyCode.V, function()
+		setRemote:InvokeServer("Camera", if wantsFirst() then "Third" else "First")
+	end)
+	context.Parent = inputs
+end
+
+-- True if the mouse is over something it can click.
+local function overButton(): boolean
+	local mouse = UserInputService:GetMouseLocation()
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	for _, object in playerGui():GetGuiObjectsAtPosition(mouse.X - inset.X, mouse.Y - inset.Y) do
+		if object:IsA("GuiButton") then
+			return true
+		end
+	end
+	return false
+end
+
+function CameraController.Start()
+	buildGui()
+	buildInputs()
+
+	local settings = player:WaitForChild("SettingsData")
+	settings:GetAttributeChangedSignal("Camera"):Connect(refreshView)
+	local function watchVehicle(folder: Instance)
+		folder:GetAttributeChangedSignal("Vehicle"):Connect(refreshView)
+	end
+	local vehicle = player:FindFirstChild("VehicleData")
+	if vehicle then
+		watchVehicle(vehicle)
+	end
+	player.ChildAdded:Connect(function(child)
+		if child.Name == "VehicleData" then
+			watchVehicle(child)
+			refreshView()
+		end
+	end)
+	refreshView()
+
+	playerGui():GetAttributeChangedSignal("PanelOpen"):Connect(function()
+		if playerGui():GetAttribute("PanelOpen") ~= true then
+			mouseFreed = false
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if mouseFreed and not processed and input.UserInputType == Enum.UserInputType.MouseButton1 and not overButton() then
+			mouseFreed = false
+		end
+	end)
+
+	player.CharacterAdded:Connect(function(character)
+		character:WaitForChild("HumanoidRootPart", 10)
+		faceSpawn = 10
+	end)
+	if player.Character then
+		faceSpawn = 10
+	end
+
+	-- Before the camera script runs: it reads the camera's direction and keeps it.
+	RunService:BindToRenderStep("MeltThumbLook", Enum.RenderPriority.Camera.Value - 1, function()
+		local camera = workspace.CurrentCamera
+		if faceSpawn > 0 then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				faceSpawn -= 1
+				local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+				local facing = if spawn then spawn.CFrame.LookVector else root.CFrame.LookVector
+				camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, facing)
+			end
+			pendingLook = Vector2.zero
+		elseif pendingLook.Magnitude > 0 then
+			local speed = math.rad(ViewConfig.TouchLookSpeed)
+			local pitch, yaw = camera.CFrame:ToOrientation()
+			pitch = math.clamp(pitch - pendingLook.Y * speed, math.rad(-78), math.rad(78))
+			camera.CFrame = CFrame.new(camera.CFrame.Position) * CFrame.fromOrientation(pitch, yaw - pendingLook.X * speed, 0)
+			pendingLook = Vector2.zero
+		end
+	end)
+	-- After the camera script, which locks the mouse in first person every frame.
+	local wasFree = false
+	RunService:BindToRenderStep("MeltFreeMouse", Enum.RenderPriority.Last.Value, function()
+		local free = firstPerson and CameraController.IsMouseFree()
+		if free then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		elseif wasFree and firstPerson then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		end
+		wasFree = free
+	end)
+	RunService.RenderStepped:Connect(function(dt)
+		local free = CameraController.IsMouseFree()
+		local mouse = usingMouse()
+		-- In third person with a mouse the cursor itself is the aim.
+		crosshair.Visible = not free and (firstPerson or not mouse)
+		hint.Visible = firstPerson and mouse and not free
+		UserInputService.MouseIconEnabled = not (firstPerson and mouse and not free)
+		pulse *= math.exp(-14 * dt)
+		local size = 24 + pulse * 7
+		crosshair.Size = UDim2.fromOffset(size, size)
+	end)
+end
+
+return CameraController
