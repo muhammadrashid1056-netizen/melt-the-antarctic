@@ -1,0 +1,30 @@
+{
+  "name": "MeltTheAntarctic-TerrainTest",
+  "servePort": 34874,
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": true, "AuthorityMode": "Server" },
+      "Spawn": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [12, 1, 12],
+          "CFrame": [0, 0.5, 0, -1, 0, 0, 0, 1, 0, 0, 0, -1],
+          "Neutral": true
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "TerrainTest": { "$path": "src/terraintest/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/terraintest/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/terraintest/client" }
+      }
+    }
+  }
+}

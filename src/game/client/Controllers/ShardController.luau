@@ -2,6 +2,8 @@
 -- ShardController: draws shard drops on this client. The server owns the drops and decides who
 -- collects them; this only plays the effects: pop out of the block, bob on the ground, and fly to
 -- the player who collected them. Everything runs in one Heartbeat loop.
+-- Chunks from terrain fields (look "Snow" or "Ice") are bigger the more they hold, and rest on the snow around them,
+-- sinking as it melts.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +21,9 @@ local FLY_TIME = 0.3 -- seconds to fly into a player
 local BOB_HEIGHT = 0.3
 local SPIN_SPEED = 2 -- radians per second
 local SHARD_SIZE = 0.9
+local CHUNK_SIZE = 1.1 -- studs, for a chunk of 1 shard; grows with the cube root of the amount
+local CHUNK_MAX_SIZE = 3.2
+local GROUND_CHECK = 0.4 -- seconds between checks of the snow under a chunk
 
 type Visual = {
 	Part: BasePart,
@@ -29,23 +34,51 @@ type Visual = {
 	FlyFrom: Vector3?,
 	Target: Player?,
 	Phase: number,
+	Size: number,
+	Look: string?,
+	GroundY: number,
+	NextCheck: number,
 }
 
 local visuals: { [number]: Visual } = {}
 local folder: Folder
 
+local terrainOnly = RaycastParams.new()
+terrainOnly.FilterType = Enum.RaycastFilterType.Include
+terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
+terrainOnly.IgnoreWater = true
+
 local function lowPerformance(): boolean
 	return player:GetAttribute("LowPerformance") == true
 end
 
-local function makePart(shardId: string): BasePart
+-- The top of the snow at a chunk's spot, or its own ground position when bare.
+local function restingPlace(position: Vector3, groundY: number): Vector3
+	local hit = workspace:Raycast(Vector3.new(position.X, groundY + 40, position.Z), Vector3.new(0, -40, 0), terrainOnly)
+	return Vector3.new(position.X, if hit then hit.Position.Y + 0.5 else groundY, position.Z)
+end
+
+local function sizeOf(look: string?, amount: number): number
+	return if look then math.min(CHUNK_SIZE * math.max(amount, 1) ^ (1 / 3), CHUNK_MAX_SIZE) else SHARD_SIZE
+end
+
+local function makePart(shardId: string, look: string?, size: number): BasePart
 	local shard = ShardConfig.Shards[shardId]
 	local part = Instance.new("Part")
 	part.Name = "Shard"
-	part.Size = Vector3.one * SHARD_SIZE
+	part.Size = Vector3.one * size
 	part.Color = if shard then shard.Color else Color3.new(1, 1, 1)
 	part.Material = Enum.Material.Glass
 	part.Transparency = 0.15
+	if look == "Snow" then
+		part.Shape = Enum.PartType.Ball
+		part.Color = Color3.fromRGB(245, 249, 255)
+		part.Material = Enum.Material.Snow
+		part.Transparency = 0
+	elseif look == "Ice" then
+		part.Material = Enum.Material.Ice
+		part.Transparency = 0.05
+	end
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
@@ -59,18 +92,31 @@ local function onDropped(encoded: { { any } })
 	local now = os.clock()
 	for _, entry in encoded do
 		local id, shardId = entry[1] :: number, entry[2] :: string
-		if not visuals[id] then
+		local look = entry[10] :: string?
+		local size = sizeOf(look, entry[3] :: number)
+		local existing = visuals[id]
+		if existing then
+			-- The same chunk grew.
+			if existing.State ~= "Fly" then
+				existing.Size = size
+				existing.Part.Size = Vector3.one * size
+			end
+		else
 			local landing = Vector3.new(entry[4] :: number, entry[5] :: number, entry[6] :: number)
 			local from = Vector3.new(entry[7] :: number, entry[8] :: number, entry[9] :: number)
 			visuals[id] = {
-				Part = makePart(shardId),
+				Part = makePart(shardId, look, size),
 				From = from,
-				Landing = landing,
+				Landing = if look then restingPlace(landing, landing.Y) else landing,
 				State = "Pop",
 				StartedAt = now,
 				FlyFrom = nil,
 				Target = nil,
 				Phase = math.random() * math.pi * 2,
+				Size = size,
+				Look = look,
+				GroundY = landing.Y,
+				NextCheck = now + GROUND_CHECK,
 			}
 		end
 	end
@@ -118,6 +164,13 @@ local function update()
 				visual.State = "Idle"
 			end
 		elseif visual.State == "Idle" then
+			if visual.Look and now >= visual.NextCheck then
+				visual.NextCheck = now + GROUND_CHECK
+				visual.Landing = restingPlace(visual.Landing, visual.GroundY)
+				if simple then
+					visual.Part.CFrame = CFrame.new(visual.Landing)
+				end
+			end
 			if not simple then
 				local bob = math.sin(now * 3 + visual.Phase) * BOB_HEIGHT
 				visual.Part.CFrame = CFrame.new(visual.Landing + Vector3.new(0, bob + 0.3, 0))
@@ -133,7 +186,7 @@ local function update()
 				-- Ease in, so shards speed up as they reach the player.
 				local eased = t * t
 				visual.Part.CFrame = CFrame.new((visual.FlyFrom :: Vector3):Lerp(destination, eased))
-				visual.Part.Size = Vector3.one * SHARD_SIZE * (1 - eased * 0.6)
+				visual.Part.Size = Vector3.one * visual.Size * (1 - eased * 0.6)
 			end
 		end
 	end

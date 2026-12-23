@@ -14,5 +14,8 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Igloo | fff6ry | 104794691089153 |
 | Cute Snowman | seG1as | 11960475174 |
 | Snow Pile | GabeLikesCheese_1 | 8315821848 |
+| Free Low Poly Boat: Rowing Boat & Dock | SpartanXGeneral | 127438786062120 |
+| Seashells | giaxtreme | 12271376162 |
+| low poly pack of rocks | xeroxf41 | 111515386723132 |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

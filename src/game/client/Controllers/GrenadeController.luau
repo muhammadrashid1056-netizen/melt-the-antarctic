@@ -49,7 +49,8 @@ local function aimPoint(): Vector3?
 			local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Include
-			params.FilterDescendantsInstances = { zones }
+			params.FilterDescendantsInstances = { zones, workspace.Terrain }
+			params.IgnoreWater = true
 			local result = workspace:Raycast(ray.Origin, ray.Direction * 500, params)
 			if result then
 				local flat = Vector3.new(result.Position.X - root.Position.X, 0, result.Position.Z - root.Position.Z)

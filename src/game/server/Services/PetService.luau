@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local DataService = require(script.Parent.DataService)
@@ -307,7 +308,8 @@ end
 
 -- Auto-melt -----------------------------------------------------------------
 
-type Candidate = { Block: BasePart, Distance: number }
+-- A block, or a point on a terrain field.
+type Candidate = { Block: BasePart?, Position: Vector3, ZoneId: number, Distance: number }
 
 local function nearbyBlocks(player: Player, root: BasePart, limit: number): { Candidate }
 	local found: { Candidate } = {}
@@ -320,6 +322,12 @@ local function nearbyBlocks(player: Player, root: BasePart, limit: number): { Ca
 				and position.X <= max.X + range
 				and position.Z >= min.Z - range
 				and position.Z <= max.Z + range
+			local field = if near then ZoneService.GetField(zoneId) else nil
+			if field then
+				for _, point in field:FindNearest(position, range, limit) do
+					table.insert(found, { Block = nil, Position = point, ZoneId = zoneId, Distance = (point - position).Magnitude })
+				end
+			end
 			local ice = if near then ZoneService.GetIceFolder(zoneId) else nil
 			if ice then
 				local half = zone.BlockSize / 2
@@ -327,7 +335,7 @@ local function nearbyBlocks(player: Player, root: BasePart, limit: number): { Ca
 					if block:IsA("BasePart") then
 						local distance = (block.Position - position).Magnitude - half
 						if distance <= range then
-							table.insert(found, { Block = block, Distance = distance })
+							table.insert(found, { Block = block, Position = block.Position, ZoneId = zoneId, Distance = distance })
 						end
 					end
 				end
@@ -354,10 +362,17 @@ local function autoMeltTick()
 			local targets = nearbyBlocks(player, root, #pets)
 			if #targets > 0 then
 				for index, pet in pets do
-					local target = targets[(index - 1) % #targets + 1].Block
+					local target = targets[(index - 1) % #targets + 1]
 					local damage = PetConfig.GetPower(pet.Species, pet.Rarity, pet.Golden) * PetConfig.AutoMeltTick
 					local position = target.Position
-					if target.Parent and IceService.DamageBlock(player, target, damage) and #events < PetConfig.HitEventsPerTick then
+					local block = target.Block
+					local hit
+					if block then
+						hit = block.Parent ~= nil and IceService.DamageBlock(player, block, damage)
+					else
+						hit = IceService.DamageField(player, target.ZoneId, position, MeltConfig.PetBrush.Radius, damage * MeltConfig.PetBrush.Power)
+					end
+					if hit and #events < PetConfig.HitEventsPerTick then
 						table.insert(events, { player.UserId, pet.Id, position.X, position.Y, position.Z })
 					end
 				end

@@ -90,6 +90,11 @@ local function onDescendantAdded(instance: Instance)
 	end
 end
 
+-- A puff of steam where the player's tool meets snow or ice terrain.
+function MeltEffectsController.Steam(position: Vector3)
+	emitAt(steamEmitter, position, STEAM_PER_HIT)
+end
+
 function MeltEffectsController.Start()
 	buildEmitters()
 	local zones = workspace:WaitForChild("Zones")

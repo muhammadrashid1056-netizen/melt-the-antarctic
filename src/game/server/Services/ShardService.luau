@@ -2,15 +2,20 @@
 -- ShardService: shard drops from broken blocks, and automatic pickup.
 --
 -- Drops exist only as server data; clients draw them. Any player can collect any drop.
---   ShardsDropped(drops)            server -> clients: new drops, as { {id, shardId, amount, x, y, z, fromX, fromY, fromZ} }
+--   ShardsDropped(drops)            server -> clients: new drops, as { {id, shardId, amount, x, y, z, fromX, fromY, fromZ, look} }
+--                                   An id that is already out means that drop grew to this amount.
 --   ShardsCollected(ids, collector) server -> clients: these drops were collected by that player
 --   ShardsRemoved(ids)              server -> clients: these drops expired or were cleared
 -- Pickup: every PickupTick, a drop within a player's Pickup Range (upgrade) goes into their backpack
 -- if it has room. If only part fits, the rest stays on the ground.
+--
+-- Terrain fields (MeltConfig) drop chunks instead (look "Snow" or "Ice"): each player's melting adds up until it fills
+-- a chunk, and a new chunk joins one lying close by, so there are few and big ones.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ShardConfig = require(ReplicatedStorage.Shared.Config.ShardConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
@@ -31,6 +36,7 @@ type Drop = {
 	From: Vector3,
 	CollectableAt: number,
 	ExpiresAt: number,
+	Look: string?, -- "Snow" or "Ice": a chunk from a terrain field; nil: a shard from a block
 }
 
 local ShardService = {}
@@ -38,6 +44,7 @@ local ShardService = {}
 local drops: { [number]: Drop } = {}
 local nextId = 0
 local random = Random.new()
+local unpaid: { [Player]: { [string]: number } } = {} -- shards melted but not yet a whole chunk, by zone and look
 
 local droppedRemote: RemoteEvent
 local collectedRemote: RemoteEvent
@@ -54,6 +61,7 @@ local function encode(drop: Drop): { any }
 		drop.From.X,
 		drop.From.Y,
 		drop.From.Z,
+		drop.Look,
 	}
 end
 
@@ -93,7 +101,100 @@ local function spawnDrops(zoneId: number, centre: Vector3, groundY: number, shar
 	droppedRemote:FireAllClients(encoded)
 end
 
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- One chunk, or a bigger neighbour when one of the same kind lies close (or the zone has too many already).
+local function dropChunk(zoneId: number, shardId: string, look: string, centre: Vector3, amount: number): Drop
+	local now = os.clock()
+	local nearest: Drop? = nil
+	local nearestDistance = math.huge
+	local count = 0
+	for _, drop in drops do
+		if drop.ZoneId == zoneId and drop.Look then
+			count += 1
+			local distance = flatDistance(drop.Position, centre)
+			if drop.Look == look and distance < nearestDistance then
+				nearest, nearestDistance = drop, distance
+			end
+		end
+	end
+	if nearest and (nearestDistance <= MeltConfig.ChunkMergeRadius or count >= MeltConfig.MaxChunksPerZone) then
+		nearest.Amount += amount
+		nearest.ExpiresAt = now + ShardConfig.DespawnTime
+		return nearest
+	end
+	nextId += 1
+	local angle = random:NextNumber() * math.pi * 2
+	local distance = random:NextNumber() * MeltConfig.ChunkScatter
+	local drop: Drop = {
+		Id = nextId,
+		ZoneId = zoneId,
+		ShardId = shardId,
+		Amount = amount,
+		-- On the ground: each client rests it on the snow it sees there.
+		Position = Vector3.new(centre.X + math.cos(angle) * distance, ZoneConfig.Get(zoneId).Origin.Y + 0.5, centre.Z + math.sin(angle) * distance),
+		From = centre,
+		CollectableAt = now + ShardConfig.PickupDelay,
+		ExpiresAt = now + ShardConfig.DespawnTime,
+		Look = look,
+	}
+	drops[drop.Id] = drop
+	return drop
+end
+
+local function onFieldMelted(player: Player, melt: IceService.FieldMelt)
+	local zone = ZoneConfig.Zones[melt.ZoneId]
+	local field = MeltConfig.Fields[melt.ZoneId]
+	local data = DataService.GetData(player)
+	if not zone or not field or not data then
+		return
+	end
+	local owed = unpaid[player]
+	if not owed then
+		owed = {}
+		unpaid[player] = owed
+	end
+	local yield = UpgradeConfig.GetValue("MiningYield", data.Upgrades.MiningYield) * BoostService.GetMultiplier(player, "ShardYield")
+	local changed: { [Drop]: boolean } = {}
+	local function pay(look: string, share: number, chunkShards: number)
+		local key = `{melt.ZoneId}_{look}`
+		local total = (owed[key] or 0) + field.Shards * share * yield
+		local chunks = math.min(math.floor(total / chunkShards), MeltConfig.MaxChunksPerHit)
+		if chunks > 0 then
+			local amount = math.floor(total / chunks)
+			for _ = 1, chunks do
+				changed[dropChunk(melt.ZoneId, zone.DropShard, look, melt.Position, amount)] = true
+			end
+			total -= amount * chunks
+		end
+		owed[key] = total
+	end
+	pay("Snow", melt.SnowShare, MeltConfig.SnowChunkShards)
+	pay("Ice", melt.IceShare, MeltConfig.IceChunkShards)
+
+	local encoded = {}
+	for drop in changed do
+		table.insert(encoded, encode(drop))
+	end
+	if #encoded > 0 then
+		droppedRemote:FireAllClients(encoded)
+	end
+end
+
+-- Chunks lie on snow of any height, so only their flat distance counts.
+local function inPickupRange(drop: Drop, position: Vector3, range: number): boolean
+	if drop.Look then
+		return math.abs(drop.Position.Y - position.Y) <= MeltConfig.ChunkPickupHeight and flatDistance(drop.Position, position) <= range
+	end
+	return (drop.Position - position).Magnitude <= range
+end
+
 local function onBlockBroken(player: Player, broken: IceService.BrokenBlock)
+	if broken.Field then
+		return -- onFieldMelted pays for terrain
+	end
 	local zone = ZoneConfig.Zones[broken.ZoneId]
 	local data = DataService.GetData(player)
 	if not zone or not data then
@@ -130,7 +231,7 @@ local function pickupTick()
 			end
 			local collected = {}
 			for id, drop in drops do
-				if now >= drop.CollectableAt and (drop.Position - root.Position).Magnitude <= range then
+				if now >= drop.CollectableAt and inPickupRange(drop, root.Position, range) then
 					local added = InventoryService.Add(player, drop.ShardId, drop.Amount)
 					if added <= 0 then
 						break -- backpack full
@@ -181,6 +282,10 @@ function ShardService.Start()
 	removedRemote = Remotes.Event("ShardsRemoved")
 
 	IceService.OnBlockBroken(onBlockBroken)
+	IceService.OnFieldMelted(onFieldMelted)
+	Players.PlayerRemoving:Connect(function(player)
+		unpaid[player] = nil
+	end)
 
 	-- A player who joins late sees the drops already on the ground.
 	DataService.OnPlayerReady(function(player)

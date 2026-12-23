@@ -125,13 +125,24 @@ local function onThrow(player: Player, target: unknown): (boolean, string?)
 		return false, "Throw it at the ice"
 	end
 	local ice = ZoneService.GetIceFolder(zoneId)
-	if not ice then
+	local field = ZoneService.GetField(zoneId)
+	if not ice and not field then
 		return false, "Throw it at the ice"
 	end
 
 	readyAt[player] = now + GrenadeConfig.Cooldown
 	publish(player, data)
 	blastEvent:FireAllClients(position)
+
+	if field then
+		IceService.RemoveFieldShare(player, zoneId, position, GrenadeConfig.BlastRadius, GrenadeConfig.DamageFraction, GrenadeConfig.DamageFraction, function(surface: Vector3): boolean
+			return Vector3.new(surface.X - position.X, 0, surface.Z - position.Z).Magnitude <= GrenadeConfig.BlastRadius
+		end)
+		return true, nil
+	end
+	if not ice then
+		return true, nil
+	end
 
 	local radiusSquared = GrenadeConfig.BlastRadius * GrenadeConfig.BlastRadius
 	for _, block in ice:GetChildren() do

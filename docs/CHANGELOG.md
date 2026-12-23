@@ -6,6 +6,27 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.18 · 2026-12-23 · Milestone 8b: the shore
+- **Added:** a beach with a camp, dock and sea with icebergs; snowbanks, a forest edge and the glacier's peak in the distance. Players start facing it.
+- **Added:** sand, grass, a rowing boat, driftwood, shells, rocks and flowers to uncover under Zone 1's snow.
+- **Fixed:** thin snow no longer pops away; it thins out smoothly onto the ground.
+- **Changed:** cheaper scenery models, about 60% fewer triangles in the view from the beach.
+
+## 0.8.17 · 2026-12-23 · Milestone 8b: Zone 1 melts smoothly
+- **Changed:** Zone 1 is one smooth snowfield with an ice mound, made of terrain, instead of 400 blocks. You sweep or carve wherever you aim. Zones 2 to 4 still use blocks.
+- **Changed:** melting in Zone 1 drops snow clumps and ice chunks that merge into fewer, bigger ones, instead of small shards. A full clear pays the same as before.
+- **Added:** pets, vehicles, Thermite, Blizzards and the refreeze work on the new snow and ice.
+
+## 0.8.16 · 2026-12-23 · Milestone 8b: terrain test passed
+- **Design:** live terrain passed on a real phone (58 fps, 0.19 s delay), so the glacier keeps free carving. Melted ice will drop chunks you pick up and sell. Better snow and ice materials and effects are part of task B3.
+
+## 0.8.15 · 2026-12-23 · Milestone 8b: live terrain test
+- **Design:** the overhaul plan is approved and is now Milestone 8b.
+- **Added:** a standalone terrain test place that measures frame rate, melt delay, network and memory on a phone (`docs/PLAYTEST_A1.md`). The game itself is unchanged.
+
+## 0.8.14 · 2026-12-23 · Overhaul plan
+- **Design:** proposed plan for the map, terrain and melting overhaul (`docs/PLAN_OVERHAUL.md`). No code changed; waiting for approval.
+
 ## 0.8.13 · 2026-12-23 · Milestone 8: UI art pass
 - **Changed:** menu bar cut to Shop, Pets, Rewards, Quests plus Rides and More pop-ups; panels no longer cover the menu bar (menu hides on short screens while a panel is open).
 - **Added:** right-side offer tiles (next game pass, Boosts and packs).

@@ -31,7 +31,7 @@ local function announce(text: string, duration: number, kind: string)
 	announceRemote:FireAllClients(text, duration, kind)
 end
 
--- Anyone whose feet are inside the field's box is moved on top of the ice.
+-- Anyone whose feet are inside the field's box is moved on top of the snow or ice under them.
 local function liftPlayersOutOfField(zoneId: number)
 	local min, max = ZoneService.GetFieldBounds(zoneId)
 	for _, player in Players:GetPlayers() do
@@ -41,7 +41,8 @@ local function liftPlayersOutOfField(zoneId: number)
 			local p = root.Position
 			local inside = p.X >= min.X and p.X <= max.X and p.Z >= min.Z and p.Z <= max.Z and p.Y < max.Y + 2
 			if inside then
-				character:PivotTo(CFrame.new(p.X, max.Y + 4, p.Z) * root.CFrame.Rotation)
+				local top = ZoneService.GetSurfaceHeight(zoneId, p)
+				character:PivotTo(CFrame.new(p.X, top + 4, p.Z) * root.CFrame.Rotation)
 			end
 		end
 	end

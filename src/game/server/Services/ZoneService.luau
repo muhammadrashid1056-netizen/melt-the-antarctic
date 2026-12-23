@@ -7,19 +7,25 @@
 --   ServerStorage.ZoneTemplates.Zone1  The untouched field, cloned on every reset
 --
 -- The grid is generated from config so it stays in Git and is easy to retune. Scenery around the
--- field is built in Studio. IceService (next task) applies damage and updates BlocksLeft/MeltPercent.
+-- field is built in Studio. IceService applies damage and updates BlocksLeft/MeltPercent.
+--
+-- A zone in MeltConfig.Fields has no blocks: it is a MeltField (terrain snow and ice, see GetField) with the same
+-- folder attributes, where BlocksTotal and BlocksLeft are the field's size in block equivalents.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local MeltField = require(script.Parent.Parent.MeltField)
 
 local ZoneService = {}
 
 local partySize = 1 -- set from the party's size once the lobby sends parties (milestone 4)
 local zonesFolder: Folder
 local templatesFolder: Folder
+local fields: { [number]: MeltField.MeltField } = {}
 
 local function getOrCreateFolder(parent: Instance, name: string): Folder
 	local existing = parent:FindFirstChild(name)
@@ -77,11 +83,29 @@ local function buildTemplate(zone: ZoneConfig.Zone): Folder
 	return ice
 end
 
+-- Copies a terrain field's true amounts to the zone folder's attributes (the shared melt bar).
+local function publishField(zoneId: number, field: MeltField.MeltField)
+	local zoneFolder = getOrCreateFolder(zonesFolder, zoneName(zoneId))
+	local melted = field:GetMelted()
+	local total = field.Config.Blocks
+	zoneFolder:SetAttribute("BlocksTotal", total)
+	zoneFolder:SetAttribute("BlocksLeft", if melted >= 1 then 0 else math.max(math.ceil(total * (1 - melted)), 1))
+	zoneFolder:SetAttribute("MeltPercent", math.floor(melted * 1000 + 0.5) / 10) -- one decimal place
+end
+
 -- Puts a fresh copy of the template into the zone, with HP for the current party size.
 local function spawnField(zoneId: number)
 	local zone = ZoneConfig.Get(zoneId)
 	local name = zoneName(zoneId)
 	local zoneFolder = getOrCreateFolder(zonesFolder, name)
+
+	local field = fields[zoneId]
+	if field then
+		field:Refill(1 + ZoneConfig.PartyHpScale * (partySize - 1))
+		zoneFolder:SetAttribute("ZoneId", zone.Id)
+		publishField(zoneId, field)
+		return
+	end
 
 	local old = zoneFolder:FindFirstChild("Ice")
 	if old then
@@ -117,6 +141,20 @@ function ZoneService.GetZoneFolder(zoneId: number): Folder?
 	return if folder and folder:IsA("Folder") then folder else nil
 end
 
+-- The zone's terrain field, or nil for a zone made of blocks.
+function ZoneService.GetField(zoneId: number): MeltField.MeltField?
+	return fields[zoneId]
+end
+
+-- Call after changing a field, so the melt bar follows.
+function ZoneService.PublishField(zoneId: number)
+	local field = fields[zoneId]
+	if field then
+		publishField(zoneId, field)
+	end
+end
+
+-- The folder of ice blocks. Nil for a zone that is a terrain field.
 function ZoneService.GetIceFolder(zoneId: number): Folder?
 	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
 	local ice = zoneFolder and zoneFolder:FindFirstChild("Ice")
@@ -125,6 +163,10 @@ end
 
 -- The field's box: min and max corners, from the ground to the top of the blocks.
 function ZoneService.GetFieldBounds(zoneId: number): (Vector3, Vector3)
+	local field = fields[zoneId]
+	if field then
+		return field.Low, field.High
+	end
 	local zone = ZoneConfig.Get(zoneId)
 	local step = zone.BlockSize + zone.BlockGap
 	local halfX = ((zone.GridSize.X - 1) * step + zone.BlockSize) / 2
@@ -138,6 +180,16 @@ function ZoneService.GetPartySize(): number
 	return partySize
 end
 
+-- World Y a character's feet need at this spot to stand on the zone's snow or ice.
+function ZoneService.GetSurfaceHeight(zoneId: number, position: Vector3): number
+	local field = fields[zoneId]
+	if field then
+		return field:GetHeight(position)
+	end
+	local _, max = ZoneService.GetFieldBounds(zoneId)
+	return max.Y
+end
+
 -- Used by the lobby hand-off later. Takes effect at the next reset.
 function ZoneService.SetPartySize(size: number)
 	partySize = math.clamp(math.floor(size), 1, 8)
@@ -146,6 +198,21 @@ end
 -- Puts back some of the zone's melted blocks (Blizzard). Up to `count` missing blocks, chosen at random, at full HP,
 -- skipping any cell a player is standing in so nobody is shoved. Returns how many came back.
 function ZoneService.RefreezeBlocks(zoneId: number, count: number): number
+	local field = fields[zoneId]
+	if field then
+		local avoid: { Vector3 } = {}
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				table.insert(avoid, root.Position)
+			end
+		end
+		local perBlock = field.HpTotal / field.Config.Blocks
+		local restoredHp = field:Refreeze(count * perBlock, avoid)
+		publishField(zoneId, field)
+		return math.floor(restoredHp / perBlock + 0.5)
+	end
 	local ice = ZoneService.GetIceFolder(zoneId)
 	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
 	local template = templatesFolder:FindFirstChild(zoneName(zoneId))
@@ -217,12 +284,29 @@ function ZoneService.Start()
 	templatesFolder = getOrCreateFolder(ServerStorage, "ZoneTemplates")
 
 	for zoneId, zone in ZoneConfig.Zones do
+		local fieldConfig = MeltConfig.Fields[zoneId]
+		if fieldConfig then
+			local field = MeltField.new(fieldConfig)
+			fields[zoneId] = field
+			spawnField(zoneId)
+			print(`[ZoneService] Built {zone.Name}: terrain field, {field.CellsLeft} cells, {field.HpTotal} HP`)
+			continue
+		end
 		local template = buildTemplate(zone)
 		template.Name = zoneName(zoneId)
 		template.Parent = templatesFolder
 		spawnField(zoneId)
 		print(`[ZoneService] Built {zone.Name}: {#template:GetChildren()} blocks`)
 	end
+
+	task.spawn(function()
+		while true do
+			for _, field in fields do
+				field:Flush()
+			end
+			task.wait(1 / MeltConfig.FlushPerSecond)
+		end
+	end)
 end
 
 return ZoneService

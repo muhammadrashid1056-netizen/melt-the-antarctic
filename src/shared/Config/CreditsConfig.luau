@@ -17,6 +17,9 @@ CreditsConfig.Credits = {
 	{ Asset = "Igloo", Creator = "fff6ry", AssetId = 104794691089153 },
 	{ Asset = "Cute Snowman", Creator = "seG1as", AssetId = 11960475174 },
 	{ Asset = "Snow Pile", Creator = "GabeLikesCheese_1", AssetId = 8315821848 },
+	{ Asset = "Free Low Poly Boat: Rowing Boat & Dock", Creator = "SpartanXGeneral", AssetId = 127438786062120 },
+	{ Asset = "Seashells", Creator = "giaxtreme", AssetId = 12271376162 },
+	{ Asset = "low poly pack of rocks", Creator = "xeroxf41", AssetId = 111515386723132 },
 } :: { Credit }
 
 return CreditsConfig

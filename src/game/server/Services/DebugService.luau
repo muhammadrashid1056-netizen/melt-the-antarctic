@@ -96,6 +96,18 @@ end
 -- Leaves one block in the zone the player is in, so the next melt finishes the zone (and starts its zone event).
 handlers.AlmostMelt = function(player, _arg)
 	local zoneId = nearestZone(player)
+	local field = ZoneService.GetField(zoneId)
+	if field then
+		-- A terrain field keeps one small patch of snow by the front edge.
+		local keep = field.Low + Vector3.new((field.High.X - field.Low.X) / 2, 0, 18)
+		local everything = (field.High - field.Low).Magnitude
+		field:RemoveShare((field.Low + field.High) / 2, everything, 1, 1, function(surface: Vector3): boolean
+			return Vector3.new(surface.X - keep.X, 0, surface.Z - keep.Z).Magnitude > 6
+		end)
+		ZoneService.PublishField(zoneId)
+		teleportTo(player, keep + Vector3.new(0, 6, -10))
+		return "One patch left: melt it to finish the zone"
+	end
 	local ice = ZoneService.GetIceFolder(zoneId)
 	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
 	if not ice or not zoneFolder then
