@@ -349,6 +349,63 @@ function MeltField.Hit(self: MeltField, point: Vector3, radius: number, damage: 
 	return removed
 end
 
+-- Patches: groups of columns that still hold something and touch each other, as lists of column numbers.
+function MeltField.GetPatches(self: MeltField): { { number } }
+	local width, depth = self.Config.CellsX, self.Config.CellsZ
+	local seen: { [number]: boolean } = {}
+	local patches = {}
+	for start = 0, width * depth - 1 do
+		if not seen[start] and self:GetSurface(start) then
+			seen[start] = true
+			local patch = { start }
+			local at = 1
+			while at <= #patch do
+				local index = patch[at]
+				at += 1
+				local x, z = index % width, index // width
+				for _, step in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+					local nx, nz = x + step[1], z + step[2]
+					local near = nz * width + nx
+					if nx >= 0 and nx < width and nz >= 0 and nz < depth and not seen[near] and self:GetSurface(near) then
+						seen[near] = true
+						table.insert(patch, near)
+					end
+				end
+			end
+			table.insert(patches, patch)
+		end
+	end
+	return patches
+end
+
+-- The top of what is left in a column (by number, see GetPatches), or nil when it is bare.
+function MeltField.GetSurface(self: MeltField, index: number): Vector3?
+	return self:_surface(index % self.Config.CellsX, index // self.Config.CellsX)
+end
+
+-- Takes a share (0 to 1) of a column's starting amount. Returns the snow HP and ice HP that went.
+function MeltField.DrainColumn(self: MeltField, index: number, share: number): (number, number)
+	local x, z = index % self.Config.CellsX, index // self.Config.CellsX
+	if self._isIce[index] then
+		local gone = 0
+		for y = 0, self.Config.CellsY - 1 do
+			local at = cell(self, x, y, z)
+			local fill = buffer.readf32(self._ice, at * 4)
+			if fill > 0 then
+				local hp = math.min(buffer.readf32(self._startIce, at * 4) * share, fill) * self._iceHp
+				gone += take(self, { IsIce = true, Index = at, X = x, Z = z, Weight = 1, Hp = hp }, hp)
+			end
+		end
+		return 0, gone
+	end
+	local depth = buffer.readf32(self._depths, index * 4)
+	if depth <= 0 then
+		return 0, 0
+	end
+	local hp = math.min(buffer.readf32(self._startDepths, index * 4) * share, depth) * self._snowHp
+	return take(self, { IsIce = false, Index = index, X = x, Z = z, Weight = 1, Hp = hp }, hp), 0
+end
+
 -- Plows and blasts: takes a share (0 to 1) of the starting amount from every column within `radius` of `center` that
 -- passes `test(position of the column's surface)`.
 function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number, snowShare: number, iceShare: number, test: (Vector3) -> boolean): Removed

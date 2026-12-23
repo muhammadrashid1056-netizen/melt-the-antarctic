@@ -1,0 +1,321 @@
+--!strict
+-- FinaleService: finishes a terrain zone (ZoneService.GetField) for the players. Tuning: FinaleConfig.
+--   Leftovers  small patches cut off from the rest melt by themselves; the last player who melted there is paid.
+--   Glow hint  a player who melts nothing for a while is shown the nearest large patch (remote MeltHint).
+--   Finale     from FinaleConfig.StartAt on, the rest melts in a wave. Everyone in the zone shares the payout, which lands
+--              beside them. Then the zone is thawed for good (until a Refreeze), the penguins leave, each player in the
+--              zone may get a penguin as a pet (once per save), and ZoneAccessService opens the next zone.
+--
+-- Zone folder attributes: FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
+-- Remotes, server -> client:
+--   SelfMelt(points, ice)  unreliable: steam where the zone melts by itself
+--   MeltHint(position?)    where to glow, nil for nowhere (not an attribute: the player is near the attribute size limit)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
+local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local EventService = require(script.Parent.EventService)
+local IceService = require(script.Parent.IceService)
+local InventoryService = require(script.Parent.InventoryService)
+local PetService = require(script.Parent.PetService)
+local ZoneAccessService = require(script.Parent.ZoneAccessService)
+local ZoneService = require(script.Parent.ZoneService)
+local EventHelpers = require(script.Parent.Events.EventHelpers)
+local MeltField = require(script.Parent.Parent.MeltField)
+local Remotes = require(script.Parent.Parent.Remotes)
+
+local FinaleService = {}
+
+type State = {
+	LastHp: number, -- at the last scan
+	Patches: { { number } },
+	Draining: { [number]: number }, -- leftover columns and how much of each has gone (0 to 1)
+	LastPlayer: Player?,
+	LastPosition: Vector3?,
+}
+
+local states: { [number]: State } = {}
+local readySince: { [Player]: number } = {}
+local hints: { [Player]: Vector3 } = {}
+local selfMelt: UnreliableRemoteEvent
+local hintRemote: RemoteEvent
+local announceRemote: RemoteEvent
+local noticeRemote: RemoteEvent
+local random = Random.new()
+
+local function newState(): State
+	return { LastHp = -1, Patches = {}, Draining = {} }
+end
+
+local function showSteam(points: { Vector3 }, ice: boolean)
+	if #points > 0 then
+		selfMelt:FireAllClients(points, ice)
+	end
+end
+
+-- Melts `share` (of the starting amount) from each column. Returns what went and some of the places.
+local function drain(field: MeltField.MeltField, columns: { [number]: number }): (number, number, { Vector3 })
+	local snow, ice = 0, 0
+	local points: { Vector3 } = {}
+	local seen = 0
+	for index, share in columns do
+		local surface = field:GetSurface(index)
+		if surface then
+			local goneSnow, goneIce = field:DrainColumn(index, share)
+			snow += goneSnow
+			ice += goneIce
+			-- A fair pick of the spots, without keeping them all.
+			seen += 1
+			if #points < FinaleConfig.SteamPerTick then
+				table.insert(points, surface)
+			elseif random:NextNumber() < FinaleConfig.SteamPerTick / seen then
+				points[random:NextInteger(1, #points)] = surface
+			end
+		end
+	end
+	return snow, ice, points
+end
+
+local function meltLeftovers(zoneId: number, field: MeltField.MeltField, state: State)
+	if next(state.Draining) == nil then
+		return
+	end
+	local share = FinaleConfig.Tick / FinaleConfig.LeftoverSeconds
+	local now: { [number]: number } = {}
+	for index, gone in state.Draining do
+		now[index] = share
+		state.Draining[index] = if gone + share >= 0.999 then nil else gone + share
+	end
+	local snow, ice, points = drain(field, now)
+	if snow + ice <= 0 then
+		return
+	end
+	showSteam(points, ice > snow)
+	local payee = state.LastPlayer
+	if payee and payee.Parent == Players then
+		IceService.PayField(payee, zoneId, { Snow = snow, Ice = ice, Position = points[1] or field.Low })
+	else
+		ZoneService.PublishField(zoneId)
+	end
+end
+
+local function scan(field: MeltField.MeltField, state: State)
+	if field.HpLeft == state.LastHp then
+		return
+	end
+	state.LastHp = field.HpLeft
+	state.Patches = field:GetPatches()
+	if field.HpLeft >= field.HpTotal then
+		table.clear(state.Draining)
+		return
+	end
+	for _, patch in state.Patches do
+		if #patch <= FinaleConfig.LeftoverColumns then
+			for _, index in patch do
+				state.Draining[index] = state.Draining[index] or 0
+			end
+		end
+	end
+end
+
+-- The nearest spot of a large patch, a few steps away.
+local function findHint(field: MeltField.MeltField, state: State, position: Vector3): Vector3?
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	for _, patch in state.Patches do
+		if #patch > FinaleConfig.LeftoverColumns then
+			for _, index in patch do
+				local surface = field:GetSurface(index)
+				if surface then
+					local distance = Vector3.new(surface.X - position.X, 0, surface.Z - position.Z).Magnitude
+					if distance >= FinaleConfig.HintMinDistance and distance < bestDistance then
+						best, bestDistance = surface, distance
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function setHint(player: Player, hint: Vector3?)
+	if hints[player] ~= hint then
+		hints[player] = hint :: any
+		hintRemote:FireClient(player, hint)
+	end
+end
+
+local function updateHints(zoneId: number, field: MeltField.MeltField, state: State)
+	local reach = FinaleConfig.HintReach
+	for _, player in Players:GetPlayers() do
+		local root = EventHelpers.RootOf(player)
+		local since = readySince[player]
+		local hint: Vector3? = nil
+		if root and since and os.clock() - math.max(IceService.GetLastHitAt(player), since) >= FinaleConfig.HintAfter then
+			local p = root.Position
+			local near = p.X > field.Low.X - reach and p.X < field.High.X + reach and p.Z > field.Low.Z - reach and p.Z < field.High.Z + reach
+			-- With a full backpack the next step is selling, not melting.
+			if near and ZoneAccessService.IsUnlocked(player, zoneId) and InventoryService.GetSpace(player) > 0 then
+				hint = hints[player]
+				-- Stays put until its snow is gone, so it doesn't hop around while you walk to it.
+				if not hint or field:GetHeight(hint) <= field.Low.Y + MeltConfig.BareHeight then
+					hint = findHint(field, state, p)
+				end
+			end
+		end
+		setHint(player, hint)
+	end
+end
+
+local function clearHints()
+	for _, player in Players:GetPlayers() do
+		setHint(player, nil)
+	end
+end
+
+local function payParty(zoneId: number, field: MeltField.MeltField, state: State, snow: number, ice: number)
+	if snow + ice <= 0 then
+		return
+	end
+	local players = EventHelpers.PlayersInZone(zoneId)
+	if #players == 0 and state.LastPlayer and state.LastPlayer.Parent == Players then
+		players = { state.LastPlayer }
+	end
+	if #players == 0 then
+		ZoneService.PublishField(zoneId)
+		return
+	end
+	for _, player in players do
+		local root = EventHelpers.RootOf(player)
+		local position = if root then root.Position else (field.Low + field.High) / 2
+		IceService.PayField(player, zoneId, { Snow = snow / #players, Ice = ice / #players, Position = position })
+	end
+end
+
+local function runFinale(zoneId: number, field: MeltField.MeltField, state: State)
+	local zone = ZoneConfig.Get(zoneId)
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	if not folder then
+		return
+	end
+	folder:SetAttribute("FinaleAt", workspace:GetServerTimeNow())
+	if EventService.IsBusy() then
+		EventService.Cancel() -- a random event gives way
+	end
+	clearHints()
+	announceRemote:FireAllClients(`{zone.Name} is thawing!`, FinaleConfig.Seconds, "Celebrate")
+
+	-- When the wave reaches each column.
+	local centre = state.LastPosition or (field.Low + field.High) / 2
+	local delays: { [number]: number } = {}
+	local furthest = 1
+	for _, patch in field:GetPatches() do
+		for _, index in patch do
+			local surface = field:GetSurface(index)
+			if surface then
+				local distance = Vector3.new(surface.X - centre.X, 0, surface.Z - centre.Z).Magnitude
+				delays[index] = distance
+				furthest = math.max(furthest, distance)
+			end
+		end
+	end
+	local spread = FinaleConfig.Seconds - FinaleConfig.DrainSeconds
+	local share = FinaleConfig.Tick / FinaleConfig.DrainSeconds
+	local started = os.clock()
+	while os.clock() - started < FinaleConfig.Seconds do
+		local elapsed = os.clock() - started
+		local now: { [number]: number } = {}
+		for index, distance in delays do
+			if elapsed >= distance / furthest * spread then
+				now[index] = share
+			end
+		end
+		local snow, ice, points = drain(field, now)
+		showSteam(points, ice > snow)
+		payParty(zoneId, field, state, snow, ice)
+		task.wait(FinaleConfig.Tick)
+	end
+	-- Whatever is left, such as snow a player pushed the timing of.
+	local rest: { [number]: number } = {}
+	for _, patch in field:GetPatches() do
+		for _, index in patch do
+			rest[index] = 1
+		end
+	end
+	local snow, ice, points = drain(field, rest)
+	showSteam(points, ice > snow)
+	payParty(zoneId, field, state, snow, ice)
+
+	ZoneService.SetThawed(zoneId)
+	local nextZone = ZoneConfig.Zones[zoneId + 1]
+	announceRemote:FireAllClients(if nextZone then `{zone.Name} is thawed! The way to {nextZone.Name} is open.` else `{zone.Name} is thawed!`, 7, "Celebrate")
+	ZoneAccessService.OnZoneThawed(zoneId)
+
+	local creatures = EventConfig.CreatureZones[zoneId]
+	if creatures then
+		for _, player in EventHelpers.PlayersInZone(zoneId) do
+			local text = PetService.Tame(player, creatures.Species)
+			if text then
+				noticeRemote:FireClient(player, text)
+			end
+		end
+	end
+end
+
+local function runZone(zoneId: number, field: MeltField.MeltField)
+	local state = newState()
+	states[zoneId] = state
+	local nextScan = 0
+	while true do
+		task.wait(FinaleConfig.Tick)
+		if ZoneService.IsThawed(zoneId) then
+			continue
+		end
+		if field:GetMelted() >= FinaleConfig.StartAt then
+			runFinale(zoneId, field, state)
+			state = newState()
+			states[zoneId] = state
+			continue
+		end
+		meltLeftovers(zoneId, field, state)
+		if os.clock() >= nextScan then
+			nextScan = os.clock() + FinaleConfig.ScanEvery
+			scan(field, state)
+			updateHints(zoneId, field, state)
+		end
+	end
+end
+
+function FinaleService.Start()
+	selfMelt = Remotes.Unreliable("SelfMelt")
+	hintRemote = Remotes.Event("MeltHint")
+	announceRemote = Remotes.Event("Announce")
+	noticeRemote = Remotes.Event("Notice")
+
+	IceService.OnFieldMelted(function(player, melt)
+		local state = states[melt.ZoneId]
+		if state then
+			state.LastPlayer, state.LastPosition = player, melt.Position
+		end
+	end)
+	local DataService = require(script.Parent.DataService)
+	DataService.OnPlayerReady(function(player)
+		readySince[player] = os.clock()
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		readySince[player] = nil
+		hints[player] = nil
+	end)
+	for zoneId in MeltConfig.Fields do
+		local field = ZoneService.GetField(zoneId)
+		if field then
+			task.spawn(runZone, zoneId, field)
+		end
+	end
+end
+
+return FinaleService

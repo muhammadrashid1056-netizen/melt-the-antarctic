@@ -203,7 +203,7 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 - [x] **B1. Melt field core:** amounts, server checks, percent, and payouts as chunks you pick up (section 3). Zone 1 switches to it; Zones 2 to 4 keep the grid.
 - [x] **B2. Shore landscape:** beach, sea, camp, hidden ground under the snow, and the forest and glacier silhouettes in the distance.
 - [x] **B3. Sweep feel and materials:** custom snow and ice textures (custom terrain materials), richer steam and melt effects, tumbling chunks, Steam Broom and Blowtorch shapes, wet ground, cracks, thumb-friendly aiming, Low Performance version. (done 2026-12-23, with first person view and a tool in the hand; the Lighter keeps its name by the owner's wish)
-- [ ] **B4. Finish and reveal:** leftover clean-up, glow hint, finale, penguins, the way to the forest opens.
+- [x] **B4. Finish and reveal:** leftover clean-up, glow hint, finale, penguins, the way to the forest opens. (done 2026-12-23)
 - [ ] **B5. Reconnect the basics for Zone 1:** pets, bicycle, eggs, tutorial, quests, melt bar, temporary prices.
 
 > **STOP 2.** Play the slice (section 10). Change the feel here, while only one zone has to change. Don't start Stage C until sweeping is fun on its own.

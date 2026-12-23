@@ -190,6 +190,25 @@ function ZoneService.GetSurfaceHeight(zoneId: number, position: Vector3): number
 	return max.Y
 end
 
+-- A terrain zone that was finished (FinaleService) stays thawed until Reset. Replicated as the attribute Thawed.
+function ZoneService.SetThawed(zoneId: number)
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	if folder then
+		folder:SetAttribute("Thawed", true)
+	end
+end
+
+function ZoneService.IsThawed(zoneId: number): boolean
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	return folder ~= nil and folder:GetAttribute("Thawed") == true
+end
+
+-- True from the start of a terrain zone's finale until it is thawed.
+function ZoneService.IsFinishing(zoneId: number): boolean
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	return folder ~= nil and folder:GetAttribute("FinaleAt") ~= nil and not ZoneService.IsThawed(zoneId)
+end
+
 -- Used by the lobby hand-off later. Takes effect at the next reset.
 function ZoneService.SetPartySize(size: number)
 	partySize = math.clamp(math.floor(size), 1, 8)
@@ -200,6 +219,9 @@ end
 function ZoneService.RefreezeBlocks(zoneId: number, count: number): number
 	local field = fields[zoneId]
 	if field then
+		if ZoneService.IsThawed(zoneId) or ZoneService.IsFinishing(zoneId) then
+			return 0
+		end
 		local avoid: { Vector3 } = {}
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
@@ -275,6 +297,11 @@ end
 
 -- Refreezes a zone: every block comes back at full HP.
 function ZoneService.Reset(zoneId: number)
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	if folder then
+		folder:SetAttribute("Thawed", nil)
+		folder:SetAttribute("FinaleAt", nil)
+	end
 	spawnField(zoneId)
 	print(`[ZoneService] {zoneName(zoneId)} reset`)
 end

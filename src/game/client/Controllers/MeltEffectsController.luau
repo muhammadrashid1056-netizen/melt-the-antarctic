@@ -130,6 +130,17 @@ local function onDescendantAdded(instance: Instance)
 	end
 end
 
+-- Ice that bursts open: a puff of steam and flying chunks.
+function MeltEffectsController.Burst(position: Vector3)
+	emitAt(steamEmitter, position, 5)
+	emitAt(chunkEmitter, position, 8)
+end
+
+-- Something drops into the water.
+function MeltEffectsController.Splash(position: Vector3)
+	emitAt(dropEmitter, position, 16)
+end
+
 -- One hit on snow or ice terrain: steam and meltwater, with flying snow, or sparks of ice.
 function MeltEffectsController.Melt(position: Vector3, ice: boolean)
 	emitAt(steamEmitter, position, STEAM_PER_HIT)

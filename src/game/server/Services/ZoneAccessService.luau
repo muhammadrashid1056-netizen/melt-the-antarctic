@@ -4,6 +4,8 @@
 -- data.HighestZone is the furthest zone unlocked (zones open in order). Each zone with a GatePrice
 -- gets a placeholder gate at ZoneConfig.GatePosition with a ProximityPrompt; triggering it spends
 -- Meltwater (server-checked) and unlocks the zone for that player, saved at once.
+-- A zone in FinaleConfig.Walls has no price: an ice wall closes the way, and thawing the zone before it opens it for
+-- everyone (OnZoneThawed), also for players who join later.
 -- IceService asks CanMelt before accepting a hit, so a locked zone can't be mined even if a player
 -- walks around the gate.
 -- Player attribute (replicated): HighestZone.  Remote: Notice(text) server -> one client, a banner.
@@ -11,11 +13,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local ZoneService = require(script.Parent.ZoneService)
+local IceWall = require(script.Parent.Parent.IceWall)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local ZoneAccessService = {}
@@ -119,10 +123,45 @@ local function buildGate(zone: ZoneConfig.Zone, position: Vector3)
 	model.Parent = ZoneService.GetZoneFolder(zone.Id) or workspace
 end
 
+-- Unlocks a zone for free.
+local function grant(player: Player, zoneId: number)
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	if data and getHighest(player) < zoneId then
+		data.HighestZone = zoneId
+		player:SetAttribute("HighestZone", zoneId)
+		task.spawn(DataService.SaveNow, player)
+	end
+end
+
 -- Public API ----------------------------------------------------------------
 
 function ZoneAccessService.GetHighestZone(player: Player): number
 	return getHighest(player)
+end
+
+-- Opens or closes the ice walls: open once the zone before is thawed, or if someone here got past it earlier.
+function ZoneAccessService.RefreshWalls(instant: boolean?)
+	for zoneId in FinaleConfig.Walls do
+		local open = ZoneService.IsThawed(zoneId - 1)
+		for _, player in Players:GetPlayers() do
+			open = open or getHighest(player) >= zoneId
+		end
+		if open then
+			IceWall.Open(zoneId, instant == true)
+		else
+			IceWall.Close(zoneId)
+		end
+	end
+end
+
+-- A zone was finished: everyone here may go on to the next one.
+function ZoneAccessService.OnZoneThawed(zoneId: number)
+	if FinaleConfig.Walls[zoneId + 1] then
+		for _, player in Players:GetPlayers() do
+			grant(player, zoneId + 1)
+		end
+	end
+	ZoneAccessService.RefreshWalls()
 end
 
 -- Locks every zone but the first again (used by Refreeze).
@@ -131,6 +170,7 @@ function ZoneAccessService.Reset(player: Player)
 	if data then
 		data.HighestZone = 1
 		player:SetAttribute("HighestZone", 1)
+		ZoneAccessService.RefreshWalls()
 	end
 end
 
@@ -148,7 +188,11 @@ function ZoneAccessService.CanMelt(player: Player, zoneId: number): boolean
 	if not last or now - last >= NOTICE_COOLDOWN then
 		lastNoticeAt[player] = now
 		local zone = ZoneConfig.Zones[zoneId]
-		notice(player, `{if zone then zone.Name else "This zone"} is locked. Find its gate to unlock it.`)
+		if FinaleConfig.Walls[zoneId] then
+			notice(player, `Thaw {ZoneConfig.Get(zoneId - 1).Name} first to melt here.`)
+		else
+			notice(player, `{if zone then zone.Name else "This zone"} is locked. Find its gate to unlock it.`)
+		end
 	end
 	return false
 end
@@ -166,7 +210,14 @@ function ZoneAccessService.Start()
 		-- An old save has no HighestZone yet (the template fills it in), or holds a bad value.
 		data.HighestZone = math.clamp(math.floor(data.HighestZone or 1), 1, #ZoneConfig.Zones)
 		player:SetAttribute("HighestZone", data.HighestZone)
+		for zoneId in FinaleConfig.Walls do
+			if ZoneService.IsThawed(zoneId - 1) then
+				grant(player, zoneId)
+			end
+		end
+		ZoneAccessService.RefreshWalls(true)
 	end)
+	ZoneAccessService.RefreshWalls()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastNoticeAt[player] = nil

@@ -1,0 +1,129 @@
+--!strict
+-- IceWall: a wall of terrain ice across the way to a zone, with an invisible barrier as wide as the map so nobody walks
+-- around it through the trees. ZoneAccessService decides when it opens. The ice uses the same look as MeltField.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local ZoneService = require(script.Parent.Services.ZoneService)
+
+local IceWall = {}
+
+local CELL = MeltConfig.Cell
+local barriers: { [number]: Part } = {}
+local versions: { [number]: number } = {} -- a new open or close stops an older melt
+
+-- Draws the wall; `melted` 0 is whole, 1 gone. It goes from the middle outwards.
+local function draw(zoneId: number, melted: number)
+	local wall = FinaleConfig.Walls[zoneId]
+	local countX, countY, countZ = wall.Size.X // CELL, wall.Size.Y // CELL, wall.Size.Z // CELL
+	local materials, fills = {}, {}
+	for x = 1, countX do
+		local side = math.abs((x - 0.5) / countX * 2 - 1)
+		local left = 1 - math.clamp(melted * 2 - side, 0, 1)
+		materials[x], fills[x] = {}, {}
+		for y = 1, countY do
+			materials[x][y], fills[x][y] = {}, {}
+			for z = 1, countZ do
+				local height = (wall.Height + math.noise(x / 2.7, z / 2.1, zoneId + 0.4) * 9) * left
+				local fill = math.clamp(height / CELL - (y - 1), 0, 1)
+				if fill < 0.1 then
+					fill = 0
+				end
+				fills[x][y][z] = fill
+				materials[x][y][z] = if fill > 0 then (if left < 0.7 then MeltConfig.Surfaces.CrackedIce.Slot else MeltConfig.Surfaces.Ice.Slot) else 0
+			end
+		end
+	end
+	workspace.Terrain:WriteVoxelChannels(Region3.new(wall.Corner, wall.Corner + wall.Size), CELL, { SolidMaterialIndex = materials, SolidOccupancy = fills } :: any)
+end
+
+function IceWall.Close(zoneId: number)
+	local wall = FinaleConfig.Walls[zoneId]
+	if barriers[zoneId] then
+		return
+	end
+	versions[zoneId] = (versions[zoneId] or 0) + 1
+	draw(zoneId, 0)
+
+	local barrier = Instance.new("Part")
+	barrier.Name = "IceWall"
+	barrier.Anchored = true
+	barrier.Transparency = 1
+	barrier.CanQuery = false
+	barrier.CanTouch = false
+	barrier.Size = Vector3.new(700, 80, 4)
+	barrier.Position = wall.Corner + Vector3.new(wall.Size.X / 2, 40, wall.Size.Z / 2)
+
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "SignPoint"
+	anchor.Position = Vector3.new(0, -18, -8)
+	anchor.Parent = barrier
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Adornee = anchor
+	sign.Size = UDim2.fromScale(20, 4.4)
+	sign.MaxDistance = 170
+	sign.Parent = barrier
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(28, 34, 64)
+	label.BackgroundTransparency = 0.15
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.Text = `{ZoneConfig.Get(zoneId).Name}\nThaw {ZoneConfig.Get(zoneId - 1).Name} to open the way`
+	label.Parent = sign
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.05, 0)
+	padding.PaddingRight = UDim.new(0.05, 0)
+	padding.PaddingTop = UDim.new(0.08, 0)
+	padding.PaddingBottom = UDim.new(0.08, 0)
+	padding.Parent = label
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.2, 0)
+	corner.Parent = label
+
+	barrier.Parent = ZoneService.GetZoneFolder(zoneId) or workspace
+	barriers[zoneId] = barrier
+end
+
+-- Melts the wall away (at once if `instant`), then lets everyone through.
+function IceWall.Open(zoneId: number, instant: boolean)
+	local barrier = barriers[zoneId]
+	if not barrier then
+		return
+	end
+	barriers[zoneId] = nil
+	versions[zoneId] = (versions[zoneId] or 0) + 1
+	local version = versions[zoneId]
+	if instant then
+		draw(zoneId, 1)
+		barrier:Destroy()
+		return
+	end
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	if folder then
+		folder:SetAttribute("WayOpenAt", workspace:GetServerTimeNow()) -- clients add steam
+	end
+	local sign = barrier:FindFirstChild("Sign")
+	if sign then
+		sign:Destroy()
+	end
+	task.spawn(function()
+		local seconds = FinaleConfig.Walls[zoneId].OpenSeconds
+		local steps = math.ceil(seconds / 0.15)
+		for step = 1, steps do
+			if versions[zoneId] ~= version then
+				break -- closed again
+			end
+			draw(zoneId, step / steps)
+			task.wait(seconds / steps)
+		end
+		barrier:Destroy()
+	end)
+end
+
+return IceWall

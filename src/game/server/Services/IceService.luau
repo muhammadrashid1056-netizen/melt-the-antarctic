@@ -415,6 +415,19 @@ function IceService.RemoveFieldShare(player: Player, zoneId: number, center: Vec
 	return recordField(player, zoneId, field, field:RemoveShare(center, radius, snowShare, iceShare, test))
 end
 
+-- Pays a player for terrain that melted by itself (FinaleService), like their own hit.
+function IceService.PayField(player: Player, zoneId: number, removed: MeltField.Removed)
+	local field = ZoneService.GetField(zoneId)
+	if field then
+		recordField(player, zoneId, field, removed)
+	end
+end
+
+-- os.clock of a player's last accepted tool hit, 0 before the first.
+function IceService.GetLastHitAt(player: Player): number
+	return lastHitAt[player] or 0
+end
+
 -- Public API ----------------------------------------------------------------
 
 -- Makes `block` meltable by tools. It must be a BasePart with attributes Hp and MaxHp and the attribute
@@ -437,7 +450,7 @@ function IceService.OnFieldMelted(callback: (Player, FieldMelt) -> ())
 	table.insert(fieldMeltedCallbacks, callback)
 end
 
--- callback(zoneId) runs when a zone reaches 100%. Used by the zone reset/event.
+-- callback(zoneId) runs when a zone reaches 100%. Used by the zone reset/event (a terrain zone ends in FinaleService).
 function IceService.OnZoneMelted(callback: (number) -> ())
 	table.insert(zoneMeltedCallbacks, callback)
 end

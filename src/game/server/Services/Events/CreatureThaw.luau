@@ -9,7 +9,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local DataService = require(script.Parent.Parent.DataService)
 local IceService = require(script.Parent.Parent.IceService)
 local MovementService = require(script.Parent.Parent.MovementService)
 local PetService = require(script.Parent.Parent.PetService)
@@ -17,7 +16,6 @@ local ZoneService = require(script.Parent.Parent.ZoneService)
 local EventHelpers = require(script.Parent.EventHelpers)
 local EventTypes = require(script.Parent.EventTypes)
 local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
-local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local CreatureThaw = {}
@@ -113,17 +111,9 @@ local function cleanup()
 end
 
 local function tame(player: Player, speciesId: string, ctx: EventTypes.Context)
-	local data = DataService.IsReady(player) and DataService.GetData(player)
-	if not data or data.TamedCreatures[speciesId] then
-		return
-	end
-	local species = PetConfig.Get(speciesId)
-	local pet, why = PetService.Grant(player, speciesId, species.MinRarity, false)
-	if pet then
-		data.TamedCreatures[speciesId] = true
-		ctx.Notice(player, `A {species.DisplayName} followed you home! Check your pets.`)
-	elseif why then
-		ctx.Notice(player, `A {species.DisplayName} wanted to follow you, but: {why}`)
+	local text = PetService.Tame(player, speciesId)
+	if text then
+		ctx.Notice(player, text)
 	end
 end
 

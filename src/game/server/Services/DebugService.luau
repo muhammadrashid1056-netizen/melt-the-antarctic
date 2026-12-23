@@ -21,6 +21,7 @@ local QuestService = require(script.Parent.QuestService)
 local EggService = require(script.Parent.EggService)
 local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
+local ZoneEventService = require(script.Parent.ZoneEventService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -70,6 +71,7 @@ handlers.Zone = function(player, arg)
 	if (data.HighestZone or 1) < zoneId then
 		data.HighestZone = zoneId
 		player:SetAttribute("HighestZone", zoneId)
+		ZoneAccessService.RefreshWalls(true)
 	end
 	local zone = ZoneConfig.Get(zoneId)
 	teleportTo(player, Vector3.new(zone.Origin.X, 10, zone.Origin.Z))
@@ -98,15 +100,22 @@ handlers.AlmostMelt = function(player, _arg)
 	local zoneId = nearestZone(player)
 	local field = ZoneService.GetField(zoneId)
 	if field then
-		-- A terrain field keeps one small patch of snow by the front edge.
+		-- A terrain field keeps a strip of snow by the front edge, a little more than the finale starts at,
+		-- and two small islands, which should melt by themselves.
 		local keep = field.Low + Vector3.new((field.High.X - field.Low.X) / 2, 0, 18)
 		local everything = (field.High - field.Low).Magnitude
 		field:RemoveShare((field.Low + field.High) / 2, everything, 1, 1, function(surface: Vector3): boolean
-			return Vector3.new(surface.X - keep.X, 0, surface.Z - keep.Z).Magnitude > 6
+			for _, island in { Vector3.new(44, 0, 56), Vector3.new(92, 0, 60) } do
+				local offset = surface - field.Low - island
+				if Vector3.new(offset.X, 0, offset.Z).Magnitude < 5 then
+					return false
+				end
+			end
+			return surface.Z > field.Low.Z + 36
 		end)
 		ZoneService.PublishField(zoneId)
 		teleportTo(player, keep + Vector3.new(0, 6, -10))
-		return "One patch left: melt it to finish the zone"
+		return `{math.floor(field:GetMelted() * 100)}% melted: the finale starts at 90%`
 	end
 	local ice = ZoneService.GetIceFolder(zoneId)
 	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
@@ -134,8 +143,17 @@ end
 
 handlers.Refreeze = function(player, _arg)
 	local zoneId = nearestZone(player)
-	ZoneService.Reset(zoneId)
+	ZoneEventService.Refreeze(zoneId)
+	ZoneAccessService.RefreshWalls()
 	return `Zone {zoneId} refrozen`
+end
+
+-- Zone 1 frozen again and the way to the forest closed, to replay the finale. Meltwater, tools and pets stay.
+handlers.ReplayShore = function(player, _arg)
+	ZoneEventService.Refreeze(1)
+	ZoneAccessService.Reset(player)
+	teleportTo(player, Vector3.new(0, 6, 0))
+	return "Shore refrozen, forest locked again"
 end
 
 handlers.Power = function(player, _arg)

@@ -181,7 +181,7 @@ function HudController.Start()
 		local zone = ZoneConfig.Zones[currentZone]
 		local percent = if zoneFolder then zoneFolder:GetAttribute("MeltPercent") else nil
 		local value = if type(percent) == "number" then percent else 0
-		meltText.Text = `{if zone then zone.Name else "Zone"}  ·  {Format.Percent(value)} melted`
+		meltText.Text = `{if zone then zone.Name else "Zone"}  ·  {if zoneFolder and zoneFolder:GetAttribute("Thawed") then "thawed!" else `{Format.Percent(value)} melted`}`
 		TweenService:Create(meltFill, BAR_TWEEN, { Size = UDim2.fromScale(math.clamp(value / 100, 0, 1), 1) }):Play()
 	end
 
@@ -217,7 +217,7 @@ function HudController.Start()
 		end
 		currentZone = zoneId
 		zoneFolder = folder
-		meltConnection = folder:GetAttributeChangedSignal("MeltPercent"):Connect(updateMelt)
+		meltConnection = folder.AttributeChanged:Connect(updateMelt)
 		updateMelt()
 	end
 

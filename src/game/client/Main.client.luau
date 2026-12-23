@@ -37,6 +37,7 @@ local UiSkin = require(ReplicatedStorage.Shared.Util.UiSkin)
 local CameraController = require(Controllers:WaitForChild("CameraController"))
 local ToolPoseController = require(Controllers:WaitForChild("ToolPoseController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
+local FinaleController = require(Controllers:WaitForChild("FinaleController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 
 -- Effects show everyone's melting and drops, so they start straight away.
@@ -45,6 +46,7 @@ NoticeController.Start()
 HudController.Start() -- shows "..." until the player's values arrive
 MeltEffectsController.Start()
 ShardController.Start()
+FinaleController.Start()
 MoveSpeedSimulation.Start() -- predicts the Move Speed upgrade (Server Authority)
 
 -- The tool needs the player's data (equipped and owned tools).

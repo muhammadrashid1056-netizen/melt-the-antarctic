@@ -6,6 +6,13 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.20 · 2026-12-23 · Milestone 8b: thawing the shore for good
+- **Added:** a finale. At 90% the rest of Zone 1 melts by itself in about 7 seconds, and everyone in the zone shares the payout.
+- **Added:** frozen penguins: one near the camp and a colony inside the ice mound. They break free, waddle to the sea, and one follows you home as a pet.
+- **Changed:** the way to the Frozen Forest is an ice wall that melts when Zone 1 is thawed. It costs no Meltwater, and it opens for everyone.
+- **Changed:** Zone 1 stays thawed instead of freezing again after 10 seconds.
+- **Added:** small leftover patches melt by themselves and still pay, and a soft glow shows where to melt next after 10 seconds without melting.
+
 ## 0.8.19 · 2026-12-23 · Milestone 8b: first person and better melting
 - **Added:** first person is the main view, with your arm and tool in front of you. The hand reaches forward and moves while you melt. Settings (or V) offers third person; riding always uses it.
 - **Added:** models for all six tools, real flames and beams, and an arm pose that other players see.

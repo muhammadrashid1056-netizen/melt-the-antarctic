@@ -71,9 +71,8 @@ ZoneConfig.Zones = {
 		IceColor = Color3.fromRGB(150, 205, 215),
 		IceReflectance = 0.12,
 		ResetDelay = 10,
-		GatePrice = 2500,
+		GatePrice = 0, -- thawing Zone 1 opens it (FinaleConfig.Walls)
 		SnowFraction = 0.3,
-		GatePosition = Vector3.new(0, 0, 200),
 	},
 	-- Each zone is about 9x the HP and about 9x the Meltwater per HP of the last, in 8 bigger shards a block
 	-- (so a block fits a backpack). Zone 3, Ice Lakes: AncientIce (10) x 300 = 3,000 per shard, 24,000 per block.

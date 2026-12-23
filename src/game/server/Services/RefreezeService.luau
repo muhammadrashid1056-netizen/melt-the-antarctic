@@ -17,6 +17,8 @@ local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
 local ToolService = require(script.Parent.ToolService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
+local ZoneEventService = require(script.Parent.ZoneEventService)
+local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local RefreezeService = {}
@@ -76,6 +78,12 @@ local function onRefreeze(player: Player, action: unknown): (boolean, string?)
 		data.Refreezes += 1
 		CurrencyService.Spend(player, CurrencyService.Get(player)) -- back to 0 Meltwater
 		ToolService.Reset(player)
+		-- Thawed zones freeze again, or there would be nothing to melt on the way back.
+		for zoneId in ZoneConfig.Zones do
+			if ZoneService.IsThawed(zoneId) then
+				ZoneEventService.Refreeze(zoneId)
+			end
+		end
 		ZoneAccessService.Reset(player)
 		player:SetAttribute("Refreezes", data.Refreezes)
 		sendToSpawn(player)

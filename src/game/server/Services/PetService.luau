@@ -257,6 +257,21 @@ end
 
 -- Public API ----------------------------------------------------------------
 
+-- A creature follows the player home as a pet, once per save per species. Returns a text for the player, or nil.
+function PetService.Tame(player: Player, speciesId: string): string?
+	local data = readyData(player)
+	if not data or data.TamedCreatures[speciesId] then
+		return nil
+	end
+	local species = PetConfig.Get(speciesId)
+	local pet, why = PetService.Grant(player, speciesId, species.MinRarity, false)
+	if pet then
+		data.TamedCreatures[speciesId] = true
+		return `A {species.DisplayName} followed you home! Check your pets.`
+	end
+	return if why then `A {species.DisplayName} wanted to follow you, but: {why}` else nil
+end
+
 -- Adds a pet to the player's collection. Returns the pet, or nil and why (full, bad species or rarity).
 function PetService.Grant(player: Player, speciesId: string, rarity: number, golden: boolean?): (Pet?, string?)
 	local data = readyData(player)

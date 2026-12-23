@@ -1,5 +1,5 @@
 --!strict
--- ZoneEventService: what happens when a zone reaches 100% melted.
+-- ZoneEventService: what happens when a zone made of blocks reaches 100% melted. Terrain zones end in FinaleService.
 --
 -- At 100% it runs the zone's event (EventConfig.ZoneEventOrder: a Yeti abduction or a creature thaw, alternating
 -- per zone; one that is not built or cannot start is skipped), cancelling any random event that is running. When the
@@ -64,7 +64,7 @@ local function pickZoneEvent(zoneId: number): string?
 end
 
 local function onZoneMelted(zoneId: number)
-	if resetting[zoneId] then
+	if resetting[zoneId] or ZoneService.GetField(zoneId) then
 		return
 	end
 	resetting[zoneId] = true
@@ -105,7 +105,15 @@ end
 -- Public API ----------------------------------------------------------------
 
 function ZoneEventService.IsResetting(zoneId: number): boolean
-	return resetting[zoneId] == true
+	return resetting[zoneId] == true or ZoneService.IsFinishing(zoneId)
+end
+
+-- Freezes a zone again now (a player's Refreeze, the Debug panel).
+function ZoneEventService.Refreeze(zoneId: number)
+	ShardService.ClearZone(zoneId)
+	ZoneService.Reset(zoneId)
+	roundMelted[zoneId] = nil
+	liftPlayersOutOfField(zoneId)
 end
 
 -- The player who broke the most blocks in this zone since it last refroze (nil if nobody did).
