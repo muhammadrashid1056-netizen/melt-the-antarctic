@@ -209,7 +209,7 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 > **STOP 2.** Play the slice (section 10). Change the feel here, while only one zone has to change. Don't start Stage C until sweeping is fun on its own.
 
 ### Stage C: the other systems (3 sessions)
-- [ ] **C1. All tools and Thermite** with their own shapes.
+- [x] **C1. All tools and Thermite** with their own shapes. (done 2026-12-24)
 - [ ] **C2. Pets, all vehicles and hazards.**
 - [ ] **C3. Events:** Blizzard, Yeti, Golden Glacier, Supply drop, Aurora, creature finales.
 

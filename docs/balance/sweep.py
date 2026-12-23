@@ -9,21 +9,23 @@ UPTIME, TRIP = 0.7, 9            # share of the time spent melting; seconds to t
 AIM_SPEED = 14                   # studs a second the aim travels between spots
 
 class Tool:
-    def __init__(self, name, radius, seconds, damage, hz):
+    def __init__(self, name, radius, seconds, damage, hz, edge=.5, ice=1.0, length=0.0, spill=SPILL):
         self.name, self.r, self.s, self.d, self.hz = name, radius / 4, seconds, damage, hz
+        self.edge, self.ice, self.length, self.spill = edge, ice, length / 4, spill
 
 def hit(snow, start, x, z, tool, power):
-    reach = tool.r * SPILL
+    reach = tool.r * tool.spill
     share = min(min(power, MAX_SPEED_UP) / (tool.s * tool.hz), 1)
     spots = []
     for i in range(max(int(x - reach), 0), min(int(x + reach), N - 1) + 1):
-        for j in range(max(int(z - reach), 0), min(int(z + reach), N - 1) + 1):
+        for j in range(max(int(z - reach), 0), min(int(z + reach + tool.length * .8), N - 1) + 1):
             have = snow[i * N + j]
-            d = (i + .5 - x) ** 2 + (j + .5 - z) ** 2
+            on = min(max(j + .5 - z, 0), tool.length * .8)  # a deep stroke runs on, away from the player
+            d = (i + .5 - x) ** 2 + (j + .5 - z - on) ** 2
             outer = d >= tool.r ** 2
             w = 1 - d / (reach if outer else tool.r) ** 2
             if w > 0 and have > 0:
-                spots.append([i * N + j, w, min(start * share * (.5 + .5 * w), have), outer])
+                spots.append([i * N + j, w, min(start * share * (tool.edge + (1 - tool.edge) * w), have), outer])
     left = first = tool.d * power
     gone = 0
     for k in range(5):
@@ -53,8 +55,8 @@ def play(tools, hp, price, shards=1180, side=0.0, log=False):
                 x, z = nx, nz
             got = hit(snow, start, x, z, tool, power)
         elif ice > 0:
-            cells = 4 / 3 * math.pi * tool.r ** 3 / 2 + 2
-            got = min(tool.d * power, cells * hp * .4 / ICE_CELLS * .7 * min(power, MAX_SPEED_UP) / (tool.s * tool.hz), ice); ice -= got
+            cells = 4 / 3 * math.pi * tool.r ** 3 / 2 + 2 + math.pi * tool.r ** 2 * tool.length * .7
+            got = min(tool.d * power * tool.ice, cells * hp * .4 / ICE_CELLS * .7 * min(power, MAX_SPEED_UP) * tool.ice / (tool.s * tool.hz), ice); ice -= got
         gone += got; bag += got / hp * shards
         if bag >= 60 or (owned == 1 and mw + bag >= price):
             t += TRIP; mw += bag; bag = 0
@@ -65,7 +67,10 @@ def play(tools, hp, price, shards=1180, side=0.0, log=False):
     return (t + FINALE_S) / 60, (bought or 0) / 60
 
 if __name__ == "__main__":
-    for lr, ls, br, bs, hp, price in ((4, 3, 5, 1.6, 2300, 160), (4.5, 2, 6.5, 1.1, 2000, 120)):  # 0.8.24, now
-        a, b = play([Tool("Lighter", lr, ls, .375, 8), Tool("Blowtorch", br, bs, 4 / 3, 9)], hp, price)
-        c, _ = play([Tool("Lighter", lr, ls, .375, 8), Tool("Blowtorch", br, bs, 4 / 3, 9)], hp, price, side=60)
-        print(f"Lighter {lr} / {ls}s, Blowtorch {br} / {bs}s, {hp} HP, price {price}: {a:.1f} min (Blowtorch at {b:.1f}), with quests {c:.1f}")
+    for note, lighter, torch in (
+            ("0.8.26, round patches", dict(radius=4.5, seconds=2), dict(radius=6.5, seconds=1.1)),
+            ("0.8.27, own shapes", dict(radius=5.5, seconds=2.2, edge=.85, ice=.7), dict(radius=5, seconds=1, edge=.3, ice=1.8, length=4))):
+        tools = [Tool("Lighter", damage=.375, hz=8, **lighter), Tool("Blowtorch", damage=4 / 3, hz=9, **torch)]
+        a, b = play(tools, 2000, 120)
+        c, _ = play(tools, 2000, 120, side=60)
+        print(f"{note}: {a:.1f} min (Blowtorch at {b:.1f}), with quests {c:.1f}")

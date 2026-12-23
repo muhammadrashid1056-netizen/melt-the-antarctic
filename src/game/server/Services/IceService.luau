@@ -14,11 +14,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
+local ToolHeat = require(ReplicatedStorage.Shared.Util.ToolHeat)
 local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
@@ -45,6 +47,7 @@ local IceService = {}
 
 local lastHitAt: { [Player]: number } = {}
 local lastShownAt: { [Player]: number } = {}
+local heats: { [Player]: ToolHeat.State } = {} -- of tools that get hotter on one spot
 local meltShown: UnreliableRemoteEvent
 local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
 local zoneMeltedCallbacks: { (number) -> () } = {}
@@ -264,6 +267,32 @@ local function showMelt(player: Player, point: Vector3, ice: boolean)
 	end
 end
 
+local function getDamage(player: Player, data: DataConfig.PlayerData, toolId: string): number
+	return ToolConfig.GetDamage(toolId, data.Tools.Levels[toolId]) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
+end
+
+local function heatUp(player: Player, toolId: string, spot: Vector3, now: number): number
+	local state = heats[player]
+	if not state then
+		state = ToolHeat.new()
+		heats[player] = state
+	end
+	return ToolHeat.GetPower(toolId, ToolHeat.Hit(state, toolId, spot, now))
+end
+
+-- Runs `hit` now, or for a lobbed shot when it lands (if the player is still here).
+local function whenItLands(player: Player, tool: ToolConfig.Tool, from: Vector3, to: Vector3, hit: () -> ())
+	if not tool.Lob then
+		hit()
+		return
+	end
+	task.delay(ToolConfig.GetFlightSeconds(tool.Lob, from, to), function()
+		if player.Parent then
+			hit()
+		end
+	end)
+end
+
 local function onMeltPoint(player: Player, target: unknown)
 	-- Never trust remote arguments. A NaN fails every comparison, so fieldAt rejects it.
 	if typeof(target) ~= "Vector3" then
@@ -302,10 +331,23 @@ local function onMeltPoint(player: Player, target: unknown)
 	lastHitAt[player] = now
 
 	local brush = MeltConfig.GetBrush(toolId)
-	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
+	local damage = getDamage(player, data, toolId)
 	local speedUp = math.clamp(damage / tool.Damage, 1, MeltConfig.MaxSpeedUp)
-	local removed = field:Hit(point, brush.Radius, damage * brush.Power, math.min(speedUp / (brush.MeltSeconds * tool.HitsPerSecond), 1))
-	recordField(player, zoneId, field, removed)
+	local heat = heatUp(player, toolId, point, now)
+	local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
+	local function hit(): MeltField.Removed
+		local removed = field:Hit(brush, MeltConfig.GetStroke(brush, eye, point), damage * brush.Power * heat, math.min(speedUp * heat / (brush.MeltSeconds * tool.HitsPerSecond), 1), tool.Lob ~= nil)
+		recordField(player, zoneId, field, removed)
+		return removed
+	end
+	if tool.Lob then
+		showMelt(player, point, false)
+		whenItLands(player, tool, eye, point, function()
+			hit()
+		end)
+		return
+	end
+	local removed = hit()
 	showMelt(player, point, removed.Ice > removed.Snow)
 end
 
@@ -366,22 +408,29 @@ local function onMeltBlock(player: Player, block: unknown)
 	lastHitAt[player] = now
 	showMelt(player, part.Position, true)
 
-	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
-	if eventBlock then
-		-- No splash or pierce: only the event block takes the hit. Reports the HP actually removed.
-		local dealt = math.min(damage, hp)
-		part:SetAttribute("Hp", hp - dealt)
-		eventBlock.OnDamage(player, dealt)
-		return
-	end
-	local center = part.Position
-	applyDamage(player, part, zoneId, damage)
-	if tool.SplashRadius and tool.SplashFactor then
-		splash(player, zoneId, center, part, damage * tool.SplashFactor, tool.SplashRadius)
-	end
-	if tool.PierceLength and tool.PierceFactor then
-		pierce(player, zoneId, root.Position, center, part, damage * tool.PierceFactor, tool.PierceLength, part.Size.X / 2)
-	end
+	local origin, center = root.Position, part.Position
+	local damage = getDamage(player, data, toolId) * heatUp(player, toolId, center, now)
+	whenItLands(player, tool, origin, center, function()
+		if eventBlock then
+			-- No splash or pierce: only the event block takes the hit. Reports the HP actually removed.
+			local left = part:GetAttribute("Hp")
+			if eventBlocks[part] == eventBlock and type(left) == "number" and left > 0 then
+				local dealt = math.min(damage, left)
+				part:SetAttribute("Hp", left - dealt)
+				eventBlock.OnDamage(player, dealt)
+			end
+			return
+		end
+		if part.Parent then
+			applyDamage(player, part, zoneId, damage)
+		end
+		if tool.SplashRadius and tool.SplashFactor then
+			splash(player, zoneId, center, part, damage * tool.SplashFactor, tool.SplashRadius)
+		end
+		if tool.PierceLength and tool.PierceFactor then
+			pierce(player, zoneId, origin, center, part, damage * tool.PierceFactor, tool.PierceLength, part.Size.X / 2)
+		end
+	end)
 end
 
 -- Damages a live ice block for a player without a tool hit (pets use this). The caller has already checked
@@ -400,16 +449,16 @@ function IceService.DamageBlock(player: Player, block: BasePart, damage: number)
 end
 
 -- The same for a zone that is a terrain field: a hit at a point (pets). The caller has already checked range.
-function IceService.DamageField(player: Player, zoneId: number, point: Vector3, radius: number, damage: number): boolean
+function IceService.DamageField(player: Player, zoneId: number, point: Vector3, brush: MeltConfig.Brush, damage: number): boolean
 	local field = ZoneService.GetField(zoneId)
 	if not field or damage <= 0 or damage ~= damage or not DataService.IsReady(player) or not ZoneAccessService.IsUnlocked(player, zoneId) then
 		return false
 	end
-	return recordField(player, zoneId, field, field:Hit(point, radius, damage, math.min(PetConfig.AutoMeltTick / MeltConfig.PetBrush.MeltSeconds, 1)))
+	return recordField(player, zoneId, field, field:Hit(brush, MeltConfig.GetStroke(brush, point, point), damage * brush.Power, math.min(PetConfig.AutoMeltTick / brush.MeltSeconds, 1)))
 end
 
 -- Takes a share of the starting snow and ice from every column within `radius` that passes `test` (plows, grenades).
-function IceService.RemoveFieldShare(player: Player, zoneId: number, center: Vector3, radius: number, snowShare: number, iceShare: number, test: (Vector3) -> boolean): boolean
+function IceService.RemoveFieldShare(player: Player, zoneId: number, center: Vector3, radius: number, snowShare: number, iceShare: number, test: (Vector3) -> boolean | number): boolean
 	local field = ZoneService.GetField(zoneId)
 	if not field or not DataService.IsReady(player) or not ZoneAccessService.IsUnlocked(player, zoneId) then
 		return false
@@ -465,6 +514,7 @@ function IceService.Start()
 	Players.PlayerRemoving:Connect(function(player)
 		lastHitAt[player] = nil
 		lastShownAt[player] = nil
+		heats[player] = nil
 		partBlocks[player] = nil
 	end)
 end

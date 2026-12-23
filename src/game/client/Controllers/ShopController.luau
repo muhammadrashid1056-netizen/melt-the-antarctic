@@ -2,8 +2,8 @@
 -- ShopController: the shop screen (placeholder looks; the art pass is milestone 8).
 --   A "Shop" button on the left edge and the B key open it; four tabs: Upgrades, Tools, Refreeze and Store (Robux).
 --   Upgrades: level, current -> next value, price.   Tools: buy, level up (price), equip.
--- Reads replicated player attributes only (Meltwater, Upgrade_<Id>, ToolLevel_<Id>, EquippedTool,
--- OwnedTools). Purchases go through the BuyUpgrade, BuyTool and LevelUpTool remotes; the server
+-- Reads replicated player attributes only (Meltwater, Upgrade_<Id>, ToolLevel_<Id>, EquippedTool).
+-- Purchases go through the BuyUpgrade, BuyTool and LevelUpTool remotes; the server
 -- decides everything and replies ok or a reason, which is shown as a banner.
 -- Sized for phones first: the panel fills most of a small screen and the list scrolls.
 
@@ -165,7 +165,7 @@ end
 local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
 	local row = makeRow(list, tool.Order, 96)
 	local title = text(row, "Title", UDim2.new(1, -130, 0, 22), UDim2.fromOffset(10, 6), 17, Color3.new(1, 1, 1))
-	local stats = text(row, "Stats", UDim2.new(1, -130, 0, 36), UDim2.fromOffset(10, 30), 13, TEXT_DIM)
+	local stats = text(row, "Stats", UDim2.new(1, -130, 0, 60), UDim2.fromOffset(10, 30), 13, TEXT_DIM)
 	stats.TextWrapped = true
 	stats.TextYAlignment = Enum.TextYAlignment.Top
 	local main = button(row, "Main", UDim2.fromOffset(110, 42), UDim2.new(1, -120, 0, 6))
@@ -189,8 +189,8 @@ local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
 		local level = attrNumber("ToolLevel_" .. tool.Id, 0)
 		local shownLevel = math.max(level, 1)
 		local damage = ToolConfig.GetDamage(tool.Id, shownLevel)
-		local splashText = if tool.SplashRadius then `  ·  Splash {tool.SplashRadius}` elseif tool.PierceLength then `  ·  Pierces {tool.PierceLength}` else ""
-		stats.Text = `Damage {trimmed(damage)}  ·  {tool.HitsPerSecond} hits/s  ·  Range {tool.Range}{splashText}`
+		local perSecond = damage * tool.HitsPerSecond
+		stats.Text = `{tool.Feel}\nMelts {if perSecond < 1000 then trimmed(perSecond) else Format.Short(perSecond)}/s  ·  Range {tool.Range}`
 		if level > 0 then
 			title.Text = `{tool.DisplayName}  Lv {level}/{ToolConfig.MaxLevel}`
 			local cost = ToolConfig.GetLevelCost(tool.Id, level)

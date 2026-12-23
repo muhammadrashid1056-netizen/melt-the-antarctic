@@ -24,6 +24,7 @@ local SECTIONS = {
 	{ "Helpers", {
 		{ "Toggle Low Performance (this client)", "ClientLowPerf", nil },
 		{ "Melt power x10", "Power", nil },
+		{ "All tools + Thermite (again: undo)", "AllTools", nil },
 		{ "Fill backpack", "FillBackpack", nil },
 		{ "Almost melt this zone", "AlmostMelt", nil },
 		{ "Replay the shore (locks forest)", "ReplayShore", nil },

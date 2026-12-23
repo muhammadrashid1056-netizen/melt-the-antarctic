@@ -8,8 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
-local MeltEffectsController = require(script.Parent.MeltEffectsController)
+local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local ToolFlame = require(script.Parent.ToolFlame)
+local ToolHitEffects = require(script.Parent.ToolHitEffects)
 
 local ToolPoseController = {}
 
@@ -122,7 +123,15 @@ function ToolPoseController.Start()
 	remote.OnClientEvent:Connect(function(player: Player, target: Vector3, ice: boolean)
 		if player and player ~= localPlayer then
 			ToolPoseController.SetAim(player, target, ViewConfig.PoseHold)
-			MeltEffectsController.Melt(target, ice)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local tool = character and character:FindFirstChild("EquippedTool")
+			local toolId = tool and tool:GetAttribute("ToolId")
+			if root and root:IsA("BasePart") and tool and type(toolId) == "string" then
+				local tip = tool:FindFirstChild("Tip", true)
+				local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
+				ToolHitEffects.Show(toolId, eye, if tip and tip:IsA("Attachment") then tip.WorldPosition else eye, target, ice, true)
+			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

@@ -385,7 +385,7 @@ local function autoMeltTick()
 					if block then
 						hit = block.Parent ~= nil and IceService.DamageBlock(player, block, damage)
 					else
-						hit = IceService.DamageField(player, target.ZoneId, position, MeltConfig.PetBrush.Radius, damage * MeltConfig.PetBrush.Power)
+						hit = IceService.DamageField(player, target.ZoneId, position, MeltConfig.PetBrush, damage)
 					end
 					if hit and #events < PetConfig.HitEventsPerTick then
 						table.insert(events, { player.UserId, pet.Id, position.X, position.Y, position.Z })

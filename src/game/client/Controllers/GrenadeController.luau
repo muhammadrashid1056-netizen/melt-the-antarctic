@@ -9,8 +9,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
@@ -18,6 +16,8 @@ local CameraController = require(script.Parent.CameraController)
 local NotificationController = require(script.Parent.NotificationController)
 
 local HudLayout = require(script.Parent.HudLayout)
+local LobEffects = require(script.Parent.LobEffects)
+local MeltEffectsController = require(script.Parent.MeltEffectsController)
 
 local GrenadeController = {}
 
@@ -28,7 +28,8 @@ local THROW_COLOR = Color3.fromRGB(230, 90, 40)
 local WAIT_COLOR = Color3.fromRGB(110, 90, 85)
 local LOCKED_COLOR = Color3.fromRGB(80, 90, 105)
 local AIM_AHEAD = 30
-local FLIGHT_SECONDS = 0.45
+local BALL_COLOR = Color3.fromRGB(255, 120, 40)
+local BLAST_COLOR = Color3.fromRGB(255, 140, 40)
 
 local function gadgetAttribute(name: string): any
 	local folder = player:FindFirstChild("GadgetData")
@@ -64,59 +65,13 @@ local function aimPoint(): Vector3?
 	return root.Position + forward * AIM_AHEAD
 end
 
--- Placeholder effect: a small ball flies in an arc, then an orange blast sphere grows and fades.
-local function playBlast(position: Vector3)
-	if player:GetAttribute("LowPerformance") then
-		return
-	end
-	local character = player.Character
+local function playThrow(position: Vector3, thrower: unknown)
+	local character = if typeof(thrower) == "Instance" and (thrower :: Instance):IsA("Player") then (thrower :: Player).Character else nil
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local start = if root and root:IsA("BasePart") then root.Position else position + Vector3.new(0, 20, 0)
-
-	local ball = Instance.new("Part")
-	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.one * 1.2
-	ball.Material = Enum.Material.Neon
-	ball.Color = Color3.fromRGB(255, 120, 40)
-	ball.Anchored = true
-	ball.CanCollide = false
-	ball.CanQuery = false
-	ball.CanTouch = false
-	ball.CFrame = CFrame.new(start)
-	ball.Parent = workspace.Terrain
-
-	local t = 0
-	local connection: RBXScriptConnection
-	connection = RunService.Heartbeat:Connect(function(dt)
-		t += dt
-		local alpha = math.min(t / FLIGHT_SECONDS, 1)
-		local flat = start:Lerp(position, alpha)
-		ball.Position = flat + Vector3.new(0, math.sin(alpha * math.pi) * 14, 0)
-		if alpha >= 1 then
-			connection:Disconnect()
-			ball:Destroy()
-			local blast = Instance.new("Part")
-			blast.Shape = Enum.PartType.Ball
-			blast.Size = Vector3.one * 2
-			blast.Material = Enum.Material.Neon
-			blast.Color = Color3.fromRGB(255, 140, 40)
-			blast.Transparency = 0.2
-			blast.Anchored = true
-			blast.CanCollide = false
-			blast.CanQuery = false
-			blast.CanTouch = false
-			blast.Position = position
-			blast.Parent = workspace.Terrain
-			local tween = TweenService:Create(
-				blast,
-				TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Size = Vector3.one * GrenadeConfig.BlastRadius * 2, Transparency = 1 }
-			)
-			tween.Completed:Once(function()
-				blast:Destroy()
-			end)
-			tween:Play()
-		end
+	local start = if root and root:IsA("BasePart") then root.Position + Vector3.new(0, 1, 0) else position + Vector3.new(0, 20, 0)
+	LobEffects.Throw(start, position, GrenadeConfig.FlightSeconds, 14, 1.2, BALL_COLOR, function()
+		LobEffects.Blast(position, GrenadeConfig.BlastRadius, BLAST_COLOR)
+		MeltEffectsController.Burst(position)
 	end)
 end
 
@@ -220,9 +175,9 @@ function GrenadeController.Start()
 		end
 	end)
 
-	blastEvent.OnClientEvent:Connect(function(position: unknown)
+	blastEvent.OnClientEvent:Connect(function(position: unknown, thrower: unknown)
 		if typeof(position) == "Vector3" then
-			playBlast(position)
+			playThrow(position, thrower)
 		end
 	end)
 

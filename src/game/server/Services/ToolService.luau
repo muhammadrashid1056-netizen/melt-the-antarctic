@@ -6,7 +6,7 @@
 --   BuyTool(toolId) -> ok, why   RemoteFunction. Buys a tool with Meltwater and equips it.
 --   LevelUpTool(toolId) -> ok, why  RemoteFunction. Buys the next level of an owned tool.
 -- Player attributes (replicated, read by the client tool and the shop):
---   EquippedTool: string         OwnedTools: string, comma-separated
+--   EquippedTool: string
 --   ToolLevel_<Id>: number       level of each tool (0 = not owned)
 --
 -- The model in the hand is ServerStorage.ToolModels[toolId] if it exists (a Model with a PrimaryPart
@@ -34,19 +34,6 @@ local lastLevelUpAt: { [Player]: number } = {}
 
 local function getHighestZone(data: PlayerData): number
 	return math.max(data.HighestZone or 1, 1)
-end
-
-local function ownedToolIds(data: PlayerData): { string }
-	local ids = {}
-	for toolId in data.Tools.Levels do
-		if ToolConfig.Tools[toolId] then
-			table.insert(ids, toolId)
-		end
-	end
-	table.sort(ids, function(a, b)
-		return ToolConfig.Tools[a].Order < ToolConfig.Tools[b].Order
-	end)
-	return ids
 end
 
 local function getToolModel(toolId: string): Model
@@ -109,7 +96,6 @@ end
 
 local function publish(player: Player, data: PlayerData)
 	player:SetAttribute("EquippedTool", data.Tools.Equipped)
-	player:SetAttribute("OwnedTools", table.concat(ownedToolIds(data), ","))
 	publishLevels(player, data)
 	attachModel(player, data.Tools.Equipped)
 end
@@ -212,6 +198,14 @@ function ToolService.Reset(player: Player)
 	data.Tools.Levels = { [ToolConfig.StartingTool] = 1 }
 	data.Tools.Equipped = ToolConfig.StartingTool
 	publish(player, data)
+end
+
+-- Shows a change made to the player's tools (DebugService).
+function ToolService.Publish(player: Player)
+	local data = DataService.GetData(player)
+	if data then
+		publish(player, data)
+	end
 end
 
 -- The tool the player is holding, or nil before their data loads.

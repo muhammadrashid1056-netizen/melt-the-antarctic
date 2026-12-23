@@ -1,7 +1,8 @@
 --!strict
 -- ToolFlame: the flame or beam between a tool's tip and the spot it melts. One object per player shown: your own tool
 -- (ToolController) and everyone else's (ToolPoseController). A helper module; it is not started by Main.client.
--- Flame tools throw fire particles that die when they reach the target; the Solar Lens and Plasma Drill use a beam.
+-- Flame tools throw fire particles that die when they reach the target; the Flamethrower's spread out in a cone. The Solar
+-- Lens and Plasma Drill use a beam, which grows with the lens's heat. The Lava Cannon throws shots (ToolHitEffects) instead.
 -- Low Performance: a plain thin beam and no particles or light.
 
 local Players = game:GetService("Players")
@@ -12,6 +13,8 @@ local ToolFlame = {}
 ToolFlame.__index = ToolFlame
 
 local BEAM_TOOLS = { SolarLens = true, PlasmaDrill = true }
+-- By tool: degrees of spread and particles a second.
+local SPRAYS = { Flamethrower = { Spread = 15, Rate = 130 } } :: { [string]: { Spread: number, Rate: number } }
 local FLAME_SPEED = 34 -- studs per second
 local FLAME_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
 
@@ -94,16 +97,24 @@ local function setTool(self: ToolFlame, toolId: string)
 	local width = tool.BeamWidth
 	self._flame.Color = ColorSequence.new(Color3.new(1, 1, 1):Lerp(tool.FlameColor, 0.55), tool.FlameColor)
 	self._flame.Size = NumberSequence.new(0.2 + width * 0.35, 0.8 + width * 2.2)
+	local spray = SPRAYS[toolId]
+	local spread = if spray then spray.Spread else 3
+	self._flame.SpreadAngle = Vector2.new(spread, spread * (if spray then 0.35 else 1))
+	self._flame.Rate = if spray then spray.Rate else 70
 	self._pilot.Color = ColorSequence.new(tool.FlameColor)
 	self._beam.Color = ColorSequence.new(tool.FlameColor, Color3.new(1, 1, 1))
 	self._light.Color = tool.FlameColor
+	self._light.Brightness = 0.5
 end
 
--- Every frame while the tool is shown. `from` is the tip, `to` where the flame ends.
-function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Vector3, active: boolean, pilot: boolean)
+-- Every frame while the tool is shown. `from` is the tip, `to` where the flame ends. `heat`: 0 to 1, see Util/ToolHeat.
+function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Vector3, active: boolean, pilot: boolean, heat: number?)
 	setTool(self, toolId)
 	local simple = Players.LocalPlayer:GetAttribute("LowPerformance") == true
 	local beamTool = BEAM_TOOLS[toolId] == true
+	if ToolConfig.Tools[toolId] and ToolConfig.Tools[toolId].Lob then
+		active = false -- the shot itself is the effect
+	end
 	local offset = to - from
 	local distance = math.max(offset.Magnitude, 0.1)
 	self._source.WorldCFrame = if distance > 0.2 then CFrame.lookAt(from, to) else CFrame.new(from)
@@ -120,6 +131,12 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 	if self._beam.Enabled then
 		local tool = ToolConfig.Tools[toolId] or ToolConfig.Tools.Lighter
 		local width = tool.BeamWidth * (0.85 + 0.15 * math.sin(os.clock() * 30))
+		if tool.Heat then
+			local hot = heat or 0.5
+			width *= 0.5 + 0.9 * hot
+			self._beam.Color = ColorSequence.new(tool.FlameColor:Lerp(Color3.new(1, 1, 1), hot * 0.7), Color3.new(1, 1, 1))
+			self._light.Brightness = 0.3 + 1.2 * hot
+		end
 		self._beam.Width0 = width * 0.4
 		self._beam.Width1 = width * 1.4
 	end

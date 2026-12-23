@@ -168,6 +168,8 @@ end
 
 -- Writes the profile. With release = true, also gives up the session lock.
 -- Returns true if the save was written (or there was nothing to write).
+local saveView: ((Player, PlayerData) -> PlayerData)? = nil
+
 local function saveProfile(player: Player, profile: Profile, release: boolean): boolean
 	if not profile.Saved or profile.Released then
 		return true
@@ -183,7 +185,7 @@ local function saveProfile(player: Player, profile: Profile, release: boolean): 
 
 	local dataStore = store :: DataStore
 	local userIds = { player.UserId }
-	local data = profile.Data
+	local data = if saveView then saveView(player, profile.Data) else profile.Data
 	local saved = false
 
 	for attempt = 1, DataConfig.SaveAttempts do
@@ -359,6 +361,11 @@ function DataService.OnPlayerReady(callback: (Player, PlayerData) -> ())
 end
 
 -- Saves now without releasing the lock, for example after a big purchase. Yields.
+-- `view` returns what to write instead of a player's data. Only for DebugService, which lends out things for a test.
+function DataService.SetSaveView(view: (Player, PlayerData) -> PlayerData)
+	saveView = view
+end
+
 function DataService.SaveNow(player: Player): boolean
 	local profile = profiles[player]
 	if not profile then

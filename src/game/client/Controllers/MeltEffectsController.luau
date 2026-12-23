@@ -218,6 +218,13 @@ function MeltEffectsController.Melt(position: Vector3, ice: boolean)
 	end
 end
 
+-- A deep hole or tunnel: like Melt, with crumbs that fly back out towards the player's `eye`.
+function MeltEffectsController.Bore(position: Vector3, eye: Vector3, ice: boolean)
+	local back = eye - position
+	MeltEffectsController.Melt(position, ice)
+	emitAt(if ice then chunkEmitter else crumbEmitter, position + (if back.Magnitude > 1 then back.Unit else Vector3.yAxis), 3)
+end
+
 function MeltEffectsController.Start()
 	buildEmitters()
 	local zones = workspace:WaitForChild("Zones")

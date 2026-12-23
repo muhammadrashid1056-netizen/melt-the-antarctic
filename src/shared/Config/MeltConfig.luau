@@ -24,13 +24,24 @@ export type Field = {
 -- An ice dome: middle and radii in cells, measured from the corner of the field.
 export type Mound = { X: number, Z: number, Radius: number, Height: number }
 
+-- The shape a hit melts. Without Length it is a round patch. With Length it runs on from the aim point, away from the
+-- player: a deep hole or a tunnel. With EndRadius as well it is a cone that starts at the player.
 export type Brush = {
-	Radius: number, -- studs around the aim point
+	Radius: number, -- studs around the aim point (or the line)
+	Length: number?, -- studs
+	EndRadius: number?, -- studs, a cone's far end
 	Power: number, -- HP removed = the tool's damage x this (covers the old splash and pierce)
+	SnowPower: number?, -- times Power on snow, and how much faster a spot melts (1)
+	IcePower: number?, -- the same on ice (1)
 	MeltSeconds: number, -- the least time an untouched spot takes to melt while the tool is held on it, without tool levels
 	-- and upgrades. Those shorten it, up to MaxSpeedUp times. A tool that is
-	-- stronger than that melts a wider patch instead (up to SpillReach), so one tap never clears a spot
+	-- stronger than that melts a wider patch instead (up to Spill), so one tap never clears a spot
+	Edge: number?, -- how fast the rim melts compared to the middle: near 1 a flat sweep, near 0 a pointed hole (0.5)
+	Spill: number?, -- times the radius it may widen to (MeltConfig.SpillReach)
 }
+
+-- One hit's shape in the world: a line with a radius at both ends. From and To are the same for a round patch.
+export type Stroke = { From: Vector3, To: Vector3, FromRadius: number, ToRadius: number }
 
 local MeltConfig = {}
 
@@ -95,16 +106,16 @@ MeltConfig.Fields = {
 	},
 } :: { [number]: Field }
 
--- Each tool reaches further and melts a wider patch than the one before. The first two are weaker on snow than their
--- damage says (Power): 3 and 12 HP a second.
+-- Every tool has its own shape (docs/PLAN_OVERHAUL.md section 3). The first two are weaker on snow than their damage says:
+-- docs/balance/sweep.py.
 MeltConfig.MaxSpeedUp = 1.5
 MeltConfig.Brushes = {
-	Lighter = { Radius = 4.5, Power = 0.75, MeltSeconds = 2 },
-	Blowtorch = { Radius = 6.5, Power = 2 / 3, MeltSeconds = 1.1 },
-	SolarLens = { Radius = 7.5, Power = 1, MeltSeconds = 1 },
-	Flamethrower = { Radius = 9, Power = 3.5, MeltSeconds = 0.9 },
-	PlasmaDrill = { Radius = 11, Power = 2.5, MeltSeconds = 0.8 },
-	LavaCannon = { Radius = 14, Power = 8, MeltSeconds = 1 },
+	Lighter = { Radius = 5.5, Power = 0.75, IcePower = 0.7, MeltSeconds = 2.2, Edge = 0.85 },
+	Blowtorch = { Radius = 5, Length = 4, Power = 2 / 3, IcePower = 1.8, MeltSeconds = 1, Edge = 0.3 },
+	SolarLens = { Radius = 7, Power = 1, MeltSeconds = 1.1 }, -- times its heat (ToolConfig)
+	Flamethrower = { Radius = 2.5, EndRadius = 10, Length = 12, Power = 3.5, SnowPower = 1.2, IcePower = 0.8, MeltSeconds = 0.9, Edge = 0.6, Spill = 1.2 },
+	PlasmaDrill = { Radius = 5, Length = 16, Power = 2.5, SnowPower = 0.8, IcePower = 1.3, MeltSeconds = 0.7, Edge = 0.4, Spill = 1.2 },
+	LavaCannon = { Radius = 11, Power = 8, MeltSeconds = 1, Edge = 0.35, Spill = 1.1 }, -- one shot clears the middle
 } :: { [string]: Brush }
 MeltConfig.PetBrush = { Radius = 5, Power = 1, MeltSeconds = 2 } :: Brush
 
@@ -119,6 +130,29 @@ MeltConfig.ChunkPickupHeight = 20 -- studs: chunks are collected by flat distanc
 
 function MeltConfig.GetBrush(toolId: string): Brush
 	return MeltConfig.Brushes[toolId] or MeltConfig.Brushes.Lighter
+end
+
+-- Where a hit melts, seen from the player's `eye`. Cones are flat, at the height of the aim point.
+function MeltConfig.GetStroke(brush: Brush, eye: Vector3, point: Vector3): Stroke
+	local round = { From = point, To = point, FromRadius = brush.Radius, ToRadius = brush.Radius }
+	local length = brush.Length
+	if not length then
+		return round
+	end
+	local way = point - eye
+	if brush.EndRadius then
+		way = Vector3.new(way.X, 0, way.Z)
+		if way.Magnitude < 1 then -- straight down: a patch around the feet
+			round.FromRadius, round.ToRadius = brush.EndRadius / 2, brush.EndRadius / 2
+			return round
+		end
+		local from = Vector3.new(eye.X, point.Y, eye.Z) + way.Unit * brush.Radius
+		return { From = from, To = from + way.Unit * length, FromRadius = brush.Radius, ToRadius = brush.EndRadius }
+	end
+	if way.Magnitude < 0.1 then
+		return round
+	end
+	return { From = point, To = point + way.Unit * length, FromRadius = brush.Radius, ToRadius = brush.Radius }
 end
 
 return MeltConfig

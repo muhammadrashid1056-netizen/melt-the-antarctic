@@ -11,6 +11,10 @@ GrenadeConfig.UnlockZone = 3
 GrenadeConfig.Cooldown = 8 -- seconds between throws
 GrenadeConfig.BlastRadius = 14 -- studs, flat, from the landing point to a block's centre
 GrenadeConfig.DamageFraction = 0.5 -- of each block's max HP (so it scales with every zone)
+-- On snow and ice terrain it leaves a crater: everything goes in the middle, and less and less towards the rim.
+GrenadeConfig.CraterFloor = 0.3 -- share of the radius that melts away completely
+GrenadeConfig.CraterRim = 0.2 -- share of the snow and ice that goes at the rim
+GrenadeConfig.FlightSeconds = 0.45 -- it melts when it lands
 GrenadeConfig.MaxThrowRange = 60 -- studs from the thrower to the landing point
 GrenadeConfig.RangeLeeway = 6 -- extra studs the server allows for lag
 GrenadeConfig.ActionCooldown = 0.5 -- seconds between buy attempts

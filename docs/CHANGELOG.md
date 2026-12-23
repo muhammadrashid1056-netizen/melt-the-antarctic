@@ -6,6 +6,13 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.27 · 2026-12-24 · Milestone 8b: every tool melts in its own way (C1)
+- **Added:** tool shapes on snow and ice. Lighter: a wide, shallow sweep. Blowtorch: a narrow, deep hole that is strong on ice. Solar Lens: grows hotter while you hold it on one spot. Flamethrower: a wide cone. Plasma Drill: a long tunnel. Lava Cannon: lobs one shot a second that leaves a crater.
+- **Changed:** Thermite leaves a crater, and it melts when it lands instead of when you throw it. You now see other players throw from where they stand.
+- **Changed:** the shop says in one line what each tool is good at, and how much it melts a second.
+- **Fixed:** owning five or six tools broke switching tools (a Roblox limit on the length of a text).
+- **Added (Studio only):** a Debug button that lends you every tool and Thermite. Your save keeps your own.
+
 ## 0.8.26 · 2026-12-24 · Milestone 8b: overcast shore, softer melting, more steam
 - **Changed:** Zone 1 has an overcast, cloudy sky with soft grey light and soft shadows. The other zones and Aurora Night keep their own sky.
 - **Changed:** melting settles over 0.9 seconds (was 0.65), and snow changes colour in 16 small steps (was 10).

@@ -25,6 +25,10 @@ local ZoneEventService = require(script.Parent.ZoneEventService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
+local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local GrenadeService = require(script.Parent.GrenadeService)
+local ToolService = require(script.Parent.ToolService)
 
 local DebugService = {}
 
@@ -161,6 +165,31 @@ handlers.Power = function(player, _arg)
 	return "Melt power x10 for 15 minutes"
 end
 
+-- Every tool and Thermite, to try them. Pressing it again gives back exactly what the player had. While they are lent out,
+-- saves keep the player's own tools (DataService.SetSaveView).
+local toolsBefore: { [Player]: { Levels: { [string]: number }, Equipped: string, Thermite: boolean? } } = {}
+handlers.AllTools = function(player, _arg)
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	if not data then
+		return "Save not loaded yet"
+	end
+	local before = toolsBefore[player]
+	if before then
+		toolsBefore[player] = nil
+		data.Tools.Levels, data.Tools.Equipped = before.Levels, before.Equipped
+		data.Gadgets[GrenadeConfig.Id] = before.Thermite :: any
+	else
+		toolsBefore[player] = { Levels = table.clone(data.Tools.Levels), Equipped = data.Tools.Equipped, Thermite = data.Gadgets[GrenadeConfig.Id] }
+		for toolId in ToolConfig.Tools do
+			data.Tools.Levels[toolId] = data.Tools.Levels[toolId] or 1
+		end
+		data.Gadgets[GrenadeConfig.Id] = true
+	end
+	ToolService.Publish(player)
+	GrenadeService.Publish(player)
+	return if before then "Your own tools are back" else "All tools and Thermite lent out. Your save keeps your own; press again to give them back"
+end
+
 handlers.FillBackpack = function(player, _arg)
 	local zoneId = nearestZone(player)
 	local added = InventoryService.Add(player, ZoneConfig.Get(zoneId).DropShard, InventoryService.GetSpace(player))
@@ -288,6 +317,17 @@ function DebugService.Start()
 	if not RunService:IsStudio() then
 		return
 	end
+	DataService.SetSaveView(function(player, data)
+		local before = toolsBefore[player]
+		if not before then
+			return data
+		end
+		local own = table.clone(data)
+		own.Tools = { Levels = before.Levels, Equipped = before.Equipped }
+		own.Gadgets = table.clone(data.Gadgets)
+		own.Gadgets[GrenadeConfig.Id] = before.Thermite :: any
+		return own
+	end)
 	Remotes.Function("DebugCommand").OnServerInvoke = function(player: Player, action: unknown, arg: unknown): string
 		if type(action) ~= "string" then
 			return "Bad command"

@@ -21,11 +21,12 @@ local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
+local ToolHeat = require(ReplicatedStorage.Shared.Util.ToolHeat)
 local CameraController = require(script.Parent.CameraController)
-local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local NotificationController = require(script.Parent.NotificationController)
 local SoundController = require(script.Parent.SoundController)
 local ToolFlame = require(script.Parent.ToolFlame)
+local ToolHitEffects = require(script.Parent.ToolHitEffects)
 local ToolPoseController = require(script.Parent.ToolPoseController)
 local ViewmodelController = require(script.Parent.ViewmodelController)
 
@@ -43,6 +44,8 @@ local autoToggled = false -- Auto-Melt on touch or gamepad: the Melt button togg
 local nextHitAt = 0
 local flame: ToolFlame.ToolFlame
 local flameEnd = Vector3.zero
+local heatState = ToolHeat.new()
+local shownHeat = 0
 local wasUsing = false
 local wasMelting = false
 
@@ -184,7 +187,9 @@ local function step(dt: number)
 			ToolPoseController.SetAim(player, flameEnd, 0.15)
 		end
 	end
-	flame:Update(toolId :: string, tip, flameEnd, using, true)
+	local heat = if using and onTarget and heatState.Tool == toolId then heatState.Value else 0
+	shownHeat += (heat - shownHeat) * (1 - math.exp(-6 * dt))
+	flame:Update(toolId :: string, tip, flameEnd, using, true, shownHeat)
 
 	local now = os.clock()
 	if not using or not onTarget or now < nextHitAt then
@@ -195,24 +200,42 @@ local function step(dt: number)
 	nextHitAt = if now - nextHitAt < interval then nextHitAt + interval else now + interval
 	ViewmodelController.Kick()
 	CameraController.Pulse()
+	local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
 	if aim.Block then
 		meltRemote:FireServer(aim.Block)
+		ToolHeat.Hit(heatState, toolId :: string, aim.Block.Position, now)
+		ToolHitEffects.Show(toolId :: string, eye, tip, aim.FlameEnd, true, false)
 	else
 		local point = aim.Point :: Vector3
 		meltPointRemote:FireServer(point)
+		ToolHeat.Hit(heatState, toolId :: string, point, now)
 		-- Shown at once, before the server's answer, which hides the network delay.
-		MeltEffectsController.Melt(point, aim.Ice)
+		ToolHitEffects.Show(toolId :: string, eye, tip, point, aim.Ice, true)
 		SoundController.Play("MeltHit")
 	end
 end
 
+-- The player's tools, in shop order (attributes ToolLevel_<Id>, 0 = not owned).
+local function ownedTools(): { string }
+	local ids = {}
+	for toolId in ToolConfig.Tools do
+		local level = player:GetAttribute("ToolLevel_" .. toolId)
+		if type(level) == "number" and level > 0 then
+			table.insert(ids, toolId)
+		end
+	end
+	table.sort(ids, function(a, b)
+		return ToolConfig.Tools[a].Order < ToolConfig.Tools[b].Order
+	end)
+	return ids
+end
+
 local function switchTool()
-	local owned = player:GetAttribute("OwnedTools")
 	local current = player:GetAttribute("EquippedTool")
-	if type(owned) ~= "string" or type(current) ~= "string" then
+	if type(current) ~= "string" then
 		return
 	end
-	local ids = string.split(owned, ",")
+	local ids = ownedTools()
 	if #ids < 2 then
 		return
 	end
@@ -259,11 +282,12 @@ local function buildTouchButtons(): (TextButton, TextButton)
 	local function refresh()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		melt.Visible = touch
-		local owned = player:GetAttribute("OwnedTools")
-		swap.Visible = touch and type(owned) == "string" and string.find(owned, ",") ~= nil
+		swap.Visible = touch and #ownedTools() > 1
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
-	player:GetAttributeChangedSignal("OwnedTools"):Connect(refresh)
+	for toolId in ToolConfig.Tools do
+		player:GetAttributeChangedSignal("ToolLevel_" .. toolId):Connect(refresh)
+	end
 	refresh()
 
 	-- The thumb that holds Melt also turns the camera, so you can sweep while melting.

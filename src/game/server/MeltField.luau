@@ -20,7 +20,7 @@ type Dirty = { X0: number, X1: number, Z0: number, Z1: number } -- the columns o
 
 export type Removed = { Snow: number, Ice: number, Position: Vector3 } -- HP, and the middle of what went
 -- Hp is what this hit may still take. Outer: outside the brush, only used by what the brush can't.
-type Target = { IsIce: boolean, Index: number, X: number, Z: number, Weight: number, Hp: number, Outer: boolean? }
+type Target = { IsIce: boolean, Index: number, X: number, Z: number, Weight: number, Hp: number, Power: number?, Outer: boolean? }
 
 local MeltField = {}
 MeltField.__index = MeltField
@@ -307,45 +307,67 @@ local function cellRange(low: number, high: number, count: number): (number, num
 	return math.max(math.floor(low), 0), math.min(math.floor(high), count - 1)
 end
 
--- One tool or pet hit: spreads `damage` HP over the snow and ice around `point`, most in the middle. No spot loses more
--- than `maxShare` (0 to 1) of its first amount, and the edge half of that, so a bowl forms. HP that can't be used goes to the neighbours, then to a wider ring
--- (MeltConfig.SpillReach), so a strong tool melts a bigger patch, not a spot at once.
-function MeltField.Hit(self: MeltField, point: Vector3, radius: number, damage: number, maxShare: number): Removed
-	self._fast = false
+-- One tool or pet hit: spreads `damage` HP over the snow and ice in the stroke, most along its middle. No spot loses more
+-- than `maxShare` (0 to 1) of its first amount, and the rim only the brush's Edge of that, so a bowl forms. HP that can't be
+-- used goes to the neighbours, then to a wider ring (Spill), so a strong tool melts a bigger patch, not a spot at once.
+-- `fast` for a blast.
+function MeltField.Hit(self: MeltField, brush: MeltConfig.Brush, stroke: MeltConfig.Stroke, damage: number, maxShare: number, fast: boolean?): Removed
+	self._fast = fast == true
 	local config = self.Config
-	local at = (point - self.Low) / CELL
-	local inner = radius / CELL
-	local reach = inner * MeltConfig.SpillReach
+	local from, to = (stroke.From - self.Low) / CELL, (stroke.To - self.Low) / CELL
+	local fromRadius, toRadius = stroke.FromRadius / CELL, stroke.ToRadius / CELL
+	local spill, edge = brush.Spill or MeltConfig.SpillReach, brush.Edge or 0.5
+	local snowPower, icePower = brush.SnowPower or 1, brush.IcePower or 1
+	local way = to - from
+	local flatWay = Vector3.new(way.X, 0, way.Z)
+	local wayLength, flatLength = way:Dot(way), flatWay:Dot(flatWay)
 	local targets: { Target } = {}
-	local function add(isIce: boolean, index: number, x: number, z: number, distance: number, amount: number, start: number, perUnit: number)
-		local outer = distance >= inner ^ 2
-		local weight = 1 - distance / (if outer then reach else inner) ^ 2
+	-- `distance` is squared, in cells, from the stroke's middle line, where its radius is `radius`.
+	local function add(isIce: boolean, index: number, x: number, z: number, distance: number, radius: number, amount: number, start: number, perUnit: number)
+		local outer = distance >= radius ^ 2
+		local weight = 1 - distance / (if outer then radius * spill else radius) ^ 2
 		if weight > 0 and amount > 0 then
-			table.insert(targets, { IsIce = isIce, Index = index, X = x, Z = z, Weight = weight, Hp = math.min(start * maxShare * (0.5 + 0.5 * weight), amount) * perUnit, Outer = outer })
+			local power = if isIce then icePower else snowPower
+			local hp = math.min(start * math.min(maxShare * power, 1) * (edge + (1 - edge) * weight), amount) * perUnit
+			table.insert(targets, { IsIce = isIce, Index = index, X = x, Z = z, Weight = weight, Hp = hp, Power = power, Outer = outer })
 		end
 	end
-	local x0, x1 = cellRange(at.X - reach, at.X + reach, config.CellsX)
-	local y0, y1 = cellRange(at.Y - reach, at.Y + reach, config.CellsY)
-	local z0, z1 = cellRange(at.Z - reach, at.Z + reach, config.CellsZ)
+	local reach = math.max(fromRadius, toRadius) * spill
+	local x0, x1 = cellRange(math.min(from.X, to.X) - reach, math.max(from.X, to.X) + reach, config.CellsX)
+	local y0, y1 = cellRange(math.min(from.Y, to.Y) - reach, math.max(from.Y, to.Y) + reach, config.CellsY)
+	local z0, z1 = cellRange(math.min(from.Z, to.Z) - reach, math.max(from.Z, to.Z) + reach, config.CellsZ)
 	for z = z0, z1 do
 		for x = x0, x1 do
 			local index = column(self, x, z)
-			local flat = (x + 0.5 - at.X) ^ 2 + (z + 0.5 - at.Z) ^ 2
 			if self._isIce[index] then
 				for y = y0, y1 do
 					local at4 = cell(self, x, y, z)
-					add(true, at4, x, z, flat + (y + 0.5 - at.Y) ^ 2, buffer.readf32(self._ice, at4 * 4), buffer.readf32(self._startIce, at4 * 4), self._iceHp)
+					local amount = buffer.readf32(self._ice, at4 * 4)
+					if amount > 0 then
+						local offset = Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from
+						local along = if wayLength > 0 then math.clamp(offset:Dot(way) / wayLength, 0, 1) else 0
+						local aside = offset - way * along
+						add(true, at4, x, z, aside:Dot(aside), fromRadius + (toRadius - fromRadius) * along, amount, buffer.readf32(self._startIce, at4 * 4), self._iceHp)
+					end
 				end
 			else
 				local depth = buffer.readf32(self._depths, index * 4)
-				if math.abs(depth / CELL - at.Y) <= reach then
-					add(false, index, x, z, flat, depth, buffer.readf32(self._startDepths, index * 4), self._snowHp)
+				if depth > 0 then
+					local offset = Vector3.new(x + 0.5 - from.X, 0, z + 0.5 - from.Z)
+					local along = if flatLength > 0 then math.clamp(offset:Dot(flatWay) / flatLength, 0, 1) else 0
+					local aside = offset - flatWay * along
+					local radius = fromRadius + (toRadius - fromRadius) * along
+					-- Snow far below the stroke is out of reach; under the surface all of it counts.
+					if from.Y + way.Y * along - depth / CELL <= math.max(radius * spill, 1) then
+						add(false, index, x, z, aside:Dot(aside), radius, depth, buffer.readf32(self._startDepths, index * 4), self._snowHp)
+					end
 				end
 			end
 		end
 	end
 
-	local removed: Removed = { Snow = 0, Ice = 0, Position = point }
+	local removed: Removed = { Snow = 0, Ice = 0, Position = stroke.From }
+	local sum, goneAll = Vector3.zero, 0
 	local left = damage
 	for round = 1, 5 do
 		local outerToo = round > 3
@@ -361,9 +383,12 @@ function MeltField.Hit(self: MeltField, point: Vector3, radius: number, damage: 
 		local budget = left
 		for _, target in targets do
 			if target.Hp > 0 and (outerToo or not target.Outer) then
-				local wanted = math.min(budget * target.Weight / weights, target.Hp)
+				local power = target.Power or 1
+				local wanted = math.min(budget * target.Weight / weights * power, target.Hp)
 				local gone = take(self, target, wanted)
-				left -= wanted
+				left -= wanted / power
+				goneAll += gone
+				sum += Vector3.new(target.X + 0.5, 0, target.Z + 0.5) * gone
 				if target.IsIce then
 					removed.Ice += gone
 				else
@@ -371,6 +396,11 @@ function MeltField.Hit(self: MeltField, point: Vector3, radius: number, damage: 
 				end
 			end
 		end
+	end
+	-- A long stroke drops its chunks where it melted most, not at your feet.
+	if goneAll > 0 and wayLength > 0 then
+		local middle = sum / goneAll
+		removed.Position = self.Low + Vector3.new(middle.X * CELL, stroke.From.Y - self.Low.Y, middle.Z * CELL)
 	end
 	return removed
 end
@@ -434,8 +464,8 @@ function MeltField.DrainColumn(self: MeltField, index: number, share: number): (
 end
 
 -- Plows and blasts: takes a share (0 to 1) of the starting amount from every column within `radius` of `center` that
--- passes `test(position of the column's surface)`.
-function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number, snowShare: number, iceShare: number, test: (Vector3) -> boolean): Removed
+-- passes `test(position of the column's surface)`. A test may also answer with a number, 0 to 1: this much of the share.
+function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number, snowShare: number, iceShare: number, test: (Vector3) -> boolean | number): Removed
 	self._fast = true
 	local config = self.Config
 	local at = (center - self.Low) / CELL
@@ -447,7 +477,9 @@ function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number,
 	for z = z0, z1 do
 		for x = x0, x1 do
 			local surface = self:_surface(x, z)
-			if surface and test(surface) then
+			local answer = if surface then test(surface) else false
+			local part = if type(answer) == "number" then answer elseif answer then 1 else 0
+			if surface and part > 0 then
 				local gone = 0
 				local index = column(self, x, z)
 				if self._isIce[index] then
@@ -456,7 +488,7 @@ function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number,
 						local fill = buffer.readf32(self._ice, at4 * 4)
 						local start = buffer.readf32(self._startIce, at4 * 4)
 						if iceShare > 0 and fill > 0 then
-							local hp = math.min(start * iceShare, fill) * self._iceHp
+							local hp = math.min(start * iceShare * part, fill) * self._iceHp
 							gone += take(self, { IsIce = true, Index = at4, X = x, Z = z, Weight = 1, Hp = hp }, hp)
 						end
 					end
@@ -464,7 +496,7 @@ function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number,
 				elseif snowShare > 0 then
 					local depth = buffer.readf32(self._depths, index * 4)
 					local start = buffer.readf32(self._startDepths, index * 4)
-					local hp = math.min(start * snowShare, depth) * self._snowHp
+					local hp = math.min(start * snowShare * part, depth) * self._snowHp
 					gone = take(self, { IsIce = false, Index = index, X = x, Z = z, Weight = 1, Hp = hp }, hp)
 					removed.Snow += gone
 				end

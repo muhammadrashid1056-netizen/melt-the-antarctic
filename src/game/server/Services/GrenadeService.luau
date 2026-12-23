@@ -4,7 +4,7 @@
 -- Remotes:
 --   BuyGrenade()                RemoteFunction -> ok, message. Spends Meltwater, needs the unlock zone.
 --   ThrowGrenade(position)      RemoteFunction -> ok, message. position is where the client aims (a Vector3).
---   GrenadeBlast(position)      RemoteEvent, server -> all clients: play the throw and blast effect.
+--   GrenadeBlast(position, thrower)  RemoteEvent, server -> all clients: play the throw and blast effect.
 -- Replicated as attributes on the Folder Player.GadgetData: ThermiteOwned (bool), ThermiteReadyAt (server time).
 --
 -- The server checks everything: type and finiteness of the position, range from the thrower, cooldown, ownership
@@ -91,6 +91,38 @@ local function zoneAt(position: Vector3): number?
 	return nil
 end
 
+-- The grenade lands: a crater in terrain, or a hit on every block around.
+local function land(player: Player, zoneId: number, position: Vector3)
+	if not player.Parent then
+		return
+	end
+	local radius = GrenadeConfig.BlastRadius
+	if ZoneService.GetField(zoneId) then
+		IceService.RemoveFieldShare(player, zoneId, position, radius, 1, 1, function(surface: Vector3): number
+			local out = Vector3.new(surface.X - position.X, 0, surface.Z - position.Z).Magnitude / radius
+			if out > 1 then
+				return 0
+			end
+			local slope = math.clamp((out - GrenadeConfig.CraterFloor) / (1 - GrenadeConfig.CraterFloor), 0, 1)
+			return 1 + (GrenadeConfig.CraterRim - 1) * slope
+		end)
+		return
+	end
+	local ice = ZoneService.GetIceFolder(zoneId)
+	if not ice then
+		return
+	end
+	for _, block in ice:GetChildren() do
+		if block:IsA("BasePart") then
+			local dx, dz = block.Position.X - position.X, block.Position.Z - position.Z
+			if dx * dx + dz * dz <= radius * radius then
+				local maxHp = (block:GetAttribute("MaxHp") :: number?) or 0
+				IceService.DamageBlock(player, block, maxHp * GrenadeConfig.DamageFraction)
+			end
+		end
+	end
+end
+
 local function onThrow(player: Player, target: unknown): (boolean, string?)
 	if typeof(target) ~= "Vector3" then
 		return false, "Bad target"
@@ -132,29 +164,17 @@ local function onThrow(player: Player, target: unknown): (boolean, string?)
 
 	readyAt[player] = now + GrenadeConfig.Cooldown
 	publish(player, data)
-	blastEvent:FireAllClients(position)
-
-	if field then
-		IceService.RemoveFieldShare(player, zoneId, position, GrenadeConfig.BlastRadius, GrenadeConfig.DamageFraction, GrenadeConfig.DamageFraction, function(surface: Vector3): boolean
-			return Vector3.new(surface.X - position.X, 0, surface.Z - position.Z).Magnitude <= GrenadeConfig.BlastRadius
-		end)
-		return true, nil
-	end
-	if not ice then
-		return true, nil
-	end
-
-	local radiusSquared = GrenadeConfig.BlastRadius * GrenadeConfig.BlastRadius
-	for _, block in ice:GetChildren() do
-		if block:IsA("BasePart") then
-			local dx, dz = block.Position.X - position.X, block.Position.Z - position.Z
-			if dx * dx + dz * dz <= radiusSquared then
-				local maxHp = (block:GetAttribute("MaxHp") :: number?) or 0
-				IceService.DamageBlock(player, block, maxHp * GrenadeConfig.DamageFraction)
-			end
-		end
-	end
+	blastEvent:FireAllClients(position, player)
+	task.delay(GrenadeConfig.FlightSeconds, land, player, zoneId, position)
 	return true, nil
+end
+
+-- Shows a change made to the player's gadgets (DebugService).
+function GrenadeService.Publish(player: Player)
+	local data = readyData(player)
+	if data then
+		publish(player, data)
+	end
 end
 
 function GrenadeService.Start()
