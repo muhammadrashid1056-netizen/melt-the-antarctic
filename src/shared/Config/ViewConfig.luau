@@ -18,10 +18,6 @@ ViewConfig.StepMax = 8 -- studs: a bigger step is a teleport, which the camera f
 -- Holding Melt on a phone: dragging that same thumb turns the camera.
 ViewConfig.TouchLookSpeed = 0.35 -- degrees per pixel
 
--- Aim help: melt lands only where the crosshair points, but snow this close to it also counts. It never picks a target
--- elsewhere around you.
-ViewConfig.AssistRadius = 1 -- studs, mouse
-ViewConfig.AssistRadiusThumb = 2 -- studs, touch and gamepad
 ViewConfig.AimSmoothing = 22 -- higher follows the crosshair more tightly
 
 -- The hand, in studs from the camera (X right, Y up, Z back), and its angles in degrees.

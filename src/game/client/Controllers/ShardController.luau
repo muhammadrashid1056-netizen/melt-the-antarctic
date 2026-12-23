@@ -2,7 +2,7 @@
 -- ShardController: draws shard drops on this client. The server owns the drops and decides who
 -- collects them; this only plays the effects: pop out of the block, bob on the ground, and fly to
 -- the player who collected them. Everything runs in one Heartbeat loop.
--- Chunks from terrain fields (look "Snow" or "Ice") are bigger the more they hold, and rest on the snow around them,
+-- Chunks from ice structures (look "Ice") are bigger the more they hold, and rest on the snow around them,
 -- sinking as it melts. They tumble out, bounce twice and lie still; Low Performance skips the tumbling.
 
 local Players = game:GetService("Players")
@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local ShardConfig = require(ReplicatedStorage.Shared.Config.ShardConfig)
+local IceShardModel = require(script.Parent.IceShardModel)
 
 local ShardController = {}
 
@@ -57,7 +58,7 @@ end
 
 -- The top of the snow at a chunk's spot, or its own ground position when bare.
 local function restingPlace(position: Vector3, groundY: number): Vector3
-	local hit = workspace:Raycast(Vector3.new(position.X, groundY + 40, position.Z), Vector3.new(0, -40, 0), terrainOnly)
+	local hit = workspace:Raycast(Vector3.new(position.X, groundY + 5, position.Z), Vector3.new(0, -8, 0), terrainOnly)
 	return Vector3.new(position.X, if hit then hit.Position.Y + 0.5 else groundY, position.Z)
 end
 
@@ -65,24 +66,21 @@ local function sizeOf(look: string?, amount: number): number
 	return if look then math.min(CHUNK_SIZE * math.max(amount, 1) ^ (1 / 3), CHUNK_MAX_SIZE) else SHARD_SIZE
 end
 
+-- An ice chunk is a pointed crystal, a zone's shard a small cube.
+local function shapeOf(look: string?, size: number): Vector3
+	return if look then IceShardModel.GetSize(size * 1.9, 0.42) else Vector3.one * size
+end
+
 local function makePart(shardId: string, look: string?, size: number): BasePart
 	local shard = ShardConfig.Shards[shardId]
-	local part = Instance.new("Part")
+	local part: BasePart = if look == "Ice" then IceShardModel.new(math.random(1, IceShardModel.Kinds)) else Instance.new("Part")
 	part.Name = "Shard"
-	part.Size = Vector3.one * size
+	part.Size = shapeOf(look, size)
 	part.Color = if shard then shard.Color else Color3.new(1, 1, 1)
 	part.Material = Enum.Material.Glass
 	part.Transparency = 0.15
-	if look == "Snow" then
-		part.Shape = Enum.PartType.Ball
-		part.Color = Color3.fromRGB(245, 249, 255)
-		part.Material = Enum.Material.Snow
-		part.MaterialVariant = "MeltSnow" -- the same look as the ground
-		part.Transparency = 0
-	elseif look == "Ice" then
-		part.Material = Enum.Material.Ice
-		part.Color = Color3.fromRGB(150, 220, 250)
-		part.Transparency = 0.05
+	if look == "Ice" then
+		part.Color = Color3.fromRGB(196, 238, 255)
 	end
 	part.Anchored = true
 	part.CanCollide = false
@@ -104,7 +102,7 @@ local function onDropped(encoded: { { any } })
 			-- The same chunk grew.
 			if existing.State ~= "Fly" then
 				existing.Size = size
-				existing.Part.Size = Vector3.one * size
+				existing.Part.Size = shapeOf(look, size)
 			end
 		else
 			local landing = Vector3.new(entry[4] :: number, entry[5] :: number, entry[6] :: number)
@@ -205,7 +203,7 @@ local function update()
 				-- Ease in, so shards speed up as they reach the player.
 				local eased = t * t
 				visual.Part.CFrame = CFrame.new((visual.FlyFrom :: Vector3):Lerp(destination, eased))
-				visual.Part.Size = Vector3.one * visual.Size * (1 - eased * 0.6)
+				visual.Part.Size = shapeOf(visual.Look, visual.Size) * (1 - eased * 0.6)
 			end
 		end
 	end

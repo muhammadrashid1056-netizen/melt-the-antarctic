@@ -1,6 +1,6 @@
 --!strict
 -- Melting tools. Each tier changes how you melt; each tool also has 10 levels bought with Meltwater.
--- Hits are small and frequent, so melting looks smooth.
+-- The first four hit often, the last two fire single big shots.
 -- Start values: a fresh Lighter breaks a Zone 1 block (10 HP) in about 2.5 seconds.
 
 export type Tool = {
@@ -19,7 +19,7 @@ export type Tool = {
 	SplashFactor: number?, -- their damage as a fraction of the hit's (0 to 1)
 	PierceLength: number?, -- studs: blocks in a straight line behind the hit block (from the character) also take damage
 	PierceFactor: number?, -- their damage as a fraction of the hit's (0 to 1)
-	Feel: string, -- one short line for the shop. The shape on snow and ice terrain is MeltConfig.Brushes
+	Feel: string, -- one short line for the shop. The shape on an ice structure is MeltConfig.Brushes
 	Heat: Heat?, -- grows stronger while held on one spot (Util/ToolHeat)
 	Lob: Lob?, -- throws a shot that lands a moment later
 }
@@ -54,7 +54,7 @@ ToolConfig.Tools = {
 		Order = 1,
 		FlameColor = Color3.fromRGB(255, 170, 60),
 		BeamWidth = 0.3,
-		Feel = "Wide, shallow sweep. Best on snow.",
+		Feel = "Bites small chunks out of the ice.",
 	},
 	Blowtorch = {
 		Id = "Blowtorch",
@@ -68,7 +68,7 @@ ToolConfig.Tools = {
 		Order = 2,
 		FlameColor = Color3.fromRGB(90, 170, 255),
 		BeamWidth = 0.6,
-		Feel = "Narrow and deep. Cracks ice.",
+		Feel = "Digs narrow, deep holes.",
 	},
 	-- Tier 3: a focused beam. Zone 2 tool. 7.5 x 8 = 60 HP/s at level 1.
 	SolarLens = {
@@ -100,25 +100,25 @@ ToolConfig.Tools = {
 		Order = 4,
 		FlameColor = Color3.fromRGB(255, 90, 30),
 		BeamWidth = 1.4,
-		Feel = "Melts a wide cone in front of you.",
+		Feel = "Breaks a wide cone in front of you.",
 		SplashRadius = 9,
 		SplashFactor = 0.5,
 	},
-	-- Tier 5: bores through a line of blocks. Zone 4 tool. 260 x 8 = 2,080 HP/s on the target and 75% on every block
+	-- Tier 5: bores through a line of blocks. Zone 4 tool. 1,664 x 1.25 = 2,080 HP/s on the target and 75% on every block
 	-- in the 14 studs behind it, in a line from the character.
 	PlasmaDrill = {
 		Id = "PlasmaDrill",
 		DisplayName = "Plasma Drill",
 		Tier = 5,
-		Damage = 260,
-		HitsPerSecond = 8,
+		Damage = 1664,
+		HitsPerSecond = 1.25,
 		Range = 18,
 		Price = 1000000000,
 		UnlockZone = 4,
 		Order = 5,
 		FlameColor = Color3.fromRGB(190, 90, 255),
 		BeamWidth = 1.2,
-		Feel = "Bores a long tunnel.",
+		Feel = "One shot bores straight through.",
 		PierceLength = 14,
 		PierceFactor = 0.75,
 	},
@@ -136,7 +136,7 @@ ToolConfig.Tools = {
 		Order = 6,
 		FlameColor = Color3.fromRGB(255, 60, 20),
 		BeamWidth = 2.2,
-		Feel = "Lobs a shot that leaves a big crater.",
+		Feel = "Blasts out a huge crater.",
 		Lob = { Speed = 42, Height = 5, Size = 1.6 },
 		SplashRadius = 16,
 		SplashFactor = 0.6,
@@ -152,7 +152,7 @@ function ToolConfig.Get(toolId: string): Tool
 	return tool
 end
 
--- How far a spot on snow or ice counts for Range: mostly the flat distance, so it stays in reach while it sinks.
+-- How far a spot on the ice counts for Range: mostly the flat distance, so ice a bit above your head is in reach.
 local FREE_HEIGHT = 5 -- studs above or below the character's middle that cost no range
 function ToolConfig.GetReach(from: Vector3, spot: Vector3): number
 	local way = spot - from

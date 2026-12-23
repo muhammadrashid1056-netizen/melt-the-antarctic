@@ -6,7 +6,7 @@
 --              beside them. Then the zone is thawed for good (until a Refreeze), the penguins leave, each player in the
 --              zone may get a penguin as a pet (once per save), and ZoneAccessService opens the next zone.
 --
--- Zone folder attributes: PenguinFree (the single penguin's snow is gone; the tutorial uses it), FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
+-- Zone folder attributes: PenguinFree (the single penguin's ice is gone; the tutorial uses it), FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
 -- Remotes, server -> client:
 --   SelfMelt(points, ice)  unreliable: steam where the zone melts by itself
 --   MeltHint(position?)    where to glow, nil for nowhere (not an attribute: the player is near the attribute size limit)
@@ -25,6 +25,7 @@ local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
 local EventHelpers = require(script.Parent.Events.EventHelpers)
+local FrozenShip = require(script.Parent.Parent.FrozenShip)
 local MeltField = require(script.Parent.Parent.MeltField)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -51,23 +52,21 @@ local function newState(): State
 	return { LastHp = -1, Patches = {}, Draining = {} }
 end
 
-local function showSteam(points: { Vector3 }, ice: boolean)
+local function showSteam(points: { Vector3 })
 	if #points > 0 then
-		selfMelt:FireAllClients(points, ice)
+		selfMelt:FireAllClients(points, true)
 	end
 end
 
--- Melts `share` (of the starting amount) from each column. Returns what went and some of the places.
-local function drain(field: MeltField.MeltField, columns: { [number]: number }): (number, number, { Vector3 })
-	local snow, ice = 0, 0
+-- Wears `share` (of the starting ice) off each column. Returns the HP that went and some of the places.
+local function drain(field: MeltField.MeltField, columns: { [number]: number }): (number, { Vector3 })
+	local hp = 0
 	local points: { Vector3 } = {}
 	local seen = 0
 	for index, share in columns do
 		local surface = field:GetSurface(index)
 		if surface then
-			local goneSnow, goneIce = field:DrainColumn(index, share)
-			snow += goneSnow
-			ice += goneIce
+			hp += field:DrainColumn(index, share)
 			-- A fair pick of the spots, without keeping them all.
 			seen += 1
 			if #points < FinaleConfig.SteamPerTick then
@@ -77,7 +76,7 @@ local function drain(field: MeltField.MeltField, columns: { [number]: number }):
 			end
 		end
 	end
-	return snow, ice, points
+	return hp, points
 end
 
 local function meltLeftovers(zoneId: number, field: MeltField.MeltField, state: State)
@@ -90,14 +89,14 @@ local function meltLeftovers(zoneId: number, field: MeltField.MeltField, state: 
 		now[index] = share
 		state.Draining[index] = if gone + share >= 0.999 then nil else gone + share
 	end
-	local snow, ice, points = drain(field, now)
-	if snow + ice <= 0 then
+	local hp, points = drain(field, now)
+	if hp <= 0 then
 		return
 	end
-	showSteam(points, ice > snow)
+	showSteam(points)
 	local payee = state.LastPlayer
 	if payee and payee.Parent == Players then
-		IceService.PayField(payee, zoneId, { Snow = snow, Ice = ice, Position = points[1] or field.Low })
+		IceService.PayField(payee, zoneId, { Hp = hp, Position = points[1] or field.Low })
 	else
 		ZoneService.PublishField(zoneId)
 	end
@@ -161,7 +160,7 @@ local function updateHints(zoneId: number, field: MeltField.MeltField, state: St
 			-- With a full backpack the next step is selling, not melting.
 			if near and ZoneAccessService.IsUnlocked(player, zoneId) and InventoryService.GetSpace(player) > 0 then
 				hint = hints[player]
-				-- Stays put until its snow is gone, so it doesn't hop around while you walk to it.
+				-- Stays put until its ice is gone, so it doesn't hop around while you walk to it.
 				if not hint or field:GetHeight(hint) <= field.Low.Y + MeltConfig.BareHeight then
 					hint = findHint(field, state, p)
 				end
@@ -177,21 +176,22 @@ local function clearHints()
 	end
 end
 
--- The single penguin wakes when the snow around it is gone.
+-- The single penguin wakes when the ice around it is gone.
 local function checkPenguin(zoneId: number, field: MeltField.MeltField)
 	local folder = ZoneService.GetZoneFolder(zoneId)
 	if not folder or folder:GetAttribute("PenguinFree") then
 		return
 	end
 	for _, penguin in FinaleConfig.Penguins[zoneId] or {} do
-		if not penguin.Colony and field:GetHeight(Vector3.new(penguin.X, 0, penguin.Z)) < field.Low.Y + FinaleConfig.PenguinWakeHeight then
+		local at = Vector3.new(penguin.X, 1, penguin.Z)
+		if not penguin.Colony and field:GetShareLeft(at - Vector3.new(4, 0, 4), at + Vector3.new(4, 4, 4)) <= FinaleConfig.PenguinWakeShare then
 			folder:SetAttribute("PenguinFree", true)
 		end
 	end
 end
 
-local function payParty(zoneId: number, field: MeltField.MeltField, state: State, snow: number, ice: number)
-	if snow + ice <= 0 then
+local function payParty(zoneId: number, field: MeltField.MeltField, state: State, hp: number)
+	if hp <= 0 then
 		return
 	end
 	local players = EventHelpers.PlayersInZone(zoneId)
@@ -205,7 +205,7 @@ local function payParty(zoneId: number, field: MeltField.MeltField, state: State
 	for _, player in players do
 		local root = EventHelpers.RootOf(player)
 		local position = if root then root.Position else (field.Low + field.High) / 2
-		IceService.PayField(player, zoneId, { Snow = snow / #players, Ice = ice / #players, Position = position })
+		IceService.PayField(player, zoneId, { Hp = hp / #players, Position = position })
 	end
 end
 
@@ -216,6 +216,7 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 		return
 	end
 	folder:SetAttribute("FinaleAt", workspace:GetServerTimeNow())
+	FrozenShip.Fall(zoneId)
 	folder:SetAttribute("PenguinFree", true)
 	if EventService.IsBusy() then
 		EventService.Cancel() -- a random event gives way
@@ -248,21 +249,21 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 				now[index] = share
 			end
 		end
-		local snow, ice, points = drain(field, now)
-		showSteam(points, ice > snow)
-		payParty(zoneId, field, state, snow, ice)
+		local hp, points = drain(field, now)
+		showSteam(points)
+		payParty(zoneId, field, state, hp)
 		task.wait(FinaleConfig.Tick)
 	end
-	-- Whatever is left, such as snow a player pushed the timing of.
+	-- Whatever is left.
 	local rest: { [number]: number } = {}
 	for _, patch in field:GetPatches() do
 		for _, index in patch do
 			rest[index] = 1
 		end
 	end
-	local snow, ice, points = drain(field, rest)
-	showSteam(points, ice > snow)
-	payParty(zoneId, field, state, snow, ice)
+	local hp, points = drain(field, rest)
+	showSteam(points)
+	payParty(zoneId, field, state, hp)
 
 	ZoneService.SetThawed(zoneId)
 	local nextZone = ZoneConfig.Zones[zoneId + 1]
@@ -301,6 +302,7 @@ local function runZone(zoneId: number, field: MeltField.MeltField)
 			scan(field, state)
 			updateHints(zoneId, field, state)
 			checkPenguin(zoneId, field)
+			FrozenShip.Check(zoneId, field)
 		end
 	end
 end

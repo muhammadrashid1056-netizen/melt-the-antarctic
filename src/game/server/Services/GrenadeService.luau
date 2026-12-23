@@ -98,8 +98,9 @@ local function land(player: Player, zoneId: number, position: Vector3)
 	end
 	local radius = GrenadeConfig.BlastRadius
 	if ZoneService.GetField(zoneId) then
-		IceService.RemoveFieldShare(player, zoneId, position, radius, 1, 1, function(surface: Vector3): number
-			local out = Vector3.new(surface.X - position.X, 0, surface.Z - position.Z).Magnitude / radius
+		local crater = GrenadeConfig.CraterRadius
+		IceService.RemoveFieldShare(player, zoneId, position, crater, function(spot: Vector3): number
+			local out = (spot - position).Magnitude / crater
 			if out > 1 then
 				return 0
 			end

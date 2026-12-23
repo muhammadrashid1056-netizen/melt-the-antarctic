@@ -16,7 +16,7 @@ Full design: [Game design document](https://claude.ai/artifact/AftBCRTkUXAn7ZVNY
 | 6 | Zones 2–4, vehicles and tools | ✅ | 4–6 |
 | 7 | Events | ✅ | 3–4 |
 | 8 | Monetization, retention and polish | ⏸️ (tasks 1 to 14 done, playtest waits for 8b) | 3 |
-| 8b | Map, terrain and melting overhaul | 🟨 | 21 |
+| 8b | Map, terrain and melting overhaul | 🟨 | 26 |
 | 9 | Launch | ⬜ | 1–2 |
 
 ---
@@ -50,7 +50,7 @@ Creature thaw, Yeti abduction, ice-lake rescue, supply drop, Golden Glacier, Pen
 Game passes, developer products, PolicyService checks for paid eggs, daily rewards, quests, codes, the tutorial, Low Performance mode, mobile UI and sound, and the art and button style pass over every screen and placeholder model built in milestones 2–7.
 
 ## 8b. Map, terrain and melting overhaul
-One connected journey upstream from a beach to a glacier, on Roblox terrain: sweep snow, crack ice, carve the glacier. Clearing a zone opens the next, zones stay thawed for an expedition, and prices are rebuilt for one clear per zone. Full plan and task list: `PLAN_OVERHAUL.md`.
+One connected journey upstream from a beach to a glacier, on Roblox terrain: break one huge ice structure per zone: a frozen wave, a castle, a lake, a glacier. Clearing a zone opens the next, zones stay thawed for an expedition, and prices are rebuilt for one clear per zone. Full plan and task list: `PLAN_OVERHAUL.md`.
 **Done when:** all four zones run on the new melting system, a full expedition works solo and in a party, and the full playtest and phone check (F2, which replaces milestone 8's task 15) passes.
 
 ## 9. Launch

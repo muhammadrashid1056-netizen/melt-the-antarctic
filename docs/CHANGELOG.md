@@ -6,6 +6,20 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.29 · 2026-12-24 · Milestone 8b: clearer ice, a wider wave, real ice shards
+- **Changed:** the wave is one and a half times as wide.
+- **Changed:** the ice looks clear and lit from inside. You can see the frozen penguins as dark shapes in it.
+- **Added:** see-through icicles under the wave's lip. They fall when you break the ice above them.
+- **Changed:** ice shows cracks and sinks in before it breaks. Everything that flies off, falls down or lies on the ground is a pointed ice crystal now, not a block.
+- **Changed:** the Lighter, Blowtorch and Solar Lens are 35 to 47% weaker on the wave.
+
+## 0.8.28 · 2026-12-24 · Milestone 8b: the giant frozen wave (I1)
+- **Added:** Zone 1 is now a giant wave, frozen as it crashed onto the beach, with a ship stuck in its crest and penguins inside.
+- **Changed:** melting is destruction. Hits crack the ice and knock out whole pieces, shards fly, and ice that nothing holds up crashes down. You can dig tunnels and walk through them.
+- **Changed:** the Plasma Drill fires single shots that bore straight through. Thermite blows a bigger hole. Ice chunks land close to you.
+- **Added:** break enough ice under the ship and it crashes onto the beach, where it stays.
+- **Removed:** snow that melts. Snow is normal ground now.
+
 ## 0.8.27 · 2026-12-24 · Milestone 8b: every tool melts in its own way (C1)
 - **Added:** tool shapes on snow and ice. Lighter: a wide, shallow sweep. Blowtorch: a narrow, deep hole that is strong on ice. Solar Lens: grows hotter while you hold it on one spot. Flamethrower: a wide cone. Plasma Drill: a long tunnel. Lava Cannon: lobs one shot a second that leaves a crater.
 - **Changed:** Thermite leaves a crater, and it melts when it lands instead of when you throw it. You now see other players throw from where they stand.

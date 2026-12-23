@@ -1,73 +1,70 @@
 --!strict
--- MeltField: one zone's snow and ice as terrain (server only). It holds the true amounts. One hit can only take a small
--- share of any spot, so melting needs the tool to stay on it. It knows nothing about players: IceService checks hits and
--- pays for them. Every remove function returns the HP taken, so payouts and percent always match what really went.
+--!native
+-- MeltField: one zone's ice structure as terrain (server only): a castle, a lake, a glacier or a giant wave. It is made of
+-- cells of 4 studs. A hit wears down the cells nearest to where it lands; a worn cell cracks and then breaks out whole.
+-- Cells that nothing holds up any more fall down (Settle).
 --
--- How it looks is up to a MeltPicture, which animates towards the true amounts. Clients draw their own on every frame
--- from the changes sent to them (TakeMessages, GetState). The server draws a few times a second, only for what stands on it: each write to
--- the terrain makes Roblox send a whole 64-stud chunk of it to everyone.
+-- It knows nothing about players: IceService checks hits and pays for them. Every function that removes ice returns the HP
+-- taken, so payouts and percent always match what really went. The server draws the terrain, which Roblox sends to everyone;
+-- clients only get the cells that broke, for flying shards (TakeBreaks).
 
 local MaterialService = game:GetService("MaterialService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
-local MeltPicture = require(ReplicatedStorage.Shared.Util.MeltPicture)
+local IceShapes = require(script.Parent.IceShapes)
 
 local CELL = MeltConfig.Cell
+local NEVER = 255 -- the support cost of a cell that hangs in the air
 
-type Dirty = { X0: number, X1: number, Z0: number, Z1: number } -- the columns of a chunk to write again
+type Dirty = { X0: number, X1: number, Z0: number, Z1: number } -- the columns of a chunk to draw again
 
-export type Removed = { Snow: number, Ice: number, Position: Vector3 } -- HP, and the middle of what went
--- Hp is what this hit may still take. Outer: outside the brush, only used by what the brush can't.
-type Target = { IsIce: boolean, Index: number, X: number, Z: number, Weight: number, Hp: number, Power: number?, Outer: boolean? }
+export type Removed = { Hp: number, Position: Vector3 } -- Position: the middle of what went
 
 local MeltField = {}
 MeltField.__index = MeltField
 
 local function build(config: MeltConfig.Field)
-	local columns = config.CellsX * config.CellsZ
-	local cells = columns * config.CellsY
-	local picture = MeltPicture.new(config)
-	local self = setmetatable({
+	local cells = config.CellsX * config.CellsY * config.CellsZ
+	return setmetatable({
 		Config = config,
 		Low = config.Corner,
 		High = config.Corner + Vector3.new(config.CellsX, config.CellsY, config.CellsZ) * CELL,
 		HpTotal = 0,
 		HpLeft = 0,
-		CellsLeft = 0, -- snow columns and ice cells that still hold something
-		Picture = picture,
-		_depths = picture.Depths, -- shared: the picture follows these
-		_startDepths = picture.StartDepths,
-		_ice = picture.Ice,
-		_startIce = picture.StartIce,
-		_isIce = picture.IsIce, -- by column
-		_fast = false, -- whether the change being handled is a plow or a blast
-		_changed = {} :: { [number]: boolean }, -- by column: not sent yet, and whether it is fast
-		_reset = false,
-		_serial = 0, -- of the last message
-		_writeIn = 0, -- seconds until the server draws again near somebody
-		_farWriteIn = 0, -- ... and everywhere
-		_snowHp = 0, -- HP of one stud of depth in one column
-		_iceHp = 0, -- HP of one full cell
+		CellsLeft = 0,
+		Unsettled = false, -- something broke since the last Settle
+		_start = buffer.create(cells * 4), -- how full each cell is at first (0 to 1)
+		_left = buffer.create(cells * 4), -- what is left of that; the cell looks whole until it is gone
+		_band = buffer.create(cells), -- colour band
+		_support = buffer.create(cells), -- the support cost each cell starts with
+		_cells = {} :: { number }, -- all cells that start with ice
+		_fills = 0, -- all starting fills together
+		_hpPerFill = 0,
+		_broken = {} :: { number }, -- not told to the clients yet
+		_fallen = {} :: { number },
 		_dirty = {} :: { [number]: Dirty }, -- by chunk
 	}, MeltField)
-	buffer.fill(self._depths, 0, 0, columns * 4)
-	buffer.fill(self._ice, 0, 0, cells * 4)
-	return self
 end
 
 export type MeltField = typeof(build((nil :: any) :: MeltConfig.Field))
 
-local function column(self: MeltField, x: number, z: number): number
-	return z * self.Config.CellsX + x
+local function cellAt(config: MeltConfig.Field, x: number, y: number, z: number): number
+	return (z * config.CellsY + y) * config.CellsX + x
 end
 
-local function cell(self: MeltField, x: number, y: number, z: number): number
-	return (z * self.Config.CellsY + y) * self.Config.CellsX + x
+local function placeOf(config: MeltConfig.Field, index: number): (number, number, number)
+	local rest = index // config.CellsX
+	return index % config.CellsX, rest % config.CellsY, rest // config.CellsY
 end
 
-local function markDirty(self: MeltField, x: number, z: number)
+local function middleOf(self: MeltField, index: number): Vector3
+	local x, y, z = placeOf(self.Config, index)
+	return self.Low + Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL
+end
+
+local function markDirty(self: MeltField, index: number)
+	local x, _, z = placeOf(self.Config, index)
 	local size = MeltConfig.ChunkCells
 	local key = (z // size) * 1000 + x // size
 	local dirty = self._dirty[key]
@@ -79,226 +76,212 @@ local function markDirty(self: MeltField, x: number, z: number)
 	end
 end
 
--- The true amount of a column changed: from now on its picture moves there, here and on the clients.
-local function startMoving(self: MeltField, index: number)
-	self.Picture:Follow(index, self._fast)
-	self._changed[index] = self._fast or self._changed[index] or false
+-- How cracked a cell looks, from the share that is left of it.
+local function crackOf(share: number): number
+	return math.clamp(math.floor((1 - share) * MeltConfig.CrackSteps), 0, MeltConfig.CrackSteps - 1)
 end
 
--- The looks of snow and ice and of ground that was just uncovered: each step has its own terrain material slot.
-local surfacesReady = false
-local function setUpSurfaces()
-	if surfacesReady then
-		return
+-- Each colour band of a structure, whole and cracked, is one of the terrain's own material slots.
+local function setUpLook(look: MeltConfig.Look)
+	local function getVariant(name: string): string
+		local variant = MaterialService:FindFirstChild(name, true)
+		return if variant and variant:IsA("MaterialVariant") and variant.BaseMaterial == look.Base then name else ""
 	end
-	surfacesReady = true
-	local terrain = workspace.Terrain
-	for _, look in { MeltConfig.SnowLook, MeltConfig.IceLook } do
-		local variant = MaterialService:FindFirstChild(look.Variant, true)
-		local usable = variant ~= nil and variant:IsA("MaterialVariant") and variant.BaseMaterial == look.Base
-		for step = 0, look.Steps - 1 do
-			terrain:SetMaterialSlot(look.Slot + step, look.Base, if usable then look.Variant else "", look.From:Lerp(look.To, step / (look.Steps - 1)))
-		end
-	end
-	for _, frost in MeltConfig.FrostGround do
-		local color = terrain:GetMaterialColor(frost.Base)
-		for step = 0, MeltConfig.FrostSteps - 1 do
-			terrain:SetMaterialSlot(frost.Slot + step, frost.Base, "", MeltConfig.FrostColor:Lerp(color, (step + 1) / (MeltConfig.FrostSteps + 1)))
+	local whole, cracked = getVariant(look.Variant), getVariant(look.CrackedVariant)
+	for band, color in look.Bands do
+		for crack = 0, MeltConfig.CrackSteps - 1 do
+			local shade = color:Lerp(look.Cracked, crack / MeltConfig.CrackSteps * 0.8)
+			workspace.Terrain:SetMaterialSlot(MeltConfig.GetSlot(look, band, crack), look.Base, if crack == 0 then whole else cracked, shade)
 		end
 	end
 end
 
--- The untouched field, always the same for a zone.
+-- Support: ice resting on ice or ground stands for free. Every cell further out sideways, or hanging down, costs one more.
+-- Fills `costs` with the cheapest cost of every cell.
+local function findSupport(self: MeltField, costs: buffer)
+	local config = self.Config
+	local width, height, depth = config.CellsX, config.CellsY, config.CellsZ
+	local layer = width * height -- one step in z
+	local left = self._left
+	buffer.fill(costs, 0, NEVER)
+	local current: { number } = {}
+	for z = 0, depth - 1 do
+		for x = 0, width - 1 do
+			local index = z * layer + x
+			if buffer.readf32(left, index * 4) > 0 then
+				buffer.writeu8(costs, index, 0)
+				table.insert(current, index)
+			end
+		end
+	end
+	local cost = 0
+	while #current > 0 do
+		local nextOnes: { number } = {}
+		local function reach(index: number, price: number, list: { number })
+			if buffer.readf32(left, index * 4) > 0 and buffer.readu8(costs, index) > price then
+				buffer.writeu8(costs, index, price)
+				table.insert(list, index)
+			end
+		end
+		while #current > 0 do
+			local index = table.remove(current) :: number
+			if buffer.readu8(costs, index) == cost then
+				local x, y, z = placeOf(config, index)
+				if y < height - 1 then
+					reach(index + width, cost, current)
+				end
+				if y > 0 then
+					reach(index - width, cost + 1, nextOnes)
+				end
+				if x > 0 then
+					reach(index - 1, cost + 1, nextOnes)
+				end
+				if x < width - 1 then
+					reach(index + 1, cost + 1, nextOnes)
+				end
+				if z > 0 then
+					reach(index - layer, cost + 1, nextOnes)
+				end
+				if z < depth - 1 then
+					reach(index + layer, cost + 1, nextOnes)
+				end
+			end
+		end
+		current = nextOnes
+		cost += 1
+	end
+end
+
+-- The untouched structure, always the same for a zone.
 function MeltField.new(config: MeltConfig.Field): MeltField
-	setUpSurfaces()
+	setUpLook(config.Look)
 	local self = build(config)
-	local snowStuds, iceCells = 0, 0
+	local shape = IceShapes.Get(config.Shape)
+	local bands = #config.Look.Bands
+	local samples = 3
 	for z = 0, config.CellsZ - 1 do
-		for x = 0, config.CellsX - 1 do
-			local index = column(self, x, z)
-			for _, mound in config.Mounds do
-				local dx = (x + 0.5 - mound.X) / mound.Radius
-				local dz = (z + 0.5 - mound.Z) / mound.Radius
-				local flat = dx * dx + dz * dz
-				if flat < 1 then
-					self._isIce[index] = true
-					local height = mound.Height * math.sqrt(1 - flat) + math.noise(x / 2.3, z / 2.3, 1.7) * 0.6
-					for y = 0, config.CellsY - 1 do
-						local fill = math.clamp(math.max(height, 0.6) - y, 0, 1)
-						if fill < MeltConfig.IceSnapFill then
-							fill = 0
-						end
-						local at = cell(self, x, y, z) * 4
-						-- Domes may overlap: keep the taller one.
-						if fill > buffer.readf32(self._startIce, at) then
-							iceCells += fill - buffer.readf32(self._startIce, at)
-							buffer.writef32(self._startIce, at, fill)
-						end
+		for y = 0, config.CellsY - 1 do
+			for x = 0, config.CellsX - 1 do
+				local count = 0
+				for sample = 0, samples ^ 3 - 1 do
+					local spot = Vector3.new(x + (sample % samples + 0.5) / samples, y + (sample // samples % samples + 0.5) / samples, z + (sample // samples ^ 2 + 0.5) / samples)
+					if shape.IsSolid(spot * CELL) then
+						count += 1
 					end
 				end
-			end
-			if not self._isIce[index] then
-				-- Long drifts, as if blown by the wind, on top of slow hills.
-				local along, across = x * 0.92 + z * 0.39, z * 0.92 - x * 0.39
-				local drift = 1 - math.abs(math.noise(along / 11, across / 4.2, 8.3)) * 2.4
-				local wave = math.clamp((math.noise(x / 9, z / 9, 3.7) + 0.5) * 0.55 + math.clamp(drift, 0, 1) * 0.45, 0, 1)
-				local depth = config.SnowMinDepth + (config.SnowMaxDepth - config.SnowMinDepth) * wave
-				local edge = math.min(x, z, config.CellsX - 1 - x, config.CellsZ - 1 - z) + 1
-				depth = math.max(depth * math.min(edge / (config.EdgeCells + 1), 1), 1)
-				buffer.writef32(self._startDepths, index * 4, depth)
-				snowStuds += depth
-			end
-		end
-	end
-	local below = Region3.new(self.Low - Vector3.new(0, CELL, 0), Vector3.new(self.High.X, self.Low.Y, self.High.Z))
-	local ground = workspace.Terrain:ReadVoxelChannels(below, CELL, { "SolidMaterial", "SolidMaterialIndex" }) :: any
-	for z = 0, config.CellsZ - 1 do
-		for x = 0, config.CellsX - 1 do
-			local index = column(self, x, z)
-			buffer.writeu8(self.Picture.Ground, index, ground.SolidMaterialIndex[x + 1][1][z + 1])
-			for _, frost in MeltConfig.FrostGround do
-				if frost.Base == ground.SolidMaterial[x + 1][1][z + 1] then
-					buffer.writeu8(self.Picture.Frost, index, frost.Slot)
+				local fill = count / samples ^ 3
+				if fill >= MeltConfig.LeastFill then
+					local index = cellAt(config, x, y, z)
+					buffer.writef32(self._start, index * 4, fill)
+					local band = shape.GetBand(Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL)
+					buffer.writeu8(self._band, index, math.clamp(math.floor(band * bands), 0, bands - 1) + 1)
 				end
 			end
 		end
 	end
-	self._snowHp = 1 / math.max(snowStuds, 1e-6) -- scaled to HP in Refill
-	self._iceHp = 1 / math.max(iceCells, 1e-6)
+	-- Bits of the shape that nothing holds up are left out.
+	buffer.copy(self._left, 0, self._start)
+	findSupport(self, self._support)
+	for index = 0, config.CellsX * config.CellsY * config.CellsZ - 1 do
+		local fill = buffer.readf32(self._start, index * 4)
+		if fill > 0 then
+			if buffer.readu8(self._support, index) == NEVER then
+				buffer.writef32(self._start, index * 4, 0)
+			else
+				table.insert(self._cells, index)
+				self._fills += fill
+			end
+		end
+	end
 	return self
 end
 
--- Fills the whole field again. hpScale is 1 for a solo player, more for a party.
+-- Makes the structure whole again. hpScale is 1 for a solo player, more for a party.
 function MeltField.Refill(self: MeltField, hpScale: number)
+	buffer.copy(self._left, 0, self._start)
+	self.HpTotal = self.Config.Hp * hpScale
+	self.HpLeft = self.HpTotal
+	self.CellsLeft = #self._cells
+	self._hpPerFill = self.HpTotal / math.max(self._fills, 1e-6)
+	self.Unsettled = false
+	table.clear(self._broken)
+	table.clear(self._fallen)
+	for _, index in self._cells do
+		markDirty(self, index)
+	end
+end
+
+-- Draws what changed.
+function MeltField.Flush(self: MeltField)
 	local config = self.Config
-	local oldTotal = self.HpTotal
-	local iceShare = if #config.Mounds > 0 then config.IceHpShare else 0
-	local total = config.Hp * hpScale
-	-- _snowHp and _iceHp are 1 / (all snow or all ice) times the HP held by that material.
-	if oldTotal == 0 then
-		self._snowHp *= total * (1 - iceShare)
-		self._iceHp *= total * iceShare
-	else
-		self._snowHp *= total / oldTotal
-		self._iceHp *= total / oldTotal
-	end
-	buffer.copy(self._depths, 0, self._startDepths)
-	buffer.copy(self._ice, 0, self._startIce)
-	self.Picture:Snap()
-	table.clear(self._changed)
-	self._reset = true
-	self._writeIn = 0
-	self.HpTotal, self.HpLeft, self.CellsLeft = total, total, 0
-	for z = 0, config.CellsZ - 1 do
-		for x = 0, config.CellsX - 1 do
-			markDirty(self, x, z)
-			if buffer.readf32(self._depths, column(self, x, z) * 4) > 0 then
-				self.CellsLeft += 1
-			end
-			for y = 0, config.CellsY - 1 do
-				if buffer.readf32(self._ice, cell(self, x, y, z) * 4) > 0 then
-					self.CellsLeft += 1
-				end
-			end
-		end
-	end
-end
-
-local function isSomebodyNear(self: MeltField, dirty: Dirty): boolean
-	local reach = MeltConfig.ServerNearStuds
-	local low = self.Low + Vector3.new(dirty.X0 * CELL - reach, 0, dirty.Z0 * CELL - reach)
-	local high = self.Low + Vector3.new((dirty.X1 + 1) * CELL + reach, 0, (dirty.Z1 + 1) * CELL + reach)
-	for _, player in Players:GetPlayers() do
-		local root = player.Character and player.Character.PrimaryPart
-		if root then
-			local at = root.Position
-			if at.X > low.X and at.X < high.X and at.Z > low.Z and at.Z < high.Z then
-				return true
-			end
-		end
-	end
-	return false
-end
-
--- Moves the picture on by `dt` seconds and now and then draws it.
-function MeltField.Flush(self: MeltField, dt: number)
-	local width = self.Config.CellsX
-	if not self.Picture:IsStill() then
-		self.Picture:Step(dt, function(index)
-			markDirty(self, index % width, index // width)
-		end)
-	end
-	self._writeIn -= dt
-	self._farWriteIn -= dt
-	if self._writeIn > 0 or next(self._dirty) == nil then
-		return
-	end
-	self._writeIn = 1 / MeltConfig.ServerDrawsPerSecond
-	local everywhere = self._farWriteIn <= 0
-	if everywhere then
-		self._farWriteIn = 1 / MeltConfig.ServerFarDrawsPerSecond
-	end
 	for key, dirty in self._dirty do
-		if not everywhere and not isSomebodyNear(self, dirty) then
-			continue
-		end
 		self._dirty[key] = nil
-		local slots, fills = self.Picture:Draw(dirty.X0, dirty.X1, dirty.Z0, dirty.Z1)
-		local region = self.Picture:GetRegion(dirty.X0, dirty.X1, dirty.Z0, dirty.Z1)
-		workspace.Terrain:WriteVoxelChannels(region, CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills } :: any)
+		local slots, fills = {}, {}
+		for x = dirty.X0, dirty.X1 do
+			local slotsX, fillsX = table.create(config.CellsY), table.create(config.CellsY)
+			for y = 0, config.CellsY - 1 do
+				local slotsY, fillsY = {}, {}
+				for z = dirty.Z0, dirty.Z1 do
+					local index = cellAt(config, x, y, z)
+					local left = buffer.readf32(self._left, index * 4)
+					if left > 0 then
+						local start = buffer.readf32(self._start, index * 4)
+						local crack = crackOf(left / start)
+						table.insert(slotsY, MeltConfig.GetSlot(config.Look, buffer.readu8(self._band, index), crack))
+						table.insert(fillsY, start * MeltConfig.CrackFill[crack + 1])
+					else
+						table.insert(slotsY, 0)
+						table.insert(fillsY, 0)
+					end
+				end
+				table.insert(slotsX, slotsY)
+				table.insert(fillsX, fillsY)
+			end
+			table.insert(slots, slotsX)
+			table.insert(fills, fillsX)
+		end
+		local low = self.Low + Vector3.new(dirty.X0, 0, dirty.Z0) * CELL
+		local high = self.Low + Vector3.new(dirty.X1 + 1, config.CellsY, dirty.Z1 + 1) * CELL
+		workspace.Terrain:WriteVoxelChannels(Region3.new(low, high), CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills } :: any)
 	end
 end
 
--- What changed since the last call, for every client (see MeltPicture.PackChanges).
-function MeltField.TakeMessages(self: MeltField, zoneId: number): { buffer }
+-- The cells that broke since the last call, for the clients' effects: zone (1 byte), kind (1: 0 broken by a hit, 1 fallen),
+-- then each cell's number (2 bytes). A long list is thinned out.
+function MeltField.TakeBreaks(self: MeltField, zoneId: number): { buffer }
 	local messages = {}
-	local function add(kind: number, columns: { number })
-		self._serial += 1
-		table.insert(messages, self.Picture:PackChanges(zoneId, kind, self._serial, columns))
-	end
-	if self._reset then
-		self._reset = false
-		add(MeltPicture.Kinds.Reset, {})
-	end
-	if next(self._changed) ~= nil then
-		local slow, fast = {}, {}
-		for index, isFast in self._changed do
-			table.insert(if isFast then fast else slow, index)
-		end
-		table.clear(self._changed)
-		if #slow > 0 then
-			add(MeltPicture.Kinds.Melt, slow)
-		end
-		if #fast > 0 then
-			add(MeltPicture.Kinds.Fast, fast)
+	for kind, list in { [0] = self._broken, [1] = self._fallen } do
+		if #list > 0 then
+			local step = math.max(math.ceil(#list / MeltConfig.MaxBreaksSent), 1)
+			local message = buffer.create(2 + #list // step * 2)
+			buffer.writeu8(message, 0, zoneId)
+			buffer.writeu8(message, 1, kind)
+			for place = 1, #list // step do
+				buffer.writeu16(message, place * 2, list[place * step])
+			end
+			table.insert(messages, message)
+			table.clear(list)
 		end
 	end
 	return messages
 end
 
--- For a client that starts to draw this zone.
-function MeltField.GetState(self: MeltField): MeltPicture.State
-	return self.Picture:GetState(self._serial)
-end
-
--- Takes up to `hp` from one target and returns what really went (a thin rest snaps away and counts too).
-local function take(self: MeltField, target: Target, hp: number): number
-	local amounts = if target.IsIce then self._ice else self._depths
-	local perUnit = if target.IsIce then self._iceHp else self._snowHp
-	local snap = if target.IsIce then MeltConfig.IceSnapFill else MeltConfig.SnowSnapDepth
-	local before = buffer.readf32(amounts, target.Index * 4)
-	local after = before - hp / perUnit
-	if after < snap then
+-- Takes up to `hp` from a cell and returns what really went.
+local function take(self: MeltField, index: number, hp: number, fallen: boolean): number
+	local before = buffer.readf32(self._left, index * 4)
+	local start = buffer.readf32(self._start, index * 4)
+	local after = before - hp / self._hpPerFill
+	if after < start * 0.04 then
 		after = 0
 		self.CellsLeft -= 1
+		self.Unsettled = true
+		table.insert(if fallen then self._fallen else self._broken, index)
 	end
-	buffer.writef32(amounts, target.Index * 4, after)
-	startMoving(self, column(self, target.X, target.Z))
-	local gone = (before - after) * perUnit
-	target.Hp -= gone
-	if after == 0 then
-		target.Hp = 0
+	buffer.writef32(self._left, index * 4, after)
+	if after == 0 or crackOf(after / start) ~= crackOf(before / start) then
+		markDirty(self, index)
 	end
+	local gone = (before - after) * self._hpPerFill
 	self.HpLeft = if self.CellsLeft <= 0 then 0 else math.max(self.HpLeft - gone, 0)
 	return gone
 end
@@ -307,103 +290,118 @@ local function cellRange(low: number, high: number, count: number): (number, num
 	return math.max(math.floor(low), 0), math.min(math.floor(high), count - 1)
 end
 
--- One tool or pet hit: spreads `damage` HP over the snow and ice in the stroke, most along its middle. No spot loses more
--- than `maxShare` (0 to 1) of its first amount, and the rim only the brush's Edge of that, so a bowl forms. HP that can't be
--- used goes to the neighbours, then to a wider ring (Spill), so a strong tool melts a bigger patch, not a spot at once.
--- `fast` for a blast.
-function MeltField.Hit(self: MeltField, brush: MeltConfig.Brush, stroke: MeltConfig.Stroke, damage: number, maxShare: number, fast: boolean?): Removed
-	self._fast = fast == true
+-- Adds up what was removed and where.
+local function newTally(): { Hp: number, Sum: Vector3 }
+	return { Hp = 0, Sum = Vector3.zero }
+end
+
+local function finish(self: MeltField, tally: { Hp: number, Sum: Vector3 }, otherwise: Vector3): Removed
+	return { Hp = tally.Hp, Position = if tally.Hp > 0 then tally.Sum / tally.Hp else otherwise }
+end
+
+-- One tool or pet hit: spends `damage` HP on the cells in the stroke, one after the other, nearest to the start and the
+-- middle first. So a weak tool breaks out one chunk at a time, and a strong one the whole shape at once. Every cell has its
+-- own small head start, so holes get ragged edges.
+function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: number): Removed
 	local config = self.Config
 	local from, to = (stroke.From - self.Low) / CELL, (stroke.To - self.Low) / CELL
 	local fromRadius, toRadius = stroke.FromRadius / CELL, stroke.ToRadius / CELL
-	local spill, edge = brush.Spill or MeltConfig.SpillReach, brush.Edge or 0.5
-	local snowPower, icePower = brush.SnowPower or 1, brush.IcePower or 1
 	local way = to - from
-	local flatWay = Vector3.new(way.X, 0, way.Z)
-	local wayLength, flatLength = way:Dot(way), flatWay:Dot(flatWay)
-	local targets: { Target } = {}
-	-- `distance` is squared, in cells, from the stroke's middle line, where its radius is `radius`.
-	local function add(isIce: boolean, index: number, x: number, z: number, distance: number, radius: number, amount: number, start: number, perUnit: number)
-		local outer = distance >= radius ^ 2
-		local weight = 1 - distance / (if outer then radius * spill else radius) ^ 2
-		if weight > 0 and amount > 0 then
-			local power = if isIce then icePower else snowPower
-			local hp = math.min(start * math.min(maxShare * power, 1) * (edge + (1 - edge) * weight), amount) * perUnit
-			table.insert(targets, { IsIce = isIce, Index = index, X = x, Z = z, Weight = weight, Hp = hp, Power = power, Outer = outer })
-		end
-	end
-	local reach = math.max(fromRadius, toRadius) * spill
+	local wayLength = way:Dot(way)
+	local reach = math.max(fromRadius, toRadius)
 	local x0, x1 = cellRange(math.min(from.X, to.X) - reach, math.max(from.X, to.X) + reach, config.CellsX)
 	local y0, y1 = cellRange(math.min(from.Y, to.Y) - reach, math.max(from.Y, to.Y) + reach, config.CellsY)
 	local z0, z1 = cellRange(math.min(from.Z, to.Z) - reach, math.max(from.Z, to.Z) + reach, config.CellsZ)
+	local targets: { { Index: number, Order: number } } = {}
 	for z = z0, z1 do
-		for x = x0, x1 do
-			local index = column(self, x, z)
-			if self._isIce[index] then
-				for y = y0, y1 do
-					local at4 = cell(self, x, y, z)
-					local amount = buffer.readf32(self._ice, at4 * 4)
-					if amount > 0 then
-						local offset = Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from
-						local along = if wayLength > 0 then math.clamp(offset:Dot(way) / wayLength, 0, 1) else 0
-						local aside = offset - way * along
-						add(true, at4, x, z, aside:Dot(aside), fromRadius + (toRadius - fromRadius) * along, amount, buffer.readf32(self._startIce, at4 * 4), self._iceHp)
-					end
-				end
-			else
-				local depth = buffer.readf32(self._depths, index * 4)
-				if depth > 0 then
-					local offset = Vector3.new(x + 0.5 - from.X, 0, z + 0.5 - from.Z)
-					local along = if flatLength > 0 then math.clamp(offset:Dot(flatWay) / flatLength, 0, 1) else 0
-					local aside = offset - flatWay * along
-					local radius = fromRadius + (toRadius - fromRadius) * along
-					-- Snow far below the stroke is out of reach; under the surface all of it counts.
-					if from.Y + way.Y * along - depth / CELL <= math.max(radius * spill, 1) then
-						add(false, index, x, z, aside:Dot(aside), radius, depth, buffer.readf32(self._startDepths, index * 4), self._snowHp)
+		for y = y0, y1 do
+			for x = x0, x1 do
+				local index = cellAt(config, x, y, z)
+				if buffer.readf32(self._left, index * 4) > 0 then
+					local offset = Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from
+					local along = if wayLength > 0 then math.clamp(offset:Dot(way) / wayLength, 0, 1) else 0
+					local aside = (offset - way * along).Magnitude / (fromRadius + (toRadius - fromRadius) * along)
+					local ragged = (index * 7919 % 97) / 97 * 0.35
+					if aside + ragged * 0.6 <= 1 then
+						table.insert(targets, { Index = index, Order = aside + ragged + along * math.sqrt(wayLength) * 0.8 })
 					end
 				end
 			end
 		end
 	end
-
-	local removed: Removed = { Snow = 0, Ice = 0, Position = stroke.From }
-	local sum, goneAll = Vector3.zero, 0
-	local left = damage
-	for round = 1, 5 do
-		local outerToo = round > 3
-		local weights = 0
-		for _, target in targets do
-			if target.Hp > 0 and (outerToo or not target.Outer) then
-				weights += target.Weight
-			end
-		end
-		if left <= damage * 0.001 then
+	table.sort(targets, function(a, b)
+		return a.Order < b.Order
+	end)
+	local tally = newTally()
+	local budget = damage
+	for _, target in targets do
+		if budget <= damage * 0.001 then
 			break
 		end
-		local budget = left
-		for _, target in targets do
-			if target.Hp > 0 and (outerToo or not target.Outer) then
-				local power = target.Power or 1
-				local wanted = math.min(budget * target.Weight / weights * power, target.Hp)
-				local gone = take(self, target, wanted)
-				left -= wanted / power
-				goneAll += gone
-				sum += Vector3.new(target.X + 0.5, 0, target.Z + 0.5) * gone
-				if target.IsIce then
-					removed.Ice += gone
-				else
-					removed.Snow += gone
+		local gone = take(self, target.Index, budget, false)
+		budget -= gone
+		tally.Hp += gone
+		tally.Sum += middleOf(self, target.Index) * gone
+	end
+	return finish(self, tally, stroke.From)
+end
+
+-- Drops everything that lost its support. Call it a few times a second while Unsettled: a big collapse comes down in
+-- waves. Returns what fell, in groups that lie apart.
+function MeltField.Settle(self: MeltField): { Removed }
+	self.Unsettled = false
+	local costs = buffer.create(buffer.len(self._support))
+	findSupport(self, costs)
+	local groups: { [number]: { Hp: number, Sum: Vector3 } } = {}
+	for _, index in self._cells do
+		if buffer.readf32(self._left, index * 4) > 0 and buffer.readu8(costs, index) > buffer.readu8(self._support, index) + MeltConfig.SupportSlack then
+			local gone = take(self, index, math.huge, true)
+			local place = middleOf(self, index)
+			local key = place.X // 20
+			local group = groups[key] or newTally()
+			groups[key] = group
+			group.Hp += gone
+			group.Sum += place * gone
+		end
+	end
+	local result = {}
+	for _, group in groups do
+		table.insert(result, finish(self, group, self.Low))
+	end
+	return result
+end
+
+-- Blasts and vehicles: takes a share (0 to 1) of the starting ice from every cell within `radius` of `center`, as much as
+-- `test(position of the cell's middle)` answers. True counts as 1.
+function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number, test: (Vector3) -> boolean | number): Removed
+	local config = self.Config
+	local at = (center - self.Low) / CELL
+	local reach = radius / CELL
+	local x0, x1 = cellRange(at.X - reach, at.X + reach, config.CellsX)
+	local y0, y1 = cellRange(at.Y - reach, at.Y + reach, config.CellsY)
+	local z0, z1 = cellRange(at.Z - reach, at.Z + reach, config.CellsZ)
+	local tally = newTally()
+	for z = z0, z1 do
+		for y = y0, y1 do
+			for x = x0, x1 do
+				local index = cellAt(config, x, y, z)
+				if buffer.readf32(self._left, index * 4) > 0 then
+					local place = middleOf(self, index)
+					local answer = test(place)
+					local share = if type(answer) == "number" then answer elseif answer then 1 else 0
+					if share > 0 then
+						local gone = take(self, index, buffer.readf32(self._start, index * 4) * share * self._hpPerFill, false)
+						tally.Hp += gone
+						tally.Sum += place * gone
+					end
 				end
 			end
 		end
 	end
-	-- A long stroke drops its chunks where it melted most, not at your feet.
-	if goneAll > 0 and wayLength > 0 then
-		local middle = sum / goneAll
-		removed.Position = self.Low + Vector3.new(middle.X * CELL, stroke.From.Y - self.Low.Y, middle.Z * CELL)
-	end
-	return removed
+	return finish(self, tally, center)
 end
+
+-- Columns, for the end of a zone (FinaleService) --------------------------------
 
 -- Patches: groups of columns that still hold something and touch each other, as lists of column numbers.
 function MeltField.GetPatches(self: MeltField): { { number } }
@@ -434,159 +432,58 @@ function MeltField.GetPatches(self: MeltField): { { number } }
 	return patches
 end
 
--- The top of what is left in a column (by number, see GetPatches), or nil when it is bare.
+-- A spot on the ice of a column (by number, see GetPatches), as low as possible so players can reach it. Nil when bare.
 function MeltField.GetSurface(self: MeltField, index: number): Vector3?
-	return self:_surface(index % self.Config.CellsX, index // self.Config.CellsX)
-end
-
--- Takes a share (0 to 1) of a column's starting amount. Returns the snow HP and ice HP that went.
-function MeltField.DrainColumn(self: MeltField, index: number, share: number): (number, number)
-	self._fast = false
-	local x, z = index % self.Config.CellsX, index // self.Config.CellsX
-	if self._isIce[index] then
-		local gone = 0
-		for y = 0, self.Config.CellsY - 1 do
-			local at = cell(self, x, y, z)
-			local fill = buffer.readf32(self._ice, at * 4)
-			if fill > 0 then
-				local hp = math.min(buffer.readf32(self._startIce, at * 4) * share, fill) * self._iceHp
-				gone += take(self, { IsIce = true, Index = at, X = x, Z = z, Weight = 1, Hp = hp }, hp)
-			end
-		end
-		return 0, gone
-	end
-	local depth = buffer.readf32(self._depths, index * 4)
-	if depth <= 0 then
-		return 0, 0
-	end
-	local hp = math.min(buffer.readf32(self._startDepths, index * 4) * share, depth) * self._snowHp
-	return take(self, { IsIce = false, Index = index, X = x, Z = z, Weight = 1, Hp = hp }, hp), 0
-end
-
--- Plows and blasts: takes a share (0 to 1) of the starting amount from every column within `radius` of `center` that
--- passes `test(position of the column's surface)`. A test may also answer with a number, 0 to 1: this much of the share.
-function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number, snowShare: number, iceShare: number, test: (Vector3) -> boolean | number): Removed
-	self._fast = true
 	local config = self.Config
-	local at = (center - self.Low) / CELL
-	local reach = radius / CELL
-	local removed: Removed = { Snow = 0, Ice = 0, Position = center }
-	local sum, count = Vector3.zero, 0
-	local x0, x1 = cellRange(at.X - reach, at.X + reach, config.CellsX)
-	local z0, z1 = cellRange(at.Z - reach, at.Z + reach, config.CellsZ)
-	for z = z0, z1 do
-		for x = x0, x1 do
-			local surface = self:_surface(x, z)
-			local answer = if surface then test(surface) else false
-			local part = if type(answer) == "number" then answer elseif answer then 1 else 0
-			if surface and part > 0 then
-				local gone = 0
-				local index = column(self, x, z)
-				if self._isIce[index] then
-					for y = 0, config.CellsY - 1 do
-						local at4 = cell(self, x, y, z)
-						local fill = buffer.readf32(self._ice, at4 * 4)
-						local start = buffer.readf32(self._startIce, at4 * 4)
-						if iceShare > 0 and fill > 0 then
-							local hp = math.min(start * iceShare * part, fill) * self._iceHp
-							gone += take(self, { IsIce = true, Index = at4, X = x, Z = z, Weight = 1, Hp = hp }, hp)
-						end
-					end
-					removed.Ice += gone
-				elseif snowShare > 0 then
-					local depth = buffer.readf32(self._depths, index * 4)
-					local start = buffer.readf32(self._startDepths, index * 4)
-					local hp = math.min(start * snowShare * part, depth) * self._snowHp
-					gone = take(self, { IsIce = false, Index = index, X = x, Z = z, Weight = 1, Hp = hp }, hp)
-					removed.Snow += gone
-				end
-				if gone > 0 then
-					sum += surface
-					count += 1
-				end
-			end
+	local x, z = index % config.CellsX, index // config.CellsX
+	for y = 0, config.CellsY - 1 do
+		if buffer.readf32(self._left, cellAt(config, x, y, z) * 4) > 0 then
+			return self.Low + Vector3.new(x + 0.5, y + 0.8, z + 0.5) * CELL
 		end
 	end
-	if count > 0 then
-		removed.Position = sum / count
-	end
-	return removed
+	return nil
 end
 
--- Snow drifts back over melted ground (Blizzard) until about `hp` HP has returned, in round patches. Columns within
--- 6 studs of a position in `avoid` stay clear. Returns the HP put back.
-function MeltField.Refreeze(self: MeltField, hp: number, avoid: { Vector3 }): number
-	self._fast = false
+-- Takes a share (0 to 1) of a column's starting ice. Returns the HP that went.
+function MeltField.DrainColumn(self: MeltField, index: number, share: number): number
 	local config = self.Config
-	local rng = Random.new()
-	local restored = 0
-	for _ = 1, 40 do
-		if restored >= hp then
-			break
-		end
-		local middleX, middleZ = rng:NextInteger(0, config.CellsX - 1), rng:NextInteger(0, config.CellsZ - 1)
-		for z = math.max(middleZ - 2, 0), math.min(middleZ + 2, config.CellsZ - 1) do
-			for x = math.max(middleX - 2, 0), math.min(middleX + 2, config.CellsX - 1) do
-				local index = column(self, x, z)
-				local start = buffer.readf32(self._startDepths, index * 4)
-				local depth = buffer.readf32(self._depths, index * 4)
-				local inPatch = (x - middleX) ^ 2 + (z - middleZ) ^ 2 <= 5
-				if restored < hp and inPatch and depth < start then
-					local position = self.Low + Vector3.new(x + 0.5, 0, z + 0.5) * CELL
-					local clear = true
-					for _, other in avoid do
-						if Vector3.new(other.X - position.X, 0, other.Z - position.Z).Magnitude < 6 then
-							clear = false
-							break
-						end
-					end
-					if clear then
-						if depth <= 0 then
-							self.CellsLeft += 1
-						end
-						buffer.writef32(self._depths, index * 4, start)
-						restored += (start - depth) * self._snowHp
-						startMoving(self, index)
-					end
-				end
-			end
+	local x, z = index % config.CellsX, index // config.CellsX
+	local gone = 0
+	for y = 0, config.CellsY - 1 do
+		local at = cellAt(config, x, y, z)
+		if buffer.readf32(self._left, at * 4) > 0 then
+			gone += take(self, at, buffer.readf32(self._start, at * 4) * share * self._hpPerFill, true)
 		end
 	end
-	self.HpLeft = math.min(self.HpLeft + restored, self.HpTotal)
-	return restored
+	return gone
 end
 
--- The top of what is left in a column, or nil when it is bare.
-function MeltField._surface(self: MeltField, x: number, z: number): Vector3?
-	local config = self.Config
-	local index = column(self, x, z)
-	local height = 0
-	if self._isIce[index] then
-		for y = config.CellsY - 1, 0, -1 do
-			local fill = buffer.readf32(self._ice, cell(self, x, y, z) * 4)
-			if fill > 0 then
-				height = (y + fill) * CELL
-				break
-			end
-		end
-	else
-		height = buffer.readf32(self._depths, index * 4)
-	end
-	return if height > 0 then self.Low + Vector3.new((x + 0.5) * CELL, height, (z + 0.5) * CELL) else nil
-end
+-- Looking around ----------------------------------------------------------------
 
--- Up to `limit` surface points within `range` studs of a position, nearest first.
+-- Up to `limit` spots of ice you can see (not buried) within `range` studs of a position, nearest first.
 function MeltField.FindNearest(self: MeltField, position: Vector3, range: number, limit: number): { Vector3 }
+	local config = self.Config
 	local at = (position - self.Low) / CELL
 	local reach = range / CELL
+	local x0, x1 = cellRange(at.X - reach, at.X + reach, config.CellsX)
+	local y0, y1 = cellRange(at.Y - reach, at.Y + reach, config.CellsY)
+	local z0, z1 = cellRange(at.Z - reach, at.Z + reach, config.CellsZ)
+	local function isOpen(x: number, y: number, z: number): boolean
+		if x < 0 or z < 0 or x >= config.CellsX or y >= config.CellsY or z >= config.CellsZ then
+			return true
+		end
+		return y >= 0 and buffer.readf32(self._left, cellAt(config, x, y, z) * 4) <= 0
+	end
 	local found: { Vector3 } = {}
-	local x0, x1 = cellRange(at.X - reach, at.X + reach, self.Config.CellsX)
-	local z0, z1 = cellRange(at.Z - reach, at.Z + reach, self.Config.CellsZ)
 	for z = z0, z1 do
-		for x = x0, x1 do
-			local surface = self:_surface(x, z)
-			if surface and (surface - position).Magnitude <= range then
-				table.insert(found, surface)
+		for y = y0, y1 do
+			for x = x0, x1 do
+				if not isOpen(x, y, z) and (isOpen(x + 1, y, z) or isOpen(x - 1, y, z) or isOpen(x, y, z + 1) or isOpen(x, y, z - 1) or isOpen(x, y + 1, z)) then
+					local place = self.Low + Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL
+					if (place - position).Magnitude <= range then
+						table.insert(found, place)
+					end
+				end
 			end
 		end
 	end
@@ -596,27 +493,47 @@ function MeltField.FindNearest(self: MeltField, position: Vector3, range: number
 	return table.move(found, 1, math.min(limit, #found), 1, {})
 end
 
--- Height of the snow or ice you see at a position (world Y; the ground when bare or outside the field).
+-- Height of the top of the ice at a position (world Y; the ground when bare or outside the field).
 function MeltField.GetHeight(self: MeltField, position: Vector3): number
+	local config = self.Config
 	local at = (position - self.Low) / CELL
 	local x, z = math.floor(at.X), math.floor(at.Z)
-	if x < 0 or x >= self.Config.CellsX or z < 0 or z >= self.Config.CellsZ then
-		return self.Low.Y
-	end
-	local index = column(self, x, z)
-	local height = buffer.readf32(self.Picture.ShownDepths, index * 4)
-	if self._isIce[index] then
-		for y = 0, self.Config.CellsY - 1 do
-			local fill = buffer.readf32(self.Picture.ShownIce, cell(self, x, y, z) * 4)
-			if fill > 0 then
-				height = (y + fill) * CELL
+	if x >= 0 and x < config.CellsX and z >= 0 and z < config.CellsZ then
+		for y = config.CellsY - 1, 0, -1 do
+			local index = cellAt(config, x, y, z)
+			if buffer.readf32(self._left, index * 4) > 0 then
+				return self.Low.Y + (y + buffer.readf32(self._start, index * 4)) * CELL
 			end
 		end
 	end
-	return self.Low.Y + height
+	return self.Low.Y
 end
 
--- Share melted, 0 to 1. Exactly 1 only when nothing is left.
+-- Share (0 to 1) of the ice that is left in a box, counted in cells. 0 for a box that never had any.
+function MeltField.GetShareLeft(self: MeltField, low: Vector3, high: Vector3): number
+	local config = self.Config
+	local from, to = (low - self.Low) / CELL, (high - self.Low) / CELL
+	local x0, x1 = cellRange(from.X, to.X, config.CellsX)
+	local y0, y1 = cellRange(from.Y, to.Y, config.CellsY)
+	local z0, z1 = cellRange(from.Z, to.Z, config.CellsZ)
+	local all, left = 0, 0
+	for z = z0, z1 do
+		for y = y0, y1 do
+			for x = x0, x1 do
+				local index = cellAt(config, x, y, z)
+				if buffer.readf32(self._start, index * 4) > 0 then
+					all += 1
+					if buffer.readf32(self._left, index * 4) > 0 then
+						left += 1
+					end
+				end
+			end
+		end
+	end
+	return if all > 0 then left / all else 0
+end
+
+-- Share destroyed, 0 to 1. Exactly 1 only when nothing is left.
 function MeltField.GetMelted(self: MeltField): number
 	return if self.CellsLeft <= 0 then 1 else math.min(1 - self.HpLeft / self.HpTotal, 0.999)
 end

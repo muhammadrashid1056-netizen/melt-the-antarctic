@@ -4,6 +4,7 @@
 --   steam where the zone melts by itself (SelfMelt) and where the ice wall opens (WayOpenAt)
 --   the soft glow on the nearest large patch (remote MeltHint)
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -15,6 +16,7 @@ local PenguinModel = require(script.Parent.PenguinModel)
 local FinaleController = {}
 
 local meltHint: Vector3? = nil
+local GHOST_RANGE = 75 -- studs: how far you see shapes inside the ice
 local DRAW_RANGE = 260 -- studs: further penguins are not moved
 local LATE = 60 -- seconds after a finale at which a new player no longer sees the march
 
@@ -23,6 +25,8 @@ type Walker = {
 	Index: number,
 	Model: PenguinModel.PenguinModel,
 	Ice: Part?, -- the frozen shell; nil once it is awake
+	Ghost: Highlight, -- its dark shape, seen through the ice in front of it
+	NextGhost: number,
 	AwakeAt: number, -- os.clock
 	Position: Vector3,
 	Facing: number,
@@ -40,7 +44,7 @@ groundParams.FilterType = Enum.RaycastFilterType.Include
 groundParams.IgnoreWater = true
 
 local function groundAt(position: Vector3): number?
-	local result = workspace:Raycast(Vector3.new(position.X, 40, position.Z), Vector3.new(0, -80, 0), groundParams)
+	local result = workspace:Raycast(Vector3.new(position.X, 6, position.Z), Vector3.new(0, -46, 0), groundParams)
 	return if result then result.Position.Y else nil
 end
 
@@ -78,7 +82,18 @@ local function buildZone(zoneId: number)
 		ice.CastShadow = false
 		ice.Parent = folder
 
+		local ghost = Instance.new("Highlight")
+		ghost.Name = "SeenThroughIce"
+		ghost.FillColor = Color3.fromRGB(16, 62, 104)
+		ghost.FillTransparency = 0.5
+		ghost.OutlineTransparency = 1
+		ghost.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		ghost.Enabled = false
+		ghost.Parent = model.Model
+
 		table.insert(walkers[zoneId], {
+			Ghost = ghost,
+			NextGhost = 0,
 			Spec = spec,
 			Index = index,
 			Model = model,
@@ -99,7 +114,23 @@ local function buildZone(zoneId: number)
 	end
 end
 
+-- A frozen penguin shows as a dark shape while there is ice between it and the camera.
+local function updateGhost(walker: Walker, eye: Vector3)
+	local now = os.clock()
+	if now < walker.NextGhost then
+		return
+	end
+	walker.NextGhost = now + 0.35
+	local way = walker.Position + Vector3.new(0, 2, 0) - eye
+	local shown = false
+	if way.Magnitude < GHOST_RANGE and Players.LocalPlayer:GetAttribute("LowPerformance") ~= true then
+		shown = workspace:Raycast(eye, way, groundParams) ~= nil
+	end
+	walker.Ghost.Enabled = shown
+end
+
 local function wake(walker: Walker)
+	walker.Ghost.Enabled = false
 	if walker.Ice then
 		local centre = walker.Ice.Position
 		walker.Ice:Destroy()
@@ -187,6 +218,7 @@ local function updatePenguins(dt: number)
 		for index = #list, 1, -1 do
 			local walker = list[index]
 			if walker.Ice then
+				updateGhost(walker, eye)
 				if since then
 					if since > 1.2 + walker.Index * 0.45 then
 						wake(walker)

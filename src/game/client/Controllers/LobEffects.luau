@@ -42,6 +42,27 @@ function LobEffects.Throw(from: Vector3, to: Vector3, seconds: number, height: n
 	end)
 end
 
+-- A bright bolt from `from` to `to` that thins out quickly.
+function LobEffects.Bolt(from: Vector3, to: Vector3, width: number, color: Color3)
+	local way = to - from
+	if way.Magnitude < 1 then
+		return
+	end
+	local place = CFrame.lookAt(from + way / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+	for _, layer in { { Width = width * 0.45, Color = Color3.new(1, 1, 1), Clear = 0 }, { Width = width, Color = color, Clear = 0.55 } } do
+		local bolt = glowingBall(1, layer.Color, from)
+		bolt.Shape = Enum.PartType.Cylinder
+		bolt.Size = Vector3.new(way.Magnitude, layer.Width, layer.Width)
+		bolt.CFrame = place
+		bolt.Transparency = layer.Clear
+		local tween = TweenService:Create(bolt, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(way.Magnitude, 0.05, 0.05), Transparency = 1 })
+		tween.Completed:Once(function()
+			bolt:Destroy()
+		end)
+		tween:Play()
+	end
+end
+
 function LobEffects.Blast(position: Vector3, radius: number, color: Color3)
 	if Players.LocalPlayer:GetAttribute("LowPerformance") == true then
 		return

@@ -16,7 +16,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
-local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
@@ -39,8 +38,7 @@ export type BrokenBlock = {
 export type FieldMelt = {
 	ZoneId: number,
 	Position: Vector3,
-	SnowShare: number, -- share (0 to 1) of the whole field's HP that this removed
-	IceShare: number,
+	Share: number, -- share (0 to 1) of the whole structure's HP that this removed
 }
 
 local IceService = {}
@@ -186,7 +184,7 @@ end
 
 -- Pays and counts what a player removed from a terrain field. Returns true if anything went.
 local function recordField(player: Player, zoneId: number, field: MeltField.MeltField, removed: MeltField.Removed): boolean
-	local hp = removed.Snow + removed.Ice
+	local hp = removed.Hp
 	if hp <= 0 then
 		return false
 	end
@@ -195,8 +193,7 @@ local function recordField(player: Player, zoneId: number, field: MeltField.Melt
 	local melt: FieldMelt = {
 		ZoneId = zoneId,
 		Position = removed.Position,
-		SnowShare = removed.Snow / field.HpTotal,
-		IceShare = removed.Ice / field.HpTotal,
+		Share = hp / field.HpTotal,
 	}
 	for _, callback in fieldMeltedCallbacks do
 		task.spawn(callback, player, melt)
@@ -216,7 +213,7 @@ local function recordField(player: Player, zoneId: number, field: MeltField.Melt
 		if data then
 			data.Stats.BlocksMelted += whole
 		end
-		local broken: BrokenBlock = { ZoneId = zoneId, Position = removed.Position, MaxHp = perBlock, Snow = removed.Snow > removed.Ice, Field = true }
+		local broken: BrokenBlock = { ZoneId = zoneId, Position = removed.Position, MaxHp = perBlock, Snow = false, Field = true }
 		for _ = 1, whole do
 			for _, callback in brokenCallbacks do
 				task.spawn(callback, player, broken)
@@ -230,6 +227,35 @@ local function recordField(player: Player, zoneId: number, field: MeltField.Melt
 		end
 	end
 	return true
+end
+
+-- The player who last broke something in a zone is paid for what comes down because of it.
+local lastBreaker: { [number]: Player } = {}
+
+local function breakIce(player: Player, zoneId: number, field: MeltField.MeltField, removed: MeltField.Removed): boolean
+	if removed.Hp > 0 then
+		lastBreaker[zoneId] = player
+	end
+	return recordField(player, zoneId, field, removed)
+end
+
+local function settleLoop()
+	while true do
+		task.wait(MeltConfig.SettleSeconds)
+		for zoneId in MeltConfig.Fields do
+			local field = ZoneService.GetField(zoneId)
+			if field and field.Unsettled and not ZoneService.IsFinishing(zoneId) and not ZoneService.IsThawed(zoneId) then
+				local player = lastBreaker[zoneId]
+				for _, fallen in field:Settle() do
+					if player and player.Parent == Players then
+						recordField(player, zoneId, field, fallen)
+					else
+						ZoneService.PublishField(zoneId)
+					end
+				end
+			end
+		end
+	end
 end
 
 -- The terrain field a point belongs to (or is within `margin` studs of).
@@ -332,23 +358,12 @@ local function onMeltPoint(player: Player, target: unknown)
 
 	local brush = MeltConfig.GetBrush(toolId)
 	local damage = getDamage(player, data, toolId)
-	local speedUp = math.clamp(damage / tool.Damage, 1, MeltConfig.MaxSpeedUp)
 	local heat = heatUp(player, toolId, point, now)
 	local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
-	local function hit(): MeltField.Removed
-		local removed = field:Hit(brush, MeltConfig.GetStroke(brush, eye, point), damage * brush.Power * heat, math.min(speedUp * heat / (brush.MeltSeconds * tool.HitsPerSecond), 1), tool.Lob ~= nil)
-		recordField(player, zoneId, field, removed)
-		return removed
-	end
-	if tool.Lob then
-		showMelt(player, point, false)
-		whenItLands(player, tool, eye, point, function()
-			hit()
-		end)
-		return
-	end
-	local removed = hit()
-	showMelt(player, point, removed.Ice > removed.Snow)
+	showMelt(player, point, true)
+	whenItLands(player, tool, eye, point, function()
+		breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, eye, point), damage * brush.Power * heat))
+	end)
 end
 
 local function onMeltBlock(player: Player, block: unknown)
@@ -454,16 +469,16 @@ function IceService.DamageField(player: Player, zoneId: number, point: Vector3, 
 	if not field or damage <= 0 or damage ~= damage or not DataService.IsReady(player) or not ZoneAccessService.IsUnlocked(player, zoneId) then
 		return false
 	end
-	return recordField(player, zoneId, field, field:Hit(brush, MeltConfig.GetStroke(brush, point, point), damage * brush.Power, math.min(PetConfig.AutoMeltTick / brush.MeltSeconds, 1)))
+	return breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, point, point), damage * brush.Power))
 end
 
--- Takes a share of the starting snow and ice from every column within `radius` that passes `test` (plows, grenades).
-function IceService.RemoveFieldShare(player: Player, zoneId: number, center: Vector3, radius: number, snowShare: number, iceShare: number, test: (Vector3) -> boolean | number): boolean
+-- Takes a share of the starting ice from every cell within `radius` that passes `test` (vehicles, grenades).
+function IceService.RemoveFieldShare(player: Player, zoneId: number, center: Vector3, radius: number, test: (Vector3) -> boolean | number): boolean
 	local field = ZoneService.GetField(zoneId)
 	if not field or not DataService.IsReady(player) or not ZoneAccessService.IsUnlocked(player, zoneId) then
 		return false
 	end
-	return recordField(player, zoneId, field, field:RemoveShare(center, radius, snowShare, iceShare, test))
+	return breakIce(player, zoneId, field, field:RemoveShare(center, radius, test))
 end
 
 -- Pays a player for terrain that melted by itself (FinaleService), like their own hit.
@@ -510,6 +525,8 @@ function IceService.Start()
 	Remotes.Event("MeltBlock").OnServerEvent:Connect(onMeltBlock)
 	meltShown = Remotes.Unreliable("MeltShown")
 	Remotes.Event("MeltPoint").OnServerEvent:Connect(onMeltPoint)
+
+	task.spawn(settleLoop)
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastHitAt[player] = nil

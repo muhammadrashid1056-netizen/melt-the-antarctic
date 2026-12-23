@@ -6,9 +6,9 @@
 --     Melt        (hold)  Mouse left / ButtonR2 / on-screen Melt button
 --     SwitchTool  (press) Q / ButtonY / on-screen Swap button
 -- Auto-Melt pass (player attribute Pass_AutoMelt): the tool fires on its own while you aim. With a mouse, it fires
--- whenever the crosshair is on ice or snow in range (no button held). With touch or a gamepad the Melt button becomes
+-- whenever the crosshair is on ice in range (no button held). With touch or a gamepad the Melt button becomes
 -- a toggle: tap once to start melting, tap again to stop. The server still checks every hit.
--- Aim: only what the crosshair points at (CameraController.GetAimRay), an ice block or a spot of snow. The tool never
+-- Aim: only what the crosshair points at (CameraController.GetAimRay), an ice block or a spot on an ice structure. The tool never
 -- picks a target by itself. The arm, tool and flame are ViewmodelController (first person), ToolPoseController (third
 -- person) and ToolFlame.
 
@@ -49,11 +49,6 @@ local shownHeat = 0
 local wasUsing = false
 local wasMelting = false
 
-local terrainOnly = RaycastParams.new()
-terrainOnly.FilterType = Enum.RaycastFilterType.Include
-terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
-terrainOnly.IgnoreWater = true
-
 local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Include
 aimParams.IgnoreWater = true
@@ -86,7 +81,7 @@ local function distanceToBlock(point: Vector3, block: BasePart): number
 	return (localPoint - clamped).Magnitude
 end
 
--- True for a spot on a field's snow or ice, false for bare ground (which is terrain too, at the field's lowest height).
+-- True for a spot on an ice structure, false for the ground (which is terrain too, at the field's lowest height).
 local function isMeltable(position: Vector3): boolean
 	for _, field in MeltConfig.Fields do
 		local at = position - field.Corner
@@ -103,10 +98,9 @@ end
 
 type Aim = { Block: BasePart?, Point: Vector3?, Ice: boolean, FlameEnd: Vector3, TooFar: boolean? }
 
--- What the crosshair points at: an ice block, or a spot of snow or ice, in range. If the ray lands on bare ground, snow
--- within a step of that spot counts (ViewConfig.AssistRadius). Nothing else around the player is ever chosen.
--- `keep`: the tool is already melting; the spot sinks and slides away a little, so it may then be slightly further off
--- (within what the server allows).
+-- What the crosshair points at: an ice block, or a spot on an ice structure, in range. Nothing else is ever chosen.
+-- `keep`: the tool is already at work; the ice breaks away under it, so the spot may then be slightly further off (within
+-- what the server allows).
 local function findAim(root: BasePart, toolRange: number, keep: boolean): Aim
 	local range = toolRange + (if keep then ToolConfig.KeepRange else 0)
 	local ray = CameraController.GetAimRay()
@@ -127,16 +121,7 @@ local function findAim(root: BasePart, toolRange: number, keep: boolean): Aim
 		return { Ice = false, FlameEnd = reachEnd, TooFar = isMeltable(position) }
 	end
 	if isMeltable(position) then
-		return { Point = position, Ice = result.Material == Enum.Material.Glacier or result.Material == Enum.Material.Ice, FlameEnd = position }
-	end
-	local radius = if usingMouse() then ViewConfig.AssistRadius else ViewConfig.AssistRadiusThumb
-	for index = 0, 7 do
-		local angle = index / 8 * math.pi * 2
-		local from = position + Vector3.new(math.cos(angle) * radius, 6, math.sin(angle) * radius)
-		local near = workspace:Raycast(from, Vector3.new(0, -7, 0), terrainOnly)
-		if near and isMeltable(near.Position) and ToolConfig.GetReach(root.Position, near.Position) <= range then
-			return { Point = near.Position, Ice = false, FlameEnd = position }
-		end
+		return { Point = position, Ice = true, FlameEnd = position }
 	end
 	return { Ice = false, FlameEnd = position }
 end

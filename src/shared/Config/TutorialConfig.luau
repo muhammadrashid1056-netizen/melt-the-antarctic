@@ -12,9 +12,9 @@ export type Step = {
 local TutorialConfig = {}
 
 TutorialConfig.Steps = {
-	{ Id = "Melt", Text = "Point at the snow and hold Melt (or the mouse button) to melt it!" },
-	{ Id = "Penguin", Text = "A penguin is frozen under the snow. Follow the arrow and melt it free!", Target = "Penguin" },
-	{ Id = "Sell", Text = "Now melt more to fill your backpack. Then stand on the deposit to sell it all.", Target = "Deposit" },
+	{ Id = "Melt", Text = "A frozen giant wave! Walk up to it, point at the ice and hold Melt (or the mouse button)." },
+	{ Id = "Penguin", Text = "A penguin is frozen in the wave. Follow the arrow and break it free!", Target = "Penguin" },
+	{ Id = "Sell", Text = "Now break more ice to fill your backpack. Then stand on the deposit to sell it all.", Target = "Deposit" },
 	{ Id = "Upgrade", Text = "Buy your first upgrade in the Shop. They start at 30 Meltwater." },
 	{ Id = "Hatch", Text = "The penguin left you a frozen egg! Thaw it at the Thaw Station.", Target = "Station" },
 } :: { Step }

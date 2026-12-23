@@ -213,14 +213,15 @@ local function plowTick()
 							and position.X <= max.X + margin
 							and position.Z >= min.Z - margin
 							and position.Z <= max.Z + margin
-						if near and ZoneService.GetField(zoneId) then
-							-- Terrain: the whole lane of snow, and a slice of the ice for a heated vehicle.
-							local iceShare = (vehicle.IceMeltPerSecond or 0) * VehicleConfig.PlowTick
-							IceService.RemoveFieldShare(player, zoneId, position, margin, 1, iceShare, function(surface: Vector3): boolean
-								local offset = surface - position
+						if near and vehicle.IceMeltPerSecond and ZoneService.GetField(zoneId) then
+							-- An ice structure: a heated vehicle grinds a way through it.
+							local share = vehicle.IceMeltPerSecond * VehicleConfig.PlowTick
+							IceService.RemoveFieldShare(player, zoneId, position, margin, function(spot: Vector3): number
+								local offset = spot - position
 								local ahead = offset.X * forward.X + offset.Z * forward.Z
 								local side = math.abs(offset.X * right.X + offset.Z * right.Z)
-								return math.abs(offset.Y) <= 8 and ahead > -2 and ahead < vehicle.PlowReach + 2 and side < vehicle.PlowWidth / 2 + 1
+								local inLane = math.abs(offset.Y) <= 8 and ahead > -2 and ahead < vehicle.PlowReach + 2 and side < vehicle.PlowWidth / 2 + 1
+								return if inLane then share else 0
 							end)
 						end
 						local ice = if near and ZoneAccessService.IsUnlocked(player, zoneId) then ZoneService.GetIceFolder(zoneId) else nil

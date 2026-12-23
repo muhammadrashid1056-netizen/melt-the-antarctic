@@ -9,10 +9,9 @@
 -- The grid is generated from config so it stays in Git and is easy to retune. Scenery around the
 -- field is built in Studio. IceService applies damage and updates BlocksLeft/MeltPercent.
 --
--- A zone in MeltConfig.Fields has no blocks: it is a MeltField (terrain snow and ice, see GetField) with the same
--- folder attributes, where BlocksTotal and BlocksLeft are the field's size in block equivalents. Clients draw it:
---   MeltAmounts(buffer)      server -> client: what changed (MeltPicture.PackChanges)
---   MeltState(zoneId)        client -> server: the whole field as it is now, once at the start and after a reset
+-- A zone in MeltConfig.Fields has no blocks: it is a MeltField (one ice structure of terrain, see GetField) with the same
+-- folder attributes, where BlocksTotal and BlocksLeft are the structure's size in block equivalents.
+--   IceBroke(buffer)  server -> client: which cells just broke or fell (MeltField.TakeBreaks), for effects
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -183,7 +182,7 @@ function ZoneService.GetPartySize(): number
 	return partySize
 end
 
--- World Y a character's feet need at this spot to stand on the zone's snow or ice.
+-- World Y a character's feet need at this spot to stand on the zone's ice.
 function ZoneService.GetSurfaceHeight(zoneId: number, position: Vector3): number
 	local field = fields[zoneId]
 	if field then
@@ -218,25 +217,11 @@ function ZoneService.SetPartySize(size: number)
 end
 
 -- Puts back some of the zone's melted blocks (Blizzard). Up to `count` missing blocks, chosen at random, at full HP,
--- skipping any cell a player is standing in so nobody is shoved. Returns how many came back.
+-- skipping any cell a player is standing in so nobody is shoved. Returns how many came back (none in an ice structure).
 function ZoneService.RefreezeBlocks(zoneId: number, count: number): number
 	local field = fields[zoneId]
 	if field then
-		if ZoneService.IsThawed(zoneId) or ZoneService.IsFinishing(zoneId) then
-			return 0
-		end
-		local avoid: { Vector3 } = {}
-		for _, player in Players:GetPlayers() do
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				table.insert(avoid, root.Position)
-			end
-		end
-		local perBlock = field.HpTotal / field.Config.Blocks
-		local restoredHp = field:Refreeze(count * perBlock, avoid)
-		publishField(zoneId, field)
-		return math.floor(restoredHp / perBlock + 0.5)
+		return 0 -- a structure stays broken
 	end
 	local ice = ZoneService.GetIceFolder(zoneId)
 	local zoneFolder = ZoneService.GetZoneFolder(zoneId)
@@ -305,6 +290,7 @@ function ZoneService.Reset(zoneId: number)
 		folder:SetAttribute("Thawed", nil)
 		folder:SetAttribute("FinaleAt", nil)
 		folder:SetAttribute("PenguinFree", nil)
+		folder:SetAttribute("ShipFallAt", nil)
 	end
 	spawnField(zoneId)
 	print(`[ZoneService] {zoneName(zoneId)} reset`)
@@ -320,7 +306,7 @@ function ZoneService.Start()
 			local field = MeltField.new(fieldConfig)
 			fields[zoneId] = field
 			spawnField(zoneId)
-			print(`[ZoneService] Built {zone.Name}: terrain field, {field.CellsLeft} cells, {field.HpTotal} HP`)
+			print(`[ZoneService] Built {zone.Name}: {fieldConfig.Shape}, {field.CellsLeft} cells, {field.HpTotal} HP`)
 			continue
 		end
 		local template = buildTemplate(zone)
@@ -330,35 +316,16 @@ function ZoneService.Start()
 		print(`[ZoneService] Built {zone.Name}: {#template:GetChildren()} blocks`)
 	end
 
-	local askedAt: { [Player]: { [number]: number } } = {}
-	Players.PlayerRemoving:Connect(function(player)
-		askedAt[player] = nil
-	end)
-	Remotes.Function("MeltState").OnServerInvoke = function(player: Player, zoneId: unknown)
-		local field = if type(zoneId) == "number" then fields[zoneId] else nil
-		if not field or player.Parent ~= Players then
-			return nil
-		end
-		local asked = askedAt[player] or {}
-		askedAt[player] = asked
-		if os.clock() - (asked[zoneId :: number] or -math.huge) < 1 then
-			return nil -- the client asks again
-		end
-		asked[zoneId :: number] = os.clock()
-		return field:GetState()
-	end
-	local amounts = Remotes.Event("MeltAmounts")
-
+	local broke = Remotes.Event("IceBroke")
 	task.spawn(function()
-		local dt = 0
 		while true do
 			for zoneId, field in fields do
-				field:Flush(math.min(dt, 0.2))
-				for _, message in field:TakeMessages(zoneId) do
-					amounts:FireAllClients(message)
+				field:Flush()
+				for _, message in field:TakeBreaks(zoneId) do
+					broke:FireAllClients(message)
 				end
 			end
-			dt = task.wait(1 / MeltConfig.UpdatesPerSecond)
+			task.wait(1 / MeltConfig.UpdatesPerSecond)
 		end
 	end)
 end

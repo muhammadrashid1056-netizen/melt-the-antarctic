@@ -41,6 +41,8 @@ SEA > beach camp > 1 Snowy Shore > 2 Forest River > great tree > 3 Ice Lake > 4 
 
 ## 3. How melting will work
 
+> **Changed on 2026-12-24 (owner's request).** Sweeping snow is dropped: snow is normal scenery. Melting is now *destruction* of one big ice structure per zone: Zone 1 a giant frozen wave with a ship in it, Zone 2 an ice castle, Zone 3 the whole ice lake, Zone 4 the glacier mountain. Hits knock out visible pieces, ice that loses its support crashes down, and strong tools bore straight through. Where the text below says otherwise (sweeping, the snow and ice table, cut-off pieces that melt away), this note counts. The comfort rules, chunks as currency and the finale stay. The three later structures look slightly different from each other: see Stage I in section 8.
+
 ### Two materials, two feelings
 - **Snow is swept.** It sinks smoothly under a wide stream and leaves steam and wet ground. Fast and relaxing.
 - **Ice shrinks, then cracks.** It visibly thins under heat, then an irregular chunk pops off with a crunch and a burst of shards. This is the "mining" part.
@@ -207,6 +209,13 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 - [x] **B5. Reconnect the basics for Zone 1:** pets, bicycle, eggs, tutorial, quests, melt bar, temporary prices. (done 2026-12-23)
 
 > **STOP 2.** Play the slice (section 10). Change the feel here, while only one zone has to change. Don't start Stage C until sweeping is fun on its own.
+
+### Stage I: ice destruction (owner's request, 2026-12-24; comes before C2)
+- [x] **I1. The destruction system and the giant frozen wave in Zone 1.** (done 2026-12-24)
+- [ ] **I2. Zone 1 around the wave:** prices, tutorial steps, finale moments, phone test.
+- [ ] **I3. Ice castle in the forest (Zone 2):** pale polished walls, crisp trims, windows and flags that fall off.
+- [ ] **I4. The ice lake (Zone 3):** mined down; clear dark turquoise, white cracks, frosted top.
+- [ ] **I5. The glacier mountain (Zone 4):** old deep-blue layers, snowy crust, rock inside, glowing core.
 
 ### Stage C: the other systems (3 sessions)
 - [x] **C1. All tools and Thermite** with their own shapes. (done 2026-12-24)

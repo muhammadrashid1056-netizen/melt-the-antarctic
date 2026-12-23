@@ -125,7 +125,9 @@ local function buildEmitters()
 	chunkEmitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	chunkEmitter.Color = ColorSequence.new(Color3.fromRGB(190, 230, 255))
 	chunkEmitter.Transparency = NumberSequence.new(0, 1)
-	chunkEmitter.Size = NumberSequence.new(1.2, 0.2)
+	chunkEmitter.Size = NumberSequence.new(0.7, 0.15)
+	chunkEmitter.Squash = NumberSequence.new(1.6) -- thin splinters that point where they fly
+	chunkEmitter.Orientation = Enum.ParticleOrientation.VelocityParallel
 	chunkEmitter.Lifetime = NumberRange.new(0.5, 0.9)
 	chunkEmitter.Speed = NumberRange.new(10, 18)
 	chunkEmitter.SpreadAngle = Vector2.new(180, 180)
@@ -141,6 +143,8 @@ local function buildEmitters()
 	dropEmitter.Size = NumberSequence.new(0.22, 0.12)
 	dropEmitter.Lifetime = NumberRange.new(0.35, 0.6)
 	dropEmitter.Speed = NumberRange.new(5, 10)
+	dropEmitter.Squash = NumberSequence.new(1)
+	dropEmitter.Orientation = Enum.ParticleOrientation.VelocityParallel
 	dropEmitter.SpreadAngle = Vector2.new(55, 55)
 	dropEmitter.Acceleration = Vector3.new(0, -38, 0)
 	dropEmitter.EmissionDirection = Enum.NormalId.Top
@@ -200,6 +204,12 @@ end
 function MeltEffectsController.Burst(position: Vector3)
 	steamAt(position, 5, 4)
 	emitAt(chunkEmitter, position, 8)
+end
+
+-- A piece of a structure breaks out: a puff of frost and glitter.
+function MeltEffectsController.Crack(position: Vector3)
+	steamAt(position, 1, 3)
+	emitAt(chunkEmitter, position, 9)
 end
 
 -- Something drops into the water.

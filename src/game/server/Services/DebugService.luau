@@ -25,6 +25,7 @@ local ZoneEventService = require(script.Parent.ZoneEventService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local GrenadeService = require(script.Parent.GrenadeService)
@@ -104,22 +105,18 @@ handlers.AlmostMelt = function(player, _arg)
 	local zoneId = nearestZone(player)
 	local field = ZoneService.GetField(zoneId)
 	if field then
-		-- A terrain field keeps a strip of snow by the front edge, a little more than the finale starts at,
-		-- and two small islands, which should melt by themselves.
-		local keep = field.Low + Vector3.new((field.High.X - field.Low.X) / 2, 0, 18)
-		local everything = (field.High - field.Low).Magnitude
-		field:RemoveShare((field.Low + field.High) / 2, everything, 1, 1, function(surface: Vector3): boolean
-			for _, island in { Vector3.new(44, 0, 56), Vector3.new(92, 0, 60) } do
-				local offset = surface - field.Low - island
-				if Vector3.new(offset.X, 0, offset.Z).Magnitude < 5 then
-					return false
-				end
-			end
-			return surface.Z > field.Low.Z + 36
-		end)
+		-- An ice structure keeps a slice at one end, a little more than the finale starts at.
+		local keep = field.High.X
+		local target = FinaleConfig.StartAt - 0.04
+		while keep > field.Low.X and field:GetMelted() < target do
+			keep -= 4
+			field:RemoveShare(Vector3.new(keep + 2, field.Low.Y, (field.Low.Z + field.High.Z) / 2), 200, function(spot: Vector3): boolean
+				return spot.X > keep
+			end)
+		end
 		ZoneService.PublishField(zoneId)
-		teleportTo(player, keep + Vector3.new(0, 6, -10))
-		return `{math.floor(field:GetMelted() * 100)}% melted: the finale starts at 90%`
+		teleportTo(player, Vector3.new(field.Low.X + 16, 6, field.Low.Z - 6))
+		return `{math.floor(field:GetMelted() * 100)}% destroyed: the finale starts at {math.floor(FinaleConfig.StartAt * 100)}%`
 	end
 	local ice = ZoneService.GetIceFolder(zoneId)
 	local zoneFolder = ZoneService.GetZoneFolder(zoneId)

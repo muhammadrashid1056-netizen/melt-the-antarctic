@@ -1,36 +1,19 @@
 --!strict
--- ToolHitEffects: what one hit of a tool looks like on snow and ice, following the tool's shape (MeltConfig.Brushes): steam
--- along a cone or tunnel, a flying shot and a crater for the Lava Cannon. Used for your own hits (ToolController) and for
--- everyone else's (ToolPoseController). Only looks; the server does the melting.
+-- ToolHitEffects: what one hit of a tool looks like on an ice structure, following the tool's shape (MeltConfig.Brushes):
+-- chips and steam, frost along a cone, a bolt of plasma straight through, a flying shot for the Lava Cannon. Used for your
+-- own hits (ToolController) and for everyone else's (ToolPoseController). Only looks; the server breaks the ice.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local IceBreakController = require(script.Parent.IceBreakController)
 local LobEffects = require(script.Parent.LobEffects)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 
 local ToolHitEffects = {}
 
-local onTerrain = RaycastParams.new()
-onTerrain.FilterType = Enum.RaycastFilterType.Include
-onTerrain.FilterDescendantsInstances = { workspace.Terrain }
-onTerrain.IgnoreWater = true
-
--- The snow or ice you see at a spot, or nil on bare ground.
-local function surfaceAt(spot: Vector3): Vector3?
-	local hit = workspace:Raycast(spot + Vector3.new(0, 8, 0), Vector3.new(0, -14, 0), onTerrain)
-	if not hit then
-		return nil
-	end
-	for _, field in MeltConfig.Fields do
-		local at = hit.Position - field.Corner
-		if at.X >= 0 and at.X <= field.CellsX * MeltConfig.Cell and at.Z >= 0 and at.Z <= field.CellsZ * MeltConfig.Cell then
-			return if at.Y > MeltConfig.BareHeight then hit.Position else nil
-		end
-	end
-	return nil
-end
+local BOLT_LENGTH = 40 -- studs: a tunnel at least this long is shot as a bolt
 
 -- `eye`: where the player looks from. `tip`: the tool's tip. `terrain`: false on an ice block, which puffs by itself.
 function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: Vector3, ice: boolean, terrain: boolean)
@@ -50,6 +33,7 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 		return
 	end
 	local brush = MeltConfig.GetBrush(toolId)
+	IceBreakController.Chip(point, eye, 1)
 	if not brush.Length then
 		MeltEffectsController.Melt(point, ice)
 		return
@@ -58,16 +42,16 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 	if brush.EndRadius then
 		-- Two puffs somewhere in the cone, more towards its wide end.
 		local way = stroke.To - stroke.From
-		local aside = if way.Magnitude > 0.1 then Vector3.new(-way.Z, 0, way.X).Unit else Vector3.xAxis
 		for _ = 1, 2 do
 			local along = math.sqrt(math.random())
 			local radius = stroke.FromRadius + (stroke.ToRadius - stroke.FromRadius) * along
-			local spot = surfaceAt(stroke.From + way * along + aside * (math.random() * 2 - 1) * radius * 0.8)
-			if spot then
-				MeltEffectsController.Melt(spot, false)
-			end
+			MeltEffectsController.Melt(stroke.From + way * along + Vector3.new(math.random() - 0.5, math.random() * 0.6, math.random() - 0.5) * radius, true)
 		end
 		return
+	end
+	if brush.Length >= BOLT_LENGTH then
+		LobEffects.Bolt(tip, stroke.To, brush.Radius * 0.5, tool.FlameColor)
+		IceBreakController.Chip(point, eye, 5)
 	end
 	MeltEffectsController.Bore(point, eye, ice)
 end

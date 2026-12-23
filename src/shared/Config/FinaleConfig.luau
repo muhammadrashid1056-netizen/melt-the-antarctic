@@ -2,6 +2,9 @@
 -- How a terrain zone ends (docs/PLAN_OVERHAUL.md, "Comfort rules"): leftovers melt by themselves, a glow shows where
 -- to go, and the last part of the zone melts in a finale that opens the way to the next one. Start values.
 
+-- A ship stuck in the ice. It falls when less than FallShare of the ice between HeldLow and HeldHigh is left.
+export type Ship = { Frozen: CFrame, Landed: CFrame, HeldLow: Vector3, HeldHigh: Vector3, FallShare: number, FallSeconds: number }
+
 export type Penguin = { X: number, Z: number, Turn: number, Colony: boolean }
 
 local FinaleConfig = {}
@@ -28,11 +31,11 @@ FinaleConfig.Walls = {
 	[2] = { Corner = Vector3.new(-48, 0, 164), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
 }
 
--- Penguins frozen in the zone (positions on the ground). The single one near the camp wakes when its snow is gone; the
--- colony stands inside the ice mound and wakes in the finale. Then they all waddle to the sea. Drawn by each client.
+-- Penguins frozen in the zone (positions on the ground). The single one at the foot of the wave wakes when the ice around it is
+-- gone; the colony stands deep inside and wakes in the finale. Then they all waddle to the sea. Drawn by each client.
 FinaleConfig.Penguins = {
 	[1] = {
-		{ X = -8, Z = 32, Turn = 0.4, Colony = false },
+		{ X = 10, Z = 71, Turn = 0.2, Colony = false },
 		{ X = 24, Z = 96, Turn = 0, Colony = true },
 		{ X = 18, Z = 93, Turn = 0.7, Colony = true },
 		{ X = 30, Z = 92, Turn = -0.6, Colony = true },
@@ -41,7 +44,18 @@ FinaleConfig.Penguins = {
 		{ X = 19, Z = 101, Turn = 1.1, Colony = true },
 	},
 } :: { [number]: { Penguin } }
-FinaleConfig.PenguinWakeHeight = 0.7 -- studs of snow under which the single penguin is free
+FinaleConfig.PenguinWakeShare = 0.34 -- the single penguin is free when this share of the ice around it is left
+
+FinaleConfig.Ships = {
+	[1] = {
+		Frozen = CFrame.new(-20, 35, 64) * CFrame.Angles(0, math.rad(-14), 0) * CFrame.Angles(math.rad(-17), 0, math.rad(9)),
+		Landed = CFrame.new(-22, -0.6, 42) * CFrame.Angles(0, math.rad(-32), 0) * CFrame.Angles(math.rad(-3), 0, math.rad(11)),
+		HeldLow = Vector3.new(-32, 16, 50),
+		HeldHigh = Vector3.new(-8, 36, 84),
+		FallShare = 0.45,
+		FallSeconds = 1.7,
+	},
+} :: { [number]: Ship }
 FinaleConfig.PenguinSpeed = 9 -- studs per second
 FinaleConfig.BeachPoint = Vector3.new(-6, 0, 14) -- they pass here, then spread out along the water
 FinaleConfig.SeaZ = -46 -- where they reach the water

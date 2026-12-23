@@ -9,7 +9,7 @@
 -- Pickup: every PickupTick, a drop within a player's Pickup Range (upgrade) goes into their backpack
 -- if it has room. If only part fits, the rest stays on the ground.
 --
--- Terrain fields (MeltConfig) drop chunks instead (look "Snow" or "Ice"): each player's melting adds up until it fills
+-- Ice structures (MeltConfig) drop chunks instead (look "Ice"): each player's melting adds up until it fills
 -- a chunk, and a new chunk joins one lying close by, so there are few and big ones.
 
 local Players = game:GetService("Players")
@@ -37,7 +37,7 @@ type Drop = {
 	From: Vector3,
 	CollectableAt: number,
 	ExpiresAt: number,
-	Look: string?, -- "Snow" or "Ice": a chunk from a terrain field; nil: a shard from a block
+	Look: string?, -- "Ice": a chunk from an ice structure; nil: a shard from a block
 }
 
 local ShardService = {}
@@ -134,7 +134,7 @@ local function dropChunk(zoneId: number, shardId: string, look: string, centre: 
 		ZoneId = zoneId,
 		ShardId = shardId,
 		Amount = amount,
-		-- On the ground: each client rests it on the snow it sees there.
+		-- On the ground: each client rests it on what it sees there.
 		Position = Vector3.new(centre.X + math.cos(angle) * distance, ZoneConfig.Get(zoneId).Origin.Y + 0.5, centre.Z + math.sin(angle) * distance),
 		From = centre,
 		CollectableAt = now + ShardConfig.PickupDelay,
@@ -163,6 +163,17 @@ local function onFieldMelted(player: Player, melt: IceService.FieldMelt)
 	end
 	local yield = UpgradeConfig.GetValue("MiningYield", data.Upgrades.MiningYield) * BoostService.GetMultiplier(player, "ShardYield")
 	local changed: { [Drop]: boolean } = {}
+	-- Chunks tumble out towards the player, not deep into a tunnel or under a collapse.
+	local from = melt.Position
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local away = Vector3.new(from.X - root.Position.X, 0, from.Z - root.Position.Z)
+		if away.Magnitude > MeltConfig.ChunkMaxDistance then
+			local near = root.Position + away.Unit * MeltConfig.ChunkMaxDistance
+			from = Vector3.new(near.X, from.Y, near.Z)
+		end
+	end
 	local function pay(look: string, share: number, chunkShards: number)
 		local key = `{melt.ZoneId}_{look}`
 		local total = (owed[key] or 0) + field.Shards * partySize * share * yield
@@ -170,14 +181,13 @@ local function onFieldMelted(player: Player, melt: IceService.FieldMelt)
 		if chunks > 0 then
 			local amount = math.floor(total / chunks)
 			for _ = 1, chunks do
-				changed[dropChunk(melt.ZoneId, zone.DropShard, look, melt.Position, amount)] = true
+				changed[dropChunk(melt.ZoneId, zone.DropShard, look, from, amount)] = true
 			end
 			total -= amount * chunks
 		end
 		owed[key] = total
 	end
-	pay("Snow", melt.SnowShare, MeltConfig.SnowChunkShards)
-	pay("Ice", melt.IceShare, MeltConfig.IceChunkShards)
+	pay("Ice", melt.Share, MeltConfig.IceChunkShards)
 
 	local encoded = {}
 	for drop in changed do
@@ -188,7 +198,7 @@ local function onFieldMelted(player: Player, melt: IceService.FieldMelt)
 	end
 end
 
--- Chunks lie on snow of any height, so only their flat distance counts.
+-- Chunks may lie a bit higher or lower, so only their flat distance counts.
 local function inPickupRange(drop: Drop, position: Vector3, range: number): boolean
 	if drop.Look then
 		return math.abs(drop.Position.Y - position.Y) <= MeltConfig.ChunkPickupHeight and flatDistance(drop.Position, position) <= range
