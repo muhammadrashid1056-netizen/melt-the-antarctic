@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local HudController = {}
@@ -127,7 +129,17 @@ function HudController.Start()
 	local melt = panel(gui, "MeltBar", UDim2.fromOffset(300, 54), UDim2.new(0.5, 0, 0, 12), Vector2.new(0.5, 0))
 	local meltText = label(melt, "Text", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 0), 16)
 	meltText.TextXAlignment = Enum.TextXAlignment.Center
-	local _, meltFill = bar(melt, "Bar", UDim2.new(1, 0, 0, 12), UDim2.fromOffset(0, 24), MELT_COLOR)
+	local meltBack, meltFill = bar(melt, "Bar", UDim2.new(1, 0, 0, 12), UDim2.fromOffset(0, 24), MELT_COLOR)
+	-- A gold line where the finale starts, for zones that have one.
+	local finaleMark = Instance.new("Frame")
+	finaleMark.Name = "FinaleMark"
+	finaleMark.AnchorPoint = Vector2.new(0.5, 0)
+	finaleMark.Position = UDim2.fromScale(FinaleConfig.StartAt, 0)
+	finaleMark.Size = UDim2.new(0, 3, 1, 0)
+	finaleMark.BackgroundColor3 = Color3.fromRGB(255, 205, 90)
+	finaleMark.BorderSizePixel = 0
+	finaleMark.ZIndex = 3
+	finaleMark.Parent = meltBack
 
 	-- Layout: scale with the screen's short side; in portrait there is no room
 	-- beside the stats panel, so the melt bar goes under it.
@@ -181,7 +193,11 @@ function HudController.Start()
 		local zone = ZoneConfig.Zones[currentZone]
 		local percent = if zoneFolder then zoneFolder:GetAttribute("MeltPercent") else nil
 		local value = if type(percent) == "number" then percent else 0
-		meltText.Text = `{if zone then zone.Name else "Zone"}  ·  {if zoneFolder and zoneFolder:GetAttribute("Thawed") then "thawed!" else `{Format.Percent(value)} melted`}`
+		local thawed = zoneFolder ~= nil and zoneFolder:GetAttribute("Thawed") == true
+		local finishing = zoneFolder ~= nil and zoneFolder:GetAttribute("FinaleAt") ~= nil
+		local state = if thawed then "thawed!" elseif finishing then "thawing..." else `{Format.Percent(value)} melted`
+		meltText.Text = `{if zone then zone.Name else "Zone"}  ·  {state}`
+		finaleMark.Visible = MeltConfig.Fields[currentZone] ~= nil and not thawed and not finishing
 		TweenService:Create(meltFill, BAR_TWEEN, { Size = UDim2.fromScale(math.clamp(value / 100, 0, 1), 1) }):Play()
 	end
 

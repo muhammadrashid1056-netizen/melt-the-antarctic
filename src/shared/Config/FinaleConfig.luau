@@ -41,6 +41,7 @@ FinaleConfig.Penguins = {
 		{ X = 19, Z = 101, Turn = 1.1, Colony = true },
 	},
 } :: { [number]: { Penguin } }
+FinaleConfig.PenguinWakeHeight = 0.7 -- studs of snow under which the single penguin is free
 FinaleConfig.PenguinSpeed = 9 -- studs per second
 FinaleConfig.BeachPoint = Vector3.new(-6, 0, 14) -- they pass here, then spread out along the water
 FinaleConfig.SeaZ = -46 -- where they reach the water

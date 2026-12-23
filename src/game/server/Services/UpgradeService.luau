@@ -5,7 +5,7 @@
 --   BuyUpgrade(upgradeId) -> ok, why   RemoteFunction. Buys the next level of an upgrade.
 -- Player attributes (replicated, read by the shop and HUD):
 --   Upgrade_<Id>: number   current level (0 = not bought)
---   Value_<Id>: number     current value (for example Value_BackpackSize = 70)
+--                          (its value: UpgradeConfig.GetValue; not replicated, a player's attributes are limited to 1 KB)
 -- Other services read data.Upgrades through UpgradeConfig.GetValue when they need a value
 -- (IceService: Melt Power, ShardService: Mining Yield and Pickup Range, InventoryService: Backpack Size),
 -- so a purchase only has to change the level. Move Speed and Deposit Slots are applied by their own
@@ -31,7 +31,6 @@ local function publish(player: Player, data: PlayerData)
 	for id in UpgradeConfig.Upgrades do
 		local level = data.Upgrades[id] or 0
 		player:SetAttribute("Upgrade_" .. id, level)
-		player:SetAttribute("Value_" .. id, UpgradeConfig.GetValue(id, level))
 	end
 end
 

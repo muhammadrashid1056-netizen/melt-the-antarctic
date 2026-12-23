@@ -2,7 +2,7 @@
 -- PetsWorldController: draws every player's equipped pets in the world (placeholder models; the art pass is
 -- milestone 8) and plays the hit effect. Purely visual: the server decides what pets melt (PetService).
 -- A pet is a small ball with two eyes in its species colour; Golden pets get a gold ring. Pets trot behind
--- their owner on a loose arc and bob; when the server says a pet hit a block (the PetHit event) the pet
+-- their owner on a loose arc and bob (your own fly ahead of you in first person, or you would never see them); when the server says a pet hit a block (the PetHit event) the pet
 -- lunges toward it and a thin flame line flashes to the block.
 -- Reads each Player's "Pets" folder (Species, Rarity, Golden, Slot attributes).
 
@@ -12,7 +12,11 @@ local RunService = game:GetService("RunService")
 
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 
+local CameraController = require(script.Parent.CameraController)
+
 local PetsWorldController = {}
+
+local terrainOnly = RaycastParams.new()
 
 local SHOW_DISTANCE = 220 -- studs from the camera; farther owners' pets are hidden
 local FOLLOW_SPEED = 9 -- higher is snappier
@@ -26,6 +30,8 @@ type PetView = {
 	Bob: number, -- phase so pets don't bob together
 	LungeUntil: number,
 	LungeTo: Vector3?,
+	NextLook: number, -- os.clock of the next ground check
+	Floor: number, -- lowest height over the ground here
 }
 
 local views: { [string]: PetView } = {} -- "<userId>:<petId>"
@@ -122,7 +128,7 @@ local function syncOwner(owner: Player)
 				else
 					local model, body = buildModel(species, rarity, entry:GetAttribute("Golden") == true)
 					model.Parent = container
-					views[key] = { Model = model, Body = body, Owner = owner, Slot = slot, Bob = math.random() * 6.28, LungeUntil = 0, LungeTo = nil }
+					views[key] = { Model = model, Body = body, Owner = owner, Slot = slot, Bob = math.random() * 6.28, LungeUntil = 0, LungeTo = nil, NextLook = 0, Floor = -math.huge }
 				end
 			end
 		end
@@ -184,6 +190,8 @@ local function flash(from: Vector3, to: Vector3)
 end
 
 function PetsWorldController.Start()
+	terrainOnly.FilterType = Enum.RaycastFilterType.Include
+	terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
 	container = Instance.new("Folder")
 	container.Name = "PetModels"
 	container.Parent = workspace
@@ -238,7 +246,21 @@ function PetsWorldController.Start()
 					local total = counts[view.Owner] or 1
 					local spread = (view.Slot - (total + 1) / 2) * 3.2
 					local bob = math.sin(now * 3 + view.Bob) * 0.35
-					local goal = (root.CFrame * CFrame.new(spread, 0.4 + bob, 3.8)).Position
+					local offset = CFrame.new(spread, 0.4 + bob, 3.8)
+					if view.Owner == Players.LocalPlayer and CameraController.IsFirstPerson() then
+						-- Behind you they would never be seen: they fly ahead, left and right of the crosshair.
+						local side = if view.Slot % 2 == 1 then -1 else 1
+						local row = (view.Slot - 1) // 2
+						offset = CFrame.new(side * (4.5 + row * 2), 0.4 + bob + row * 0.8, -9 - row * 2)
+					end
+					local goal = (root.CFrame * offset).Position
+					-- Never inside the snow.
+					if now >= view.NextLook then
+						view.NextLook = now + 0.15
+						local ground = workspace:Raycast(goal + Vector3.new(0, 12, 0), Vector3.new(0, -24, 0), terrainOnly)
+						view.Floor = if ground then ground.Position.Y + 1.6 else -math.huge
+					end
+					goal = Vector3.new(goal.X, math.max(goal.Y, view.Floor + bob), goal.Z)
 					if view.LungeTo and now < view.LungeUntil then
 						goal = goal:Lerp(view.LungeTo, 0.35)
 					end

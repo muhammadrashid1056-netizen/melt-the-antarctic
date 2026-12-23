@@ -301,6 +301,7 @@ function ZoneService.Reset(zoneId: number)
 	if folder then
 		folder:SetAttribute("Thawed", nil)
 		folder:SetAttribute("FinaleAt", nil)
+		folder:SetAttribute("PenguinFree", nil)
 	end
 	spawnField(zoneId)
 	print(`[ZoneService] {zoneName(zoneId)} reset`)

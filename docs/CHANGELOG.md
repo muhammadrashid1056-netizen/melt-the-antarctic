@@ -6,6 +6,14 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.21 · 2026-12-23 · Milestone 8b: Zone 1 fits together
+- **Changed:** new Zone 1 prices, because it is now played once: Blowtorch 250, Frozen Egg 120, Bicycle 300.
+- **Changed:** in a party, thawing Zone 1 pays each player about as much as playing alone.
+- **Added:** the tutorial has you free the penguin near the camp. It guards your first frozen egg.
+- **Added:** a gold mark on the melt bar shows where the finale starts.
+- **Changed:** in first person your pets fly ahead of you, so you can see them.
+- **Fixed:** owning many tools and passes could go over Roblox's limit for player data on screen.
+
 ## 0.8.20 · 2026-12-23 · Milestone 8b: thawing the shore for good
 - **Added:** a finale. At 90% the rest of Zone 1 melts by itself in about 7 seconds, and everyone in the zone shares the payout.
 - **Added:** frozen penguins: one near the camp and a colony inside the ice mound. They break free, waddle to the sea, and one follows you home as a pet.

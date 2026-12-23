@@ -16,7 +16,6 @@ local FinaleController = {}
 
 local meltHint: Vector3? = nil
 local DRAW_RANGE = 260 -- studs: further penguins are not moved
-local WAKE_HEIGHT = 0.7 -- studs of snow under which a penguin is free
 local LATE = 60 -- seconds after a finale at which a new player no longer sees the march
 
 type Walker = {
@@ -192,16 +191,8 @@ local function updatePenguins(dt: number)
 					if since > 1.2 + walker.Index * 0.45 then
 						wake(walker)
 					end
-				elseif not walker.Spec.Colony and os.clock() >= walker.NextLook then
-					walker.NextLook = os.clock() + 0.4
-					local near = (walker.Position - eye).Magnitude < DRAW_RANGE
-					local ground = if near then groundAt(walker.Position) else nil
-					if ground and ground < WAKE_HEIGHT then
-						wake(walker)
-						if (walker.Position - eye).Magnitude < 60 then
-							NotificationController.Show("You found a penguin! Its colony must be close.", 5, Color3.fromRGB(60, 140, 220))
-						end
-					end
+				elseif not walker.Spec.Colony and zoneFolder and zoneFolder:GetAttribute("PenguinFree") then
+					wake(walker)
 				end
 			else
 				local marching = since ~= nil and since > FinaleConfig.Seconds - 1 + walker.Index * 0.25
@@ -318,6 +309,13 @@ function FinaleController.Start()
 				end
 			end
 			zoneFolder:GetAttributeChangedSignal("FinaleAt"):Connect(refresh)
+			zoneFolder:GetAttributeChangedSignal("PenguinFree"):Connect(function()
+				if zoneFolder:GetAttribute("PenguinFree") == nil then
+					refresh()
+				elseif zoneFolder:GetAttribute("FinaleAt") == nil then
+					NotificationController.Show("You found a penguin! Its colony must be close.", 5, Color3.fromRGB(60, 140, 220))
+				end
+			end)
 			refresh()
 		end)
 	end

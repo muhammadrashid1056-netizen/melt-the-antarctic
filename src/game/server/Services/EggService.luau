@@ -325,7 +325,7 @@ local function buildStation(zone: ZoneConfig.Zone, folder: Folder)
 			return
 		end
 		if not ZoneAccessService.IsUnlocked(player, zone.Id) then
-			noticeRemote:FireClient(player, `{zone.Name} is locked. Find its gate to unlock it.`)
+			noticeRemote:FireClient(player, `{zone.Name} is still locked for you.`)
 			return
 		end
 		showRemote:FireClient(player, egg.Id)

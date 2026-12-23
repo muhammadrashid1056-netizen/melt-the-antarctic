@@ -2,9 +2,9 @@
 -- TutorialService: works out which tutorial step a new player is on (from saved stats, so no extra tracking), guarantees the
 -- first found egg, and logs the first-session funnel to Roblox analytics. It starts per player at OnPlayerReady, which is
 -- after Presence is Connected (CLAUDE.md), so a pre-roll ad never eats the first seconds.
---   Replicated on Player.TutorialData: Step (1 to 4; 0 = finished or skipped). Remote SkipTutorial().
+--   Replicated on Player.TutorialData: Step (1 to 5; 0 = finished or skipped). Remote SkipTutorial().
 -- Funnel (AnalyticsService onboarding funnel, one per player, logged on the server only):
---   1 Joined, 2 Melted first block, 3 Sold shards, 4 First upgrade, 5 Hatched first pet, 6 Unlocked Zone 2.
+--   1 Joined, 2 Melted first block, 3 Sold shards, 4 First upgrade, 5 Hatched first pet, 6 Cleared Zone 1.
 
 local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local TutorialConfig = require(ReplicatedStorage.Shared.Config.TutorialConfig)
 local DataService = require(script.Parent.DataService)
 local EggService = require(script.Parent.EggService)
+local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 type PlayerData = DataConfig.PlayerData
@@ -39,14 +40,19 @@ local function currentStep(data: PlayerData): number
 	if data.Stats.BlocksMelted < 1 then
 		return 1
 	end
-	if data.Stats.ShardsSold < 1 then
+	local upgraded = upgradeCount(data) >= 1
+	-- Players from before this step (or who went ahead) are not sent back to it.
+	if not data.Tutorial.PenguinFound and not upgraded and data.Stats.EggsHatched < 1 then
 		return 2
 	end
-	if upgradeCount(data) < 1 then
+	if data.Stats.ShardsSold < 1 then
 		return 3
 	end
-	if data.Stats.EggsHatched < 1 then
+	if not upgraded then
 		return 4
+	end
+	if data.Stats.EggsHatched < 1 then
+		return 5
 	end
 	return 0
 end
@@ -80,7 +86,7 @@ local function funnel(player: Player, data: PlayerData)
 		logStep(player, 5, "Hatched first pet")
 	end
 	if (data.HighestZone or 1) >= 2 then
-		logStep(player, 6, "Unlocked Zone 2")
+		logStep(player, 6, "Cleared Zone 1")
 	end
 end
 
@@ -89,11 +95,15 @@ local function tick(player: Player)
 	if not data then
 		return
 	end
+	local shore = ZoneService.GetZoneFolder(1)
+	if not data.Tutorial.PenguinFound and shore and shore:GetAttribute("PenguinFree") then
+		data.Tutorial.PenguinFound = true
+	end
 	-- The first found egg is guaranteed, so every new player gets to hatch a pet in the first minutes.
-	if not data.Tutorial.EggGiven and data.Stats.BlocksMelted >= TutorialConfig.EggAfterBlocks and data.Stats.EggsHatched < 1 then
+	if not data.Tutorial.EggGiven and (data.Tutorial.PenguinFound or data.Stats.BlocksMelted >= TutorialConfig.EggAfterBlocks) and data.Stats.EggsHatched < 1 then
 		data.Tutorial.EggGiven = true
 		if EggService.GiveEgg(player, "FrozenEgg", 1) > 0 then
-			noticeRemote:FireClient(player, "You found a frozen egg in the ice!")
+			noticeRemote:FireClient(player, if data.Tutorial.PenguinFound then "The penguin was guarding a frozen egg. It's yours!" else "You found a frozen egg in the ice!")
 		end
 	end
 	local step = currentStep(data)
@@ -115,7 +125,7 @@ end
 function TutorialService.DebugReset(player: Player)
 	local data = DataService.GetData(player)
 	if data then
-		data.Tutorial = { EggGiven = false, Skipped = false }
+		data.Tutorial = { EggGiven = false, Skipped = false, PenguinFound = false }
 	end
 	loggedSteps[player] = {}
 end

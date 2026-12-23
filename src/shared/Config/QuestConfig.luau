@@ -20,7 +20,7 @@ QuestConfig.WeeklyCount = 2
 QuestConfig.ClaimCooldown = 1 -- seconds between claim requests from one player
 
 QuestConfig.Daily = {
-	{ Id = "D_Melt", Text = "Melt ice blocks", Stat = "BlocksMelted", Target = 100, Units = 40 },
+	{ Id = "D_Melt", Text = "Melt snow and ice", Stat = "BlocksMelted", Target = 100, Units = 40 },
 	{ Id = "D_Sell", Text = "Sell shards", Stat = "ShardsSold", Target = 150, Units = 40 },
 	{ Id = "D_Earn", Text = "Earn Meltwater (minutes of income)", Stat = "MeltwaterEarned", Target = 8, InMinutes = true, Units = 50 },
 	{ Id = "D_Event", Text = "Join an event", Stat = "EventsJoined", Target = 1, Units = 60 },
@@ -28,7 +28,7 @@ QuestConfig.Daily = {
 } :: { Quest }
 
 QuestConfig.Weekly = {
-	{ Id = "W_Melt", Text = "Melt ice blocks", Stat = "BlocksMelted", Target = 1500, Units = 300 },
+	{ Id = "W_Melt", Text = "Melt snow and ice", Stat = "BlocksMelted", Target = 1500, Units = 300 },
 	{ Id = "W_Sell", Text = "Sell shards", Stat = "ShardsSold", Target = 2500, Units = 300 },
 	{ Id = "W_Earn", Text = "Earn Meltwater (minutes of income)", Stat = "MeltwaterEarned", Target = 90, InMinutes = true, Units = 400 },
 	{ Id = "W_Event", Text = "Join events", Stat = "EventsJoined", Target = 5, Units = 400 },

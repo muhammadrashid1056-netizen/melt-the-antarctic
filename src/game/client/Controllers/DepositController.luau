@@ -3,11 +3,12 @@
 --   "Place deposit n/m"  puts a deposit where you stand (n placed of m Deposit Slots)
 --   "Pick up"            removes your nearest deposit
 -- The server decides everything (position, slot limit, spacing); a refusal shows as a banner.
--- Reads the player attributes DepositsPlaced and Value_DepositSlots.
+-- Reads the player attributes DepositsPlaced and Upgrade_DepositSlots.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local NotificationController = require(script.Parent.NotificationController)
 
 local HudLayout = require(script.Parent.HudLayout)
@@ -63,7 +64,8 @@ function DepositController.Start()
 
 	local function refresh()
 		local placed = player:GetAttribute("DepositsPlaced")
-		local slots = player:GetAttribute("Value_DepositSlots")
+		local level = player:GetAttribute("Upgrade_DepositSlots")
+		local slots = UpgradeConfig.GetValue("DepositSlots", if type(level) == "number" then level else 0)
 		placed = if type(placed) == "number" then placed else 0
 		slots = if type(slots) == "number" then math.floor(slots) else 1
 		place.Text = `Place deposit {placed}/{slots}`
@@ -71,7 +73,7 @@ function DepositController.Start()
 		pickUp.Visible = placed > 0
 	end
 	player:GetAttributeChangedSignal("DepositsPlaced"):Connect(refresh)
-	player:GetAttributeChangedSignal("Value_DepositSlots"):Connect(refresh)
+	player:GetAttributeChangedSignal("Upgrade_DepositSlots"):Connect(refresh)
 	refresh()
 end
 

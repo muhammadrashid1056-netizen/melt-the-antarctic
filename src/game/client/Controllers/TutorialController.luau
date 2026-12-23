@@ -1,5 +1,5 @@
 --!strict
--- TutorialController: a small panel at the top centre for new players: the current step's text, "Step n of 4", a Skip
+-- TutorialController: a small panel at the top centre for new players: the current step's text, "Step n of 5", a Skip
 -- button, and for steps with a place to go (deposit, Thaw Station) a needle that points there with the distance in studs.
 -- The step number comes from the server (Player.TutorialData.Step; 0 = finished or skipped, panel hidden).
 -- Placeholder looks (art pass, task 14).
@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local EggOdds = require(ReplicatedStorage.Shared.Config.EggOdds)
+local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local TutorialConfig = require(ReplicatedStorage.Shared.Config.TutorialConfig)
 
 local TutorialController = {}
@@ -34,6 +35,12 @@ local function targetPosition(target: string?): Vector3?
 		return EconomyConfig.BaseDeposits[1]
 	elseif target == "Station" then
 		return EggOdds.StationPositions[1]
+	elseif target == "Penguin" then
+		for _, penguin in FinaleConfig.Penguins[1] do
+			if not penguin.Colony then
+				return Vector3.new(penguin.X, 0, penguin.Z)
+			end
+		end
 	end
 	return nil
 end

@@ -204,7 +204,7 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 - [x] **B2. Shore landscape:** beach, sea, camp, hidden ground under the snow, and the forest and glacier silhouettes in the distance.
 - [x] **B3. Sweep feel and materials:** custom snow and ice textures (custom terrain materials), richer steam and melt effects, tumbling chunks, Steam Broom and Blowtorch shapes, wet ground, cracks, thumb-friendly aiming, Low Performance version. (done 2026-12-23, with first person view and a tool in the hand; the Lighter keeps its name by the owner's wish)
 - [x] **B4. Finish and reveal:** leftover clean-up, glow hint, finale, penguins, the way to the forest opens. (done 2026-12-23)
-- [ ] **B5. Reconnect the basics for Zone 1:** pets, bicycle, eggs, tutorial, quests, melt bar, temporary prices.
+- [x] **B5. Reconnect the basics for Zone 1:** pets, bicycle, eggs, tutorial, quests, melt bar, temporary prices. (done 2026-12-23)
 
 > **STOP 2.** Play the slice (section 10). Change the feel here, while only one zone has to change. Don't start Stage C until sweeping is fun on its own.
 

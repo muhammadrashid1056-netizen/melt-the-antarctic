@@ -23,6 +23,7 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local IceService = require(script.Parent.IceService)
+local ZoneService = require(script.Parent.ZoneService)
 local InventoryService = require(script.Parent.InventoryService)
 local MonetizationService = require(script.Parent.MonetizationService)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -151,6 +152,10 @@ local function onFieldMelted(player: Player, melt: IceService.FieldMelt)
 	if not zone or not field or not data then
 		return
 	end
+	-- A zone is thawed once, so a party earns as much per player as a solo player: the payout grows with the party that
+	-- the field's HP was scaled for.
+	local live = ZoneService.GetField(melt.ZoneId)
+	local partySize = if live then 1 + math.max(live.HpTotal / field.Hp - 1, 0) / ZoneConfig.PartyHpScale else 1
 	local owed = unpaid[player]
 	if not owed then
 		owed = {}
@@ -160,7 +165,7 @@ local function onFieldMelted(player: Player, melt: IceService.FieldMelt)
 	local changed: { [Drop]: boolean } = {}
 	local function pay(look: string, share: number, chunkShards: number)
 		local key = `{melt.ZoneId}_{look}`
-		local total = (owed[key] or 0) + field.Shards * share * yield
+		local total = (owed[key] or 0) + field.Shards * partySize * share * yield
 		local chunks = math.min(math.floor(total / chunkShards), MeltConfig.MaxChunksPerHit)
 		if chunks > 0 then
 			local amount = math.floor(total / chunks)

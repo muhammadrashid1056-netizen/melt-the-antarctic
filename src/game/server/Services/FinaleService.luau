@@ -6,7 +6,7 @@
 --              beside them. Then the zone is thawed for good (until a Refreeze), the penguins leave, each player in the
 --              zone may get a penguin as a pet (once per save), and ZoneAccessService opens the next zone.
 --
--- Zone folder attributes: FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
+-- Zone folder attributes: PenguinFree (the single penguin's snow is gone; the tutorial uses it), FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
 -- Remotes, server -> client:
 --   SelfMelt(points, ice)  unreliable: steam where the zone melts by itself
 --   MeltHint(position?)    where to glow, nil for nowhere (not an attribute: the player is near the attribute size limit)
@@ -177,6 +177,19 @@ local function clearHints()
 	end
 end
 
+-- The single penguin wakes when the snow around it is gone.
+local function checkPenguin(zoneId: number, field: MeltField.MeltField)
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	if not folder or folder:GetAttribute("PenguinFree") then
+		return
+	end
+	for _, penguin in FinaleConfig.Penguins[zoneId] or {} do
+		if not penguin.Colony and field:GetHeight(Vector3.new(penguin.X, 0, penguin.Z)) < field.Low.Y + FinaleConfig.PenguinWakeHeight then
+			folder:SetAttribute("PenguinFree", true)
+		end
+	end
+end
+
 local function payParty(zoneId: number, field: MeltField.MeltField, state: State, snow: number, ice: number)
 	if snow + ice <= 0 then
 		return
@@ -203,6 +216,7 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 		return
 	end
 	folder:SetAttribute("FinaleAt", workspace:GetServerTimeNow())
+	folder:SetAttribute("PenguinFree", true)
 	if EventService.IsBusy() then
 		EventService.Cancel() -- a random event gives way
 	end
@@ -286,6 +300,7 @@ local function runZone(zoneId: number, field: MeltField.MeltField)
 			nextScan = os.clock() + FinaleConfig.ScanEvery
 			scan(field, state)
 			updateHints(zoneId, field, state)
+			checkPenguin(zoneId, field)
 		end
 	end
 end
