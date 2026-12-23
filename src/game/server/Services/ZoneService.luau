@@ -10,7 +10,9 @@
 -- field is built in Studio. IceService applies damage and updates BlocksLeft/MeltPercent.
 --
 -- A zone in MeltConfig.Fields has no blocks: it is a MeltField (terrain snow and ice, see GetField) with the same
--- folder attributes, where BlocksTotal and BlocksLeft are the field's size in block equivalents.
+-- folder attributes, where BlocksTotal and BlocksLeft are the field's size in block equivalents. Clients draw it:
+--   MeltAmounts(buffer)      server -> client: what changed (MeltPicture.PackChanges)
+--   MeltState(zoneId)        client -> server: the whole field as it is now, once at the start and after a reset
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +21,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local MeltField = require(script.Parent.Parent.MeltField)
+local Remotes = require(script.Parent.Parent.Remotes)
 
 local ZoneService = {}
 
@@ -327,12 +330,35 @@ function ZoneService.Start()
 		print(`[ZoneService] Built {zone.Name}: {#template:GetChildren()} blocks`)
 	end
 
+	local askedAt: { [Player]: { [number]: number } } = {}
+	Players.PlayerRemoving:Connect(function(player)
+		askedAt[player] = nil
+	end)
+	Remotes.Function("MeltState").OnServerInvoke = function(player: Player, zoneId: unknown)
+		local field = if type(zoneId) == "number" then fields[zoneId] else nil
+		if not field or player.Parent ~= Players then
+			return nil
+		end
+		local asked = askedAt[player] or {}
+		askedAt[player] = asked
+		if os.clock() - (asked[zoneId :: number] or -math.huge) < 1 then
+			return nil -- the client asks again
+		end
+		asked[zoneId :: number] = os.clock()
+		return field:GetState()
+	end
+	local amounts = Remotes.Event("MeltAmounts")
+
 	task.spawn(function()
+		local dt = 0
 		while true do
-			for _, field in fields do
-				field:Flush()
+			for zoneId, field in fields do
+				field:Flush(math.min(dt, 0.2))
+				for _, message in field:TakeMessages(zoneId) do
+					amounts:FireAllClients(message)
+				end
 			end
-			task.wait(1 / MeltConfig.FlushPerSecond)
+			dt = task.wait(1 / MeltConfig.UpdatesPerSecond)
 		end
 	end)
 end

@@ -20,9 +20,12 @@ CreditsConfig.Credits = {
 	{ Asset = "Free Low Poly Boat: Rowing Boat & Dock", Creator = "SpartanXGeneral", AssetId = 127438786062120 },
 	{ Asset = "Seashells", Creator = "giaxtreme", AssetId = 12271376162 },
 	{ Asset = "low poly pack of rocks", Creator = "xeroxf41", AssetId = 111515386723132 },
-	{ Asset = "Snow 3", Creator = "Ilovetexturesant", AssetId = 15418690662 },
+	{ Asset = "Snow 2022 Material", Creator = "DesignWithMarko", AssetId = 14351963193 },
+	{ Asset = "PBR Snow Ball", Creator = "Hjhdddyr", AssetId = 15593888122 },
+	{ Asset = "Flipbook Particles (Smoke) V1", Creator = "arbokcompanion0", AssetId = 15383956015 },
 	{ Asset = "Glacier 2022 Material", Creator = "DesignWithMarko", AssetId = 14358071611 },
 	{ Asset = "Cracked Ice Material", Creator = "seG1as", AssetId = 15231691279 },
+	{ Asset = "Overcast Clouds (Realistic Cloudy Skybox)", Creator = "Kasuraa3", AssetId = 111906627292355 },
 } :: { Credit }
 
 return CreditsConfig

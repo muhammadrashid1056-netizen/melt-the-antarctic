@@ -6,6 +6,41 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.26 · 2026-12-24 · Milestone 8b: overcast shore, softer melting, more steam
+- **Changed:** Zone 1 has an overcast, cloudy sky with soft grey light and soft shadows. The other zones and Aurora Night keep their own sky.
+- **Changed:** melting settles over 0.9 seconds (was 0.65), and snow changes colour in 16 small steps (was 10).
+- **Changed:** the server redraws melting snow quickly only near a player, so Roblox resends the ground less often.
+- **Changed:** more steam while melting, in a cooler shade that shows against the snow.
+
+## 0.8.25 · 2026-12-24 · Milestone 8b: melting rebuilt, no more flicker
+- **Fixed:** the flicker while snow melts. The server and your device were both drawing the same snow; now your device draws it on every frame.
+- **Changed:** melting is a soft animation that settles about 0.65 seconds after the last hit. The middle of a spot sinks fastest, so a smooth bowl forms.
+- **Changed:** snow and ice turn bluer in many small steps instead of swapping textures (this replaces the slush and cracked ice looks), and uncovered ground fades in from frosty instead of popping in.
+- **Changed:** shorter tool ranges: Lighter 7, Blowtorch 9, Solar Lens 12, Flamethrower 14, Plasma Drill 18, Lava Cannon 22 (was 10, 13, 16, 20, 25, 32). On snow and ice terrain, height hardly counts, so a sinking spot stays in reach.
+- **Changed:** steam is slightly bigger.
+- **Changed:** Zone 1 has 2,000 HP (was 2,300) and the Blowtorch costs 120 (was 160). The numbers of 0.8.24 would have made the zone take about 16 to 19 minutes.
+
+## 0.8.24 · 2026-12-24 · Milestone 8b: flat ground, weaker starting tools, lighter steam
+- **Fixed:** the ground no longer seems to bend and move next to melting snow. The slope at the edge now looks like slush, and the ground stays flat.
+- **Changed:** tool range now grows with every tool: Lighter 10, Blowtorch 13, Solar Lens 16, Flamethrower 20, Plasma Drill 25, Lava Cannon 32 (was 14, 20, 30, 18, 22, 40). This also counts in Zones 2 to 4.
+- **Changed:** each tool melts a wider patch of snow than the one before. The Lighter and Blowtorch are weaker on snow (3 and 12 HP a second, was 4 and 18), and upgrades make a spot melt at most 1.5 times faster.
+- **Changed:** to keep Zone 1 about as long, its snow and ice have 2,300 HP (was 2,740) and the Blowtorch costs 160 (was 250).
+- **Changed:** steam is smaller and more see-through, and the flame's light no longer washes out the snow.
+
+## 0.8.23 · 2026-12-24 · Milestone 8b: melt by holding, better steam and snow
+- **Changed:** one tap only melts a little. A spot melts away while you keep the tool on it: about 2 seconds with the Lighter, 1 with the Solar Lens. Tools stronger than that melt a wider patch instead of a faster one.
+- **Changed:** melting is smooth on every frame near you, not in small steps (off in Low Performance).
+- **Changed:** new steam: white, curling plumes that rise and drift, with low mist around the spot.
+- **Added:** snow glints in the sun, wind lifts thin veils of powder off it, and it lies in wind-shaped drifts (glints and powder are off in Low Performance).
+- **Fixed:** the first person camera jerked when jumping while moving, most of all when the server corrected the jump.
+- **Fixed:** melting no longer stops because the snow you aim at sinks slightly out of reach.
+
+## 0.8.22 · 2026-12-24 · Milestone 8b: smoother melting and better snow
+- **Changed:** new snow texture: soft white powder instead of the dark, streaky one.
+- **Changed:** melting is gradual. A spot sinks smoothly over 0.8 to 2.6 seconds depending on the tool, instead of dropping with each hit.
+- **Added:** the more a spot melts, the wetter, bluer and darker it looks: snow turns to slush, ice deepens and cracks. The ice blocks in Zones 2 to 4 fade smoothly and turn bluer too.
+- **Fixed:** the camera jerked at the start and end of every jump in first person.
+
 ## 0.8.21 · 2026-12-23 · Milestone 8b: Zone 1 fits together
 - **Changed:** new Zone 1 prices, because it is now played once: Blowtorch 250, Frozen Egg 120, Bicycle 300.
 - **Changed:** in a party, thawing Zone 1 pays each player about as much as playing alone.

@@ -271,6 +271,34 @@ function CameraController.Start()
 			pendingLook = Vector2.zero
 		end
 	end)
+	-- Straight after the camera script, before the arm and the aim (ToolController).
+	local lastPosition: Vector3? = nil
+	local lastVelocity = Vector3.zero
+	local trail = Vector3.zero -- how far the camera is behind the character
+	local frame = 1 / 60 -- the usual frame time: the measured one jitters, although the screen's steps are even
+	RunService:BindToRenderStep("MeltSmoothSteps", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		-- A slow frame counts in full; small differences are averaged out.
+		frame = if dt > frame * 1.6 then frame else frame + (dt - frame) * 0.05
+		local step = if dt > frame * 1.6 then dt else frame
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not firstPerson or not root or not root:IsA("BasePart") then
+			lastPosition = nil
+			return
+		end
+		local position, velocity = root.Position, root.AssemblyLinearVelocity
+		if lastPosition then
+			-- What the character's speed does not explain is a step.
+			local jolt = position - lastPosition - (velocity + lastVelocity) / 2 * step
+			trail = if jolt.Magnitude > ViewConfig.StepMax then Vector3.zero else (trail - jolt) * math.exp(-ViewConfig.StepSmoothing * dt)
+			if trail.Magnitude > ViewConfig.StepMax then
+				trail = trail.Unit * ViewConfig.StepMax
+			end
+			workspace.CurrentCamera.CFrame += trail
+		else
+			trail = Vector3.zero
+		end
+		lastPosition, lastVelocity = position, velocity
+	end)
 	-- After the camera script, which locks the mouse in first person every frame.
 	local wasFree = false
 	RunService:BindToRenderStep("MeltFreeMouse", Enum.RenderPriority.Last.Value, function()

@@ -44,6 +44,7 @@ local nextHitAt = 0
 local flame: ToolFlame.ToolFlame
 local flameEnd = Vector3.zero
 local wasUsing = false
+local wasMelting = false
 
 local terrainOnly = RaycastParams.new()
 terrainOnly.FilterType = Enum.RaycastFilterType.Include
@@ -101,7 +102,10 @@ type Aim = { Block: BasePart?, Point: Vector3?, Ice: boolean, FlameEnd: Vector3,
 
 -- What the crosshair points at: an ice block, or a spot of snow or ice, in range. If the ray lands on bare ground, snow
 -- within a step of that spot counts (ViewConfig.AssistRadius). Nothing else around the player is ever chosen.
-local function findAim(root: BasePart, range: number): Aim
+-- `keep`: the tool is already melting; the spot sinks and slides away a little, so it may then be slightly further off
+-- (within what the server allows).
+local function findAim(root: BasePart, toolRange: number, keep: boolean): Aim
+	local range = toolRange + (if keep then ToolConfig.KeepRange else 0)
 	local ray = CameraController.GetAimRay()
 	local result = workspace:Raycast(ray.Origin, ray.Direction * 500, aimParams)
 	local reachEnd = ray.Origin + ray.Direction * ((ray.Origin - root.Position).Magnitude + range)
@@ -116,7 +120,7 @@ local function findAim(root: BasePart, range: number): Aim
 		end
 		return { Ice = false, FlameEnd = reachEnd, TooFar = true }
 	end
-	if (position - root.Position).Magnitude > range then
+	if ToolConfig.GetReach(root.Position, position) > range then
 		return { Ice = false, FlameEnd = reachEnd, TooFar = isMeltable(position) }
 	end
 	if isMeltable(position) then
@@ -127,7 +131,7 @@ local function findAim(root: BasePart, range: number): Aim
 		local angle = index / 8 * math.pi * 2
 		local from = position + Vector3.new(math.cos(angle) * radius, 6, math.sin(angle) * radius)
 		local near = workspace:Raycast(from, Vector3.new(0, -7, 0), terrainOnly)
-		if near and isMeltable(near.Position) and (near.Position - root.Position).Magnitude <= range then
+		if near and isMeltable(near.Position) and ToolConfig.GetReach(root.Position, near.Position) <= range then
 			return { Point = near.Position, Ice = false, FlameEnd = position }
 		end
 	end
@@ -158,10 +162,11 @@ local function step(dt: number)
 		return
 	end
 
-	local aim = findAim(root, tool.Range)
+	local aim = findAim(root, tool.Range, wasMelting)
 	local onTarget = aim.Block ~= nil or aim.Point ~= nil
 	-- With Auto-Melt and a mouse the tool fires by itself, but only at what you point at.
 	local using = (melting or autoToggled or (auto and usingMouse() and onTarget)) and not CameraController.IsMouseFree()
+	wasMelting = using and onTarget
 	CameraController.SetAimState(onTarget, using and aim.TooFar == true)
 
 	-- The flame glides after the crosshair instead of jumping.
@@ -351,7 +356,7 @@ function ToolController.Start()
 		autoToggled = false
 	end)
 
-	RunService:BindToRenderStep("MeltTool", Enum.RenderPriority.Camera.Value + 1, step)
+	RunService:BindToRenderStep("MeltTool", Enum.RenderPriority.Camera.Value + 2, step)
 end
 
 -- For tests and other controllers.

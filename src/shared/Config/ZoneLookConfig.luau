@@ -6,6 +6,7 @@
 -- Every look is a full set of values; an event look only lists what it changes (the rest comes from the zone).
 
 export type Look = {
+	Sky: string, -- the picture behind it all: a key of ZoneLookConfig.Skies, or "Clear" for the place's own sky
 	-- Sun, sky and light
 	ClockTime: number, -- hours: sun and sky colour. 24 = midnight (blends through dusk)
 	Brightness: number,
@@ -39,41 +40,56 @@ export type Look = {
 
 local ZoneLookConfig = {}
 
+-- Sky pictures (docs/CREDITS.md). "Clear" is the Sky saved in the place's Lighting, with sun, moon and stars.
+export type SkyPictures = { Bk: string, Dn: string, Ft: string, Lf: string, Rt: string, Up: string }
+ZoneLookConfig.Skies = {
+	Overcast = {
+		Bk = "rbxassetid://90753727109261",
+		Dn = "rbxassetid://113757701846685",
+		Ft = "rbxassetid://130029644539396",
+		Lf = "rbxassetid://108849773518292",
+		Rt = "rbxassetid://91219555959413",
+		Up = "rbxassetid://72229333426832",
+	},
+} :: { [string]: SkyPictures }
+
 ZoneLookConfig.BlendSeconds = 4 -- how long the sky takes to change when you cross into another zone
 ZoneLookConfig.EventBlendSeconds = 5 -- ... and when an event's look fades in or out
 ZoneLookConfig.CheckInterval = 0.5 -- seconds between nearest-zone checks
 
 ZoneLookConfig.Looks = {
-	-- Frozen Shore: bright, clear afternoon. Crisp blue sky, soft clouds, warm sun on cool shadows.
+	-- Frozen Shore: overcast. A closed cover of grey clouds, soft cool light and soft shadows.
 	[1] = {
-		ClockTime = 15.6,
-		Brightness = 2.8,
-		Exposure = -0.1,
-		Ambient = Color3.fromRGB(110, 128, 158),
-		OutdoorAmbient = Color3.fromRGB(128, 150, 185),
-		ColorShiftTop = Color3.fromRGB(255, 236, 205),
-		ColorShiftBottom = Color3.fromRGB(140, 185, 255),
-		ShadowSoftness = 0.35,
-		StarCount = 3000,
-		AtmosphereColor = Color3.fromRGB(176, 208, 242),
-		AtmosphereDecay = Color3.fromRGB(250, 205, 185),
+		Sky = "Overcast",
+		ClockTime = 14.5,
+		Brightness = 1.8,
+		Exposure = -0.12,
+		Ambient = Color3.fromRGB(118, 130, 150),
+		OutdoorAmbient = Color3.fromRGB(140, 154, 178),
+		ColorShiftTop = Color3.fromRGB(236, 242, 250),
+		ColorShiftBottom = Color3.fromRGB(150, 180, 225),
+		ShadowSoftness = 0.8,
+		StarCount = 0,
+		AtmosphereColor = Color3.fromRGB(196, 208, 222),
+		AtmosphereDecay = Color3.fromRGB(176, 188, 204),
 		AtmosphereDensity = 0.27,
-		AtmosphereHaze = 1.7,
-		AtmosphereGlare = 0.35,
-		AtmosphereOffset = 0.3,
-		CloudCover = 0.55,
+		AtmosphereHaze = 1.2,
+		AtmosphereGlare = 0,
+		AtmosphereOffset = 0.1,
+		CloudCover = 0, -- the sky picture has the clouds
 		CloudDensity = 0.6,
-		CloudColor = Color3.fromRGB(255, 255, 255),
-		Tint = Color3.fromRGB(255, 250, 245),
-		Saturation = 0.12,
+		CloudColor = Color3.fromRGB(225, 230, 238),
+		Tint = Color3.fromRGB(250, 252, 255),
+		Saturation = 0.1,
 		Contrast = 0.15,
 		BloomIntensity = 0.35,
 		BloomThreshold = 1.4,
-		SunRaysIntensity = 0.05,
-		DofFar = 0.12,
+		SunRaysIntensity = 0,
+		DofFar = 0.08,
 	},
 	-- Frozen Forest: golden hour. Low amber sun, long soft shadows, peach haze, rosy clouds.
 	[2] = {
+		Sky = "Clear",
 		ClockTime = 17.1,
 		Brightness = 2.5,
 		Exposure = 0,
@@ -102,6 +118,7 @@ ZoneLookConfig.Looks = {
 	},
 	-- Ice Lakes: high noon, glittering and cyan. Strong sparkle, turquoise bounce light from the ice.
 	[3] = {
+		Sky = "Clear",
 		ClockTime = 12.2,
 		Brightness = 2.8,
 		Exposure = -0.3,
@@ -130,6 +147,7 @@ ZoneLookConfig.Looks = {
 	},
 	-- Glacier Fields: violet twilight. Blue shadows, rose and lilac sky, bright snow that seems to glow.
 	[4] = {
+		Sky = "Clear",
 		ClockTime = 17.7,
 		Brightness = 2.7,
 		Exposure = 0,
@@ -187,6 +205,7 @@ ZoneLookConfig.EventLooks = {
 	},
 	-- Aurora Night: deep blue night, a bright moon, thousands of stars, green and violet bounce light off the snow.
 	AuroraNight = {
+		Sky = "Clear", -- stars and moon, also over the overcast shore
 		ClockTime = 24,
 		Brightness = 1.4,
 		Exposure = 0.35,

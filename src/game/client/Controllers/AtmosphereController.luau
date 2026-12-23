@@ -12,6 +12,7 @@
 -- seconds of play average under LowFpsThreshold frames per second, and can be set by any future settings menu.
 -- Client only: lighting is local, nothing here touches the server or the game rules.
 
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,6 +48,55 @@ local function findOrCreate(className: string, name: string): Instance
 	created.Name = name
 	created.Parent = Lighting
 	return created
+end
+
+local FACES = { "Bk", "Dn", "Ft", "Lf", "Rt", "Up" }
+local clearSky: { [string]: any }? = nil -- the place's own sky
+local wantedSky = ""
+
+local function setSky(sky: Sky, name: string)
+	local face = sky :: any
+	if not clearSky then
+		local own: { [string]: any } = { Bodies = sky.CelestialBodiesShown }
+		for _, side in FACES do
+			own[side] = face["Skybox" .. side]
+		end
+		clearSky = own
+	end
+	local own = clearSky :: { [string]: any }
+	local pictures = ZoneLookConfig.Skies[name] :: any
+	for _, side in FACES do
+		face["Skybox" .. side] = (pictures or own)[side]
+	end
+	sky.CelestialBodiesShown = if pictures then false else own.Bodies
+end
+
+-- A sky picture cannot blend, so it changes halfway through the blend of everything else.
+local function changeSky(sky: Sky, name: string, seconds: number)
+	if name == wantedSky then
+		return
+	end
+	wantedSky = name
+	if seconds <= 0 then
+		setSky(sky, name)
+		return
+	end
+	task.delay(seconds / 2, function()
+		if wantedSky == name then
+			setSky(sky, name)
+		end
+	end)
+end
+
+-- Loads the pictures early, so a change never shows an empty sky.
+local function preloadSkies()
+	local pictures = {}
+	for _, sky in ZoneLookConfig.Skies do
+		for _, id in sky :: any do
+			table.insert(pictures, id)
+		end
+	end
+	ContentProvider:PreloadAsync(pictures)
 end
 
 local function applyLook(zoneId: number, instant: boolean)
@@ -91,6 +141,7 @@ local function applyLook(zoneId: number, instant: boolean)
 	}):Play()
 	if sky then
 		sky.StarCount = look.StarCount
+		changeSky(sky, look.Sky, seconds)
 	end
 end
 
@@ -191,6 +242,7 @@ function AtmosphereController.Start()
 	findOrCreate("Atmosphere", "Atmosphere")
 	currentZone = 1
 	applyLook(1, true)
+	task.spawn(preloadSkies)
 	applyPerformanceMode()
 	EventEffectsController.Start()
 

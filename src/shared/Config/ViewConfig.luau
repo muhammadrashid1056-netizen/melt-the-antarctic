@@ -8,6 +8,13 @@ ViewConfig.ThirdMinZoom = 8 -- studs; also stops an accidental zoom into first p
 ViewConfig.ThirdMaxZoom = 40
 ViewConfig.RideMinZoom = 14 -- riding always uses third person, so you can see the vehicle
 
+-- First person: physics runs on its own clock, so the character moves unevenly from frame to frame, most of all while
+-- you run and jump. A correction from the server also moves it in one frame. The camera glides at the character's speed
+-- and catches up softly instead.
+ViewConfig.StepSmoothing = 7 -- higher catches up faster
+ViewConfig.StepMax = 8 -- studs: a bigger step is a teleport, which the camera follows at once. While you jump, a server correction can
+-- throw the character back 3 to 4 studs for a single frame, so this must stay well above that
+
 -- Holding Melt on a phone: dragging that same thumb turns the camera.
 ViewConfig.TouchLookSpeed = 0.35 -- degrees per pixel
 

@@ -30,6 +30,7 @@ ToolConfig.StartingTool = "Lighter"
 
 -- Server checks on each melt hit and tool switch. Leeway covers network lag and the character moving.
 ToolConfig.RangeLeeway = 4 -- extra studs allowed beyond the tool's Range
+ToolConfig.KeepRange = 2 -- studs: once melting, the client lets the spot be this much further off (less than the leeway)
 ToolConfig.FireRateLeeway = 0.75 -- a hit may come this fraction of the normal interval after the last one
 ToolConfig.SwitchCooldown = 0.3 -- seconds between tool switches (server-checked)
 
@@ -40,7 +41,7 @@ ToolConfig.Tools = {
 		Tier = 1,
 		Damage = 0.5,
 		HitsPerSecond = 8,
-		Range = 14,
+		Range = 7, -- each tier reaches further than the last
 		Price = 0,
 		UnlockZone = 1,
 		Order = 1,
@@ -53,21 +54,21 @@ ToolConfig.Tools = {
 		Tier = 2,
 		Damage = 2,
 		HitsPerSecond = 9,
-		Range = 20,
-		Price = 250, -- Zone 1 is played once: docs/balance/shore.py
+		Range = 9,
+		Price = 120, -- Zone 1 is played once: docs/balance/sweep.py
 		UnlockZone = 1,
 		Order = 2,
 		FlameColor = Color3.fromRGB(90, 170, 255),
 		BeamWidth = 0.6,
 	},
-	-- Tier 3: a long-range focused beam. Zone 2 tool. 7.5 x 8 = 60 HP/s at level 1.
+	-- Tier 3: a focused beam. Zone 2 tool. 7.5 x 8 = 60 HP/s at level 1.
 	SolarLens = {
 		Id = "SolarLens",
 		DisplayName = "Solar Lens",
 		Tier = 3,
 		Damage = 7.5,
 		HitsPerSecond = 8,
-		Range = 30,
+		Range = 12,
 		Price = 8000,
 		UnlockZone = 2,
 		Order = 3,
@@ -82,7 +83,7 @@ ToolConfig.Tools = {
 		Tier = 4,
 		Damage = 25,
 		HitsPerSecond = 6,
-		Range = 18,
+		Range = 14,
 		Price = 150000,
 		UnlockZone = 3,
 		Order = 4,
@@ -99,7 +100,7 @@ ToolConfig.Tools = {
 		Tier = 5,
 		Damage = 260,
 		HitsPerSecond = 8,
-		Range = 22,
+		Range = 18,
 		Price = 1000000000,
 		UnlockZone = 4,
 		Order = 5,
@@ -116,7 +117,7 @@ ToolConfig.Tools = {
 		Tier = 6,
 		Damage = 350,
 		HitsPerSecond = 3,
-		Range = 40,
+		Range = 22,
 		Price = 10000000000,
 		UnlockZone = 4,
 		Order = 6,
@@ -134,6 +135,13 @@ function ToolConfig.Get(toolId: string): Tool
 	local tool = ToolConfig.Tools[toolId]
 	assert(tool, `ToolConfig: no tool {toolId}`)
 	return tool
+end
+
+-- How far a spot on snow or ice counts for Range: mostly the flat distance, so it stays in reach while it sinks.
+local FREE_HEIGHT = 5 -- studs above or below the character's middle that cost no range
+function ToolConfig.GetReach(from: Vector3, spot: Vector3): number
+	local way = spot - from
+	return Vector3.new(way.X, math.max(math.abs(way.Y) - FREE_HEIGHT, 0), way.Z).Magnitude
 end
 
 function ToolConfig.GetDamage(toolId: string, level: number): number

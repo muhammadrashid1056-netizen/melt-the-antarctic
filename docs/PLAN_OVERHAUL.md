@@ -112,7 +112,7 @@ Keep terrain for the sweepable snow (shallow and cheap). Build the glacier from 
 
 ## 5. Zone designs
 
-**1. Snowy Shore** (target 8 to 10 minutes solo). Bright afternoon, gulls, gentle waves.
+**1. Snowy Shore** (target 8 to 10 minutes solo). Overcast (was bright afternoon; owner, 2026-12-24), gulls, gentle waves.
 - Spawn on a small sandy beach with camp and deposit. The snow starts a few steps away, so sweeping begins within seconds.
 - Sweeping uncovers sand, shells, grass, driftwood and a rowing boat.
 - A **single frozen penguin** sits close to the start, to be found in the first minute.

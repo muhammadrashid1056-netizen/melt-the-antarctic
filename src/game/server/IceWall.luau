@@ -6,12 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local MeltPicture = require(ReplicatedStorage.Shared.Util.MeltPicture)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneService = require(script.Parent.Services.ZoneService)
 
 local IceWall = {}
 
 local CELL = MeltConfig.Cell
+local DRAWS_PER_SECOND = 20
 local barriers: { [number]: Part } = {}
 local versions: { [number]: number } = {} -- a new open or close stops an older melt
 
@@ -33,7 +35,7 @@ local function draw(zoneId: number, melted: number)
 					fill = 0
 				end
 				fills[x][y][z] = fill
-				materials[x][y][z] = if fill > 0 then (if left < 0.7 then MeltConfig.Surfaces.CrackedIce.Slot else MeltConfig.Surfaces.Ice.Slot) else 0
+				materials[x][y][z] = if fill > 0 then MeltPicture.GetIceSlot(left) else 0
 			end
 		end
 	end
@@ -114,7 +116,7 @@ function IceWall.Open(zoneId: number, instant: boolean)
 	end
 	task.spawn(function()
 		local seconds = FinaleConfig.Walls[zoneId].OpenSeconds
-		local steps = math.ceil(seconds / 0.15)
+		local steps = math.ceil(seconds * DRAWS_PER_SECOND)
 		for step = 1, steps do
 			if versions[zoneId] ~= version then
 				break -- closed again

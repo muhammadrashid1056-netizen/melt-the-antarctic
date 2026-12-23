@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
@@ -295,14 +296,15 @@ local function onMeltPoint(player: Player, target: unknown)
 	if not root or not root:IsA("BasePart") then
 		return
 	end
-	if (point - root.Position).Magnitude > tool.Range + ToolConfig.RangeLeeway then
+	if ToolConfig.GetReach(root.Position, point) > tool.Range + ToolConfig.RangeLeeway then
 		return
 	end
 	lastHitAt[player] = now
 
 	local brush = MeltConfig.GetBrush(toolId)
 	local damage = ToolConfig.GetDamage(toolId, toolLevel) * UpgradeConfig.GetValue("MeltPower", data.Upgrades.MeltPower) * BoostService.GetMultiplier(player, "MeltPower")
-	local removed = field:Hit(point, brush.Radius, damage * brush.Power)
+	local speedUp = math.clamp(damage / tool.Damage, 1, MeltConfig.MaxSpeedUp)
+	local removed = field:Hit(point, brush.Radius, damage * brush.Power, math.min(speedUp / (brush.MeltSeconds * tool.HitsPerSecond), 1))
 	recordField(player, zoneId, field, removed)
 	showMelt(player, point, removed.Ice > removed.Snow)
 end
@@ -403,7 +405,7 @@ function IceService.DamageField(player: Player, zoneId: number, point: Vector3, 
 	if not field or damage <= 0 or damage ~= damage or not DataService.IsReady(player) or not ZoneAccessService.IsUnlocked(player, zoneId) then
 		return false
 	end
-	return recordField(player, zoneId, field, field:Hit(point, radius, damage))
+	return recordField(player, zoneId, field, field:Hit(point, radius, damage, math.min(PetConfig.AutoMeltTick / MeltConfig.PetBrush.MeltSeconds, 1)))
 end
 
 -- Takes a share of the starting snow and ice from every column within `radius` that passes `test` (plows, grenades).

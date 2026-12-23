@@ -27,42 +27,57 @@ export type Mound = { X: number, Z: number, Radius: number, Height: number }
 export type Brush = {
 	Radius: number, -- studs around the aim point
 	Power: number, -- HP removed = the tool's damage x this (covers the old splash and pierce)
+	MeltSeconds: number, -- the least time an untouched spot takes to melt while the tool is held on it, without tool levels
+	-- and upgrades. Those shorten it, up to MaxSpeedUp times. A tool that is
+	-- stronger than that melts a wider patch instead (up to SpillReach), so one tap never clears a spot
 }
 
 local MeltConfig = {}
 
 MeltConfig.Cell = 4 -- studs: Roblox's fixed terrain cell size
 
--- Hits are collected, then written to the terrain this often, with a cap (measured on a phone in task A1).
-MeltConfig.FlushPerSecond = 10
+-- What you see follows the true amounts on a soft spring (MeltPicture): it starts gently, sinks evenly and settles.
+MeltConfig.SettleSeconds = 0.9 -- after the last hit
+MeltConfig.BlastSettleSeconds = 0.25 -- plows and grenades
+MeltConfig.UpdatesPerSecond = 20 -- amounts sent to the clients, which draw on every frame
+-- The server's own terrain, which it needs for what stands on it. Every draw makes Roblox send a big chunk again, so it is
+-- quick only for melting snow within ServerNearStuds of somebody.
+MeltConfig.ServerDrawsPerSecond = 6
+MeltConfig.ServerFarDrawsPerSecond = 1.5
+MeltConfig.ServerNearStuds = 3
 MeltConfig.ChunkCells = 8
-MeltConfig.MaxChunksPerFlush = 24
+MeltConfig.SpillReach = 1.5 -- times the brush radius
 
 -- What is left of a cell below these amounts goes at once, so no thin crumbs stay behind.
-MeltConfig.SnowSnapDepth = 0.5 -- studs
+MeltConfig.SnowSnapDepth = 0.3 -- studs
 MeltConfig.IceSnapFill = 0.2 -- share of a cell
 MeltConfig.BareHeight = 0.3 -- studs above the field's corner: terrain lower than this is ground, not something to melt
 
--- What the snow, ice and ground look like. Each entry is one of the terrain's own material slots (2 to 22 are Roblox's
--- defaults). Variant is a MaterialVariant in MaterialService, saved with the place; without it the plain material shows.
-export type Surface = { Slot: number, Base: Enum.Material, Variant: string, Color: Color3 }
-MeltConfig.Surfaces = {
-	Snow = { Slot = 40, Base = Enum.Material.Snow, Variant = "MeltSnow", Color = Color3.fromRGB(255, 255, 255) },
-	Ice = { Slot = 41, Base = Enum.Material.Glacier, Variant = "MeltIce", Color = Color3.fromRGB(150, 214, 240) },
-	CrackedIce = { Slot = 42, Base = Enum.Material.Glacier, Variant = "MeltCrackedIce", Color = Color3.fromRGB(235, 248, 255) },
-} :: { [string]: Surface }
-MeltConfig.CrackAt = 0.65 -- ice below this share of its first amount shows cracks: it is about to break off
+-- Looks. A spot gets a little bluer and darker with every step it melts, in steps too small to notice. Each step is one of
+-- the terrain's own material slots (23 to 63 are free; 2 to 22 are Roblox's defaults). Variant is a MaterialVariant in
+-- MaterialService, saved with the place; without it the plain material shows.
+export type Look = { Slot: number, Steps: number, Base: Enum.Material, Variant: string, From: Color3, To: Color3 }
+MeltConfig.SnowLook = { Slot = 39, Steps = 16, Base = Enum.Material.Snow, Variant = "MeltSnow", From = Color3.fromRGB(214, 224, 238), To = Color3.fromRGB(188, 208, 228) } :: Look
+MeltConfig.IceLook = { Slot = 55, Steps = 8, Base = Enum.Material.Glacier, Variant = "MeltIce", From = Color3.fromRGB(150, 214, 240), To = Color3.fromRGB(92, 164, 216) } :: Look
 
--- Ground that was just uncovered is dark and wet, then dries.
-MeltConfig.WetSeconds = 14
-MeltConfig.WetGround = {
-	{ Slot = 43, Base = Enum.Material.Sand, Variant = "", Color = Color3.fromRGB(170, 146, 106) },
-	{ Slot = 44, Base = Enum.Material.LeafyGrass, Variant = "", Color = Color3.fromRGB(80, 116, 58) },
-	{ Slot = 45, Base = Enum.Material.Ground, Variant = "", Color = Color3.fromRGB(86, 72, 54) },
-	{ Slot = 46, Base = Enum.Material.Rock, Variant = "", Color = Color3.fromRGB(62, 66, 76) },
-} :: { Surface }
+-- Ground that was just uncovered is frosty and fades to its own look.
+MeltConfig.FrostSteps = 4
+MeltConfig.FrostFadeSeconds = 0.8
+MeltConfig.FrostColor = Color3.fromRGB(176, 200, 222)
+MeltConfig.FrostGround = {
+	{ Slot = 23, Base = Enum.Material.Sand },
+	{ Slot = 27, Base = Enum.Material.LeafyGrass },
+	{ Slot = 31, Base = Enum.Material.Ground },
+	{ Slot = 35, Base = Enum.Material.Rock },
+} :: { { Slot: number, Base: Enum.Material } }
+
+-- Life in the snow (SnowController), and the steam's drift.
+MeltConfig.GlintsPerSecond = 26
+MeltConfig.VeilsPerSecond = 2.2
+MeltConfig.Wind = Vector3.new(1.9, 0, 0.8) -- studs per second squared
 
 -- The fields hold what the old grids held: Zone 1 was 400 blocks, 2,740 HP and 1,180 shards.
+-- It has less HP now, because the first two tools are weaker on snow (docs/balance/sweep.py).
 MeltConfig.Fields = {
 	[1] = {
 		Corner = Vector3.new(-64, 0, 16),
@@ -70,25 +85,28 @@ MeltConfig.Fields = {
 		CellsY = 5,
 		CellsZ = 32,
 		SnowMinDepth = 2.5,
-		SnowMaxDepth = 6,
+		SnowMaxDepth = 6.8,
 		EdgeCells = 3,
 		Mounds = { { X = 22, Z = 20, Radius = 4, Height = 4.2 } },
-		Hp = 2740,
+		Hp = 2000,
 		IceHpShare = 0.4,
 		Shards = 1180,
 		Blocks = 400,
 	},
 } :: { [number]: Field }
 
+-- Each tool reaches further and melts a wider patch than the one before. The first two are weaker on snow than their
+-- damage says (Power): 3 and 12 HP a second.
+MeltConfig.MaxSpeedUp = 1.5
 MeltConfig.Brushes = {
-	Lighter = { Radius = 7, Power = 1 },
-	Blowtorch = { Radius = 6, Power = 1 },
-	SolarLens = { Radius = 6, Power = 1 },
-	Flamethrower = { Radius = 10, Power = 3.5 },
-	PlasmaDrill = { Radius = 8, Power = 2.5 },
-	LavaCannon = { Radius = 16, Power = 8 },
+	Lighter = { Radius = 4.5, Power = 0.75, MeltSeconds = 2 },
+	Blowtorch = { Radius = 6.5, Power = 2 / 3, MeltSeconds = 1.1 },
+	SolarLens = { Radius = 7.5, Power = 1, MeltSeconds = 1 },
+	Flamethrower = { Radius = 9, Power = 3.5, MeltSeconds = 0.9 },
+	PlasmaDrill = { Radius = 11, Power = 2.5, MeltSeconds = 0.8 },
+	LavaCannon = { Radius = 14, Power = 8, MeltSeconds = 1 },
 } :: { [string]: Brush }
-MeltConfig.PetBrush = { Radius = 5, Power = 1 } :: Brush
+MeltConfig.PetBrush = { Radius = 5, Power = 1, MeltSeconds = 2 } :: Brush
 
 -- Chunks: what melting drops. Shards add up per player until they fill a chunk, so there are few and big ones.
 MeltConfig.SnowChunkShards = 2

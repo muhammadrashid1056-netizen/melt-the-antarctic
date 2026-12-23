@@ -71,8 +71,8 @@ local function build()
 
 	local light = Instance.new("PointLight")
 	light.Enabled = false
-	light.Range = 14
-	light.Brightness = 1.6
+	light.Range = 9
+	light.Brightness = 0.5
 	light.Shadows = false
 	light.Parent = target
 
