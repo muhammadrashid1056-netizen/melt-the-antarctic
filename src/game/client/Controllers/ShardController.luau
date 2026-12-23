@@ -24,11 +24,14 @@ local BOB_HEIGHT = 0.3
 local SPIN_SPEED = 2 -- radians per second
 local SHARD_SIZE = 0.9
 local CHUNK_SIZE = 1.1 -- studs, for a chunk of 1 shard; grows with the cube root of the amount
-local CHUNK_MAX_SIZE = 3.2
+local CHUNK_MAX_SIZE = 3
+local CHUNK_HEIGHT = 1.35 -- a chunk is this much taller than its size
+local CHUNK_RISE = 0.5 -- its middle above the ground, times its size: the foot sits in the snow
 local GROUND_CHECK = 0.4 -- seconds between checks of the snow under a chunk
 
 type Visual = {
 	Part: BasePart,
+	Shape: Vector3, -- its size in studs at Size 1
 	From: Vector3,
 	Landing: Vector3,
 	State: "Pop" | "Idle" | "Fly",
@@ -57,38 +60,59 @@ local function lowPerformance(): boolean
 end
 
 -- The top of the snow at a chunk's spot, or its own ground position when bare.
-local function restingPlace(position: Vector3, groundY: number): Vector3
+-- `rise`: how far its middle lies above the ground.
+local function restingPlace(position: Vector3, groundY: number, rise: number): Vector3
 	local hit = workspace:Raycast(Vector3.new(position.X, groundY + 5, position.Z), Vector3.new(0, -8, 0), terrainOnly)
-	return Vector3.new(position.X, if hit then hit.Position.Y + 0.5 else groundY, position.Z)
+	return Vector3.new(position.X, if hit then hit.Position.Y + rise else groundY, position.Z)
 end
 
 local function sizeOf(look: string?, amount: number): number
 	return if look then math.min(CHUNK_SIZE * math.max(amount, 1) ^ (1 / 3), CHUNK_MAX_SIZE) else SHARD_SIZE
 end
 
--- An ice chunk is a pointed crystal, a zone's shard a small cube.
-local function shapeOf(look: string?, size: number): Vector3
-	return if look then IceShardModel.GetSize(size * 1.9, 0.42) else Vector3.one * size
-end
-
-local function makePart(shardId: string, look: string?, size: number): BasePart
+local function makePart(shardId: string, look: string?, size: number): (BasePart, Vector3, CFrame)
 	local shard = ShardConfig.Shards[shardId]
-	local part: BasePart = if look == "Ice" then IceShardModel.new(math.random(1, IceShardModel.Kinds)) else Instance.new("Part")
-	part.Name = "Shard"
-	part.Size = shapeOf(look, size)
-	part.Color = if shard then shard.Color else Color3.new(1, 1, 1)
-	part.Material = Enum.Material.Glass
-	part.Transparency = 0.15
+	local part: BasePart, shape: Vector3, turn: CFrame
 	if look == "Ice" then
-		part.Color = Color3.fromRGB(196, 238, 255)
+		part, shape, turn = IceShardModel.newCluster(math.random(1, IceShardModel.ClusterKinds))
+		shape *= CHUNK_HEIGHT
+		turn = CFrame.Angles(0, math.random() * 6, 0) * CFrame.Angles((math.random() - 0.5) * 0.5, 0, (math.random() - 0.5) * 0.5) * turn
+		if not lowPerformance() then
+			local sparkle = Instance.new("ParticleEmitter")
+			sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparkle.Color = ColorSequence.new(Color3.fromRGB(225, 246, 255))
+			sparkle.LightEmission = 1
+			sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 0) })
+			sparkle.Lifetime = NumberRange.new(0.6, 1)
+			sparkle.Rate = 1.5
+			sparkle.Speed = NumberRange.new(0.2, 0.6)
+			sparkle.Parent = part
+			-- A small light just above it, so it stands out inside a dark tunnel.
+			local above = Instance.new("Attachment")
+			above.Position = turn:VectorToObjectSpace(Vector3.new(0, 3, 0))
+			above.Parent = part
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(130, 215, 255)
+			light.Range = 10
+			light.Brightness = 2
+			light.Shadows = false
+			light.Parent = above
+		end
+	else
+		part, shape, turn = Instance.new("Part"), Vector3.one, CFrame.identity
+		part.Color = if shard then shard.Color else Color3.new(1, 1, 1)
+		part.Material = Enum.Material.Glass
+		part.Transparency = 0.15
 	end
+	part.Name = "Shard"
+	part.Size = shape * size
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Parent = folder
-	return part
+	return part, shape, turn
 end
 
 local function onDropped(encoded: { { any } })
@@ -102,15 +126,17 @@ local function onDropped(encoded: { { any } })
 			-- The same chunk grew.
 			if existing.State ~= "Fly" then
 				existing.Size = size
-				existing.Part.Size = shapeOf(look, size)
+				existing.Part.Size = existing.Shape * size
 			end
 		else
 			local landing = Vector3.new(entry[4] :: number, entry[5] :: number, entry[6] :: number)
 			local from = Vector3.new(entry[7] :: number, entry[8] :: number, entry[9] :: number)
+			local part, shape, turn = makePart(shardId, look, size)
 			visuals[id] = {
-				Part = makePart(shardId, look, size),
+				Part = part,
+				Shape = shape,
 				From = from,
-				Landing = if look then restingPlace(landing, landing.Y) else landing,
+				Landing = if look then restingPlace(landing, landing.Y, size * CHUNK_RISE) else landing,
 				State = "Pop",
 				StartedAt = now,
 				FlyFrom = nil,
@@ -120,7 +146,7 @@ local function onDropped(encoded: { { any } })
 				Look = look,
 				GroundY = landing.Y,
 				NextCheck = now + GROUND_CHECK,
-				Turn = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6),
+				Turn = turn,
 				Axis = Vector3.new(math.random() - 0.5, 0.3, math.random() - 0.5).Unit,
 			}
 		end
@@ -185,7 +211,7 @@ local function update()
 		elseif visual.State == "Idle" then
 			if visual.Look and now >= visual.NextCheck then
 				visual.NextCheck = now + GROUND_CHECK
-				visual.Landing = restingPlace(visual.Landing, visual.GroundY)
+				visual.Landing = restingPlace(visual.Landing, visual.GroundY, visual.Size * CHUNK_RISE)
 				visual.Part.CFrame = CFrame.new(visual.Landing) * visual.Turn
 			end
 			if not simple and not visual.Look then
@@ -203,7 +229,7 @@ local function update()
 				-- Ease in, so shards speed up as they reach the player.
 				local eased = t * t
 				visual.Part.CFrame = CFrame.new((visual.FlyFrom :: Vector3):Lerp(destination, eased))
-				visual.Part.Size = shapeOf(visual.Look, visual.Size) * (1 - eased * 0.6)
+				visual.Part.Size = visual.Shape * visual.Size * (1 - eased * 0.6)
 			end
 		end
 	end

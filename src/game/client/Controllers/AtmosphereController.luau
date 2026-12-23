@@ -88,15 +88,17 @@ local function changeSky(sky: Sky, name: string, seconds: number)
 	end)
 end
 
--- Loads the pictures early, so a change never shows an empty sky.
+-- Loads the pictures the zones use early, so a change never shows an empty sky.
 local function preloadSkies()
 	local pictures = {}
-	for _, sky in ZoneLookConfig.Skies do
-		for _, id in sky :: any do
+	for _, look in ZoneLookConfig.Looks do
+		for _, id in (ZoneLookConfig.Skies[look.Sky] or {}) :: any do
 			table.insert(pictures, id)
 		end
 	end
-	ContentProvider:PreloadAsync(pictures)
+	if #pictures > 0 then
+		ContentProvider:PreloadAsync(pictures)
+	end
 end
 
 local function applyLook(zoneId: number, instant: boolean)

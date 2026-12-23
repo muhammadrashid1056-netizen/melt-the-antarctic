@@ -6,6 +6,13 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.30 · 2026-12-24 · Milestone 8b: the shore becomes a glacier bay
+- **Added:** ice cliffs with frozen waterfalls and snowy ledges close both sides of Zone 1, from the sea to the forest. You can't climb or walk out.
+- **Changed:** the beach fades from snow to frosted sand to wet sand at the water, instead of a hard edge.
+- **Changed:** Zone 1's sky and light: a low warm sun breaks through rosy storm clouds, with long blue shadows. It replaces the flat grey sky.
+- **Changed:** ice chunks are upright crystal clusters with facets, a sparkle and a soft light. Flying splinters have new shapes too.
+- **Changed:** fewer, better-placed igloos, snowmen and snow piles. The rest are kept in ServerStorage.OldDetail.
+
 ## 0.8.29 · 2026-12-24 · Milestone 8b: clearer ice, a wider wave, real ice shards
 - **Changed:** the wave is one and a half times as wide.
 - **Changed:** the ice looks clear and lit from inside. You can see the frozen penguins as dark shapes in it.
