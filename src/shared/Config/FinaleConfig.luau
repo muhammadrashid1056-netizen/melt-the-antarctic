@@ -35,7 +35,7 @@ FinaleConfig.Walls = {
 -- gone; the colony stands deep inside and wakes in the finale. Then they all waddle to the sea. Drawn by each client.
 FinaleConfig.Penguins = {
 	[1] = {
-		{ X = 10, Z = 71, Turn = 0.2, Colony = false },
+		{ X = 10, Z = 77, Turn = 0.2, Colony = false },
 		{ X = 24, Z = 96, Turn = 0, Colony = true },
 		{ X = 18, Z = 93, Turn = 0.7, Colony = true },
 		{ X = 30, Z = 92, Turn = -0.6, Colony = true },
@@ -56,6 +56,25 @@ FinaleConfig.Ships = {
 		FallSeconds = 1.7,
 	},
 } :: { [number]: Ship }
+-- Moments (FinaleMomentsController): what players see and feel on the way to the end. Effects only.
+export type Moment = { Percent: number, Text: string }
+FinaleConfig.Moments = {
+	[1] = {
+		{ Percent = 25, Text = "The wave is groaning..." },
+		{ Percent = 50, Text = "Halfway! The wave is breaking apart." },
+		{ Percent = 75, Text = "Almost there. The wave can barely stand!" },
+	},
+} :: { [number]: { Moment } }
+FinaleConfig.MomentShards = 9 -- places along the crest where crystals rain down
+
+-- The surge: the melted wave finally crashes, over the beach and into the sea.
+export type Surge = { FromX: number, ToX: number, FromZ: number, ToZ: number, Starts: number, Seconds: number, Height: number }
+FinaleConfig.Surges = {
+	[1] = { FromX = -88, ToX = 88, FromZ = 72, ToZ = -52, Starts = 5.6, Seconds = 4.5, Height = 9 }, -- Starts: seconds into the finale
+} :: { [number]: Surge }
+FinaleConfig.CardSeconds = 9 -- the result card at the end
+FinaleConfig.BannerWait = 3 -- seconds after the thaw before the banners, so they don't cover the surge
+
 FinaleConfig.PenguinSpeed = 9 -- studs per second
 FinaleConfig.BeachPoint = Vector3.new(-6, 0, 14) -- they pass here, then spread out along the water
 FinaleConfig.SeaZ = -46 -- where they reach the water

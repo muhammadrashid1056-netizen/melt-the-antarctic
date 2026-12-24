@@ -176,6 +176,24 @@ ZoneLookConfig.Looks = {
 	},
 } :: { [number]: Look }
 
+-- Thawed looks: only what changes once a terrain zone is thawed. Events still go over them.
+ZoneLookConfig.ThawedLooks = {
+	-- Frozen Shore: the storm is over. Wide blue sky, a warm sun, clear air.
+	[1] = {
+		ClockTime = 16.2,
+		Brightness = 2.9,
+		OutdoorAmbient = Color3.fromRGB(128, 146, 186),
+		AtmosphereColor = Color3.fromRGB(200, 220, 242),
+		AtmosphereDecay = Color3.fromRGB(255, 200, 150),
+		AtmosphereDensity = 0.24,
+		AtmosphereHaze = 1.1,
+		CloudCover = 0.42,
+		CloudDensity = 0.45,
+		CloudColor = Color3.fromRGB(255, 232, 218),
+		SunRaysIntensity = 0.16,
+	},
+} :: { [number]: { [string]: any } }
+
 -- Event looks: only what changes. The key is the EventConfig event id. They apply to players in the event's zone.
 ZoneLookConfig.EventLooks = {
 	-- Blizzard: a white-out. Thick grey-white air, flat light, heavy clouds, almost no colour.
@@ -234,18 +252,22 @@ ZoneLookConfig.EventLooks = {
 	},
 } :: { [string]: { [string]: any } }
 
--- A zone look with an event look laid over it.
-function ZoneLookConfig.Resolve(zoneId: number, eventId: string?): Look
+-- A zone look with its thawed look, then an event look laid over it.
+function ZoneLookConfig.Resolve(zoneId: number, eventId: string?, thawed: boolean?): Look
 	local base = ZoneLookConfig.Looks[zoneId] or ZoneLookConfig.Looks[1]
 	local overlay = if eventId then ZoneLookConfig.EventLooks[eventId] else nil
-	if not overlay then
+	local after = if thawed then ZoneLookConfig.ThawedLooks[zoneId] else nil
+	if not overlay and not after then
 		return base
 	end
 	local merged: { [string]: any } = {}
 	for key, value in base :: any do
 		merged[key] = value
 	end
-	for key, value in overlay do
+	for key, value in after or {} do
+		merged[key] = value
+	end
+	for key, value in overlay or {} do
 		merged[key] = value
 	end
 	return merged :: any

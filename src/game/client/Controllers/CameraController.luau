@@ -29,6 +29,8 @@ local dot: Frame
 local closer: TextLabel
 local hint: TextLabel
 local pulse = 0
+local shake = 0 -- studs, fades out
+local shakeFade = 1
 
 local function usingMouse(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
@@ -104,6 +106,14 @@ end
 
 function CameraController.Pulse()
 	pulse = 1
+end
+
+-- Shakes the view by up to `studs`, fading over `seconds`. Off for players who asked their device for less motion.
+function CameraController.Shake(studs: number, seconds: number)
+	if game:GetService("GuiService").ReducedMotionEnabled or studs < shake then
+		return
+	end
+	shake, shakeFade = studs, studs / math.max(seconds, 0.1)
 end
 
 local function buildGui()
@@ -298,6 +308,15 @@ function CameraController.Start()
 			trail = Vector3.zero
 		end
 		lastPosition, lastVelocity = position, velocity
+	end)
+	-- Only moves the camera, never turns it: the camera script would keep a turn.
+	RunService:BindToRenderStep("MeltShake", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		if shake > 0 then
+			local t = os.clock() * 34
+			local camera = workspace.CurrentCamera
+			camera.CFrame *= CFrame.new(math.noise(t, 1.5) * shake, math.noise(t, 7.5) * shake, 0)
+			shake = math.max(shake - shakeFade * dt, 0)
+		end
 	end)
 	-- After the camera script, which locks the mouse in first person every frame.
 	local wasFree = false

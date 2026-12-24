@@ -2,7 +2,7 @@
 -- TutorialService: works out which tutorial step a new player is on (from saved stats, so no extra tracking), guarantees the
 -- first found egg, and logs the first-session funnel to Roblox analytics. It starts per player at OnPlayerReady, which is
 -- after Presence is Connected (CLAUDE.md), so a pre-roll ad never eats the first seconds.
---   Replicated on Player.TutorialData: Step (1 to 5; 0 = finished or skipped). Remote SkipTutorial().
+--   Replicated on Player.TutorialData: Step (1 to 7; 0 = finished or skipped). Remote SkipTutorial().
 -- Funnel (AnalyticsService onboarding funnel, one per player, logged on the server only):
 --   1 Joined, 2 Melted first block, 3 Sold shards, 4 First upgrade, 5 Hatched first pet, 6 Cleared Zone 1.
 
@@ -54,6 +54,10 @@ local function currentStep(data: PlayerData): number
 	if data.Stats.EggsHatched < 1 then
 		return 5
 	end
+	-- The last two are goals for the rest of the first zone.
+	if (data.HighestZone or 1) < 2 then
+		return if data.Tutorial.ShipDown then 7 else 6
+	end
 	return 0
 end
 
@@ -99,6 +103,9 @@ local function tick(player: Player)
 	if not data.Tutorial.PenguinFound and shore and shore:GetAttribute("PenguinFree") then
 		data.Tutorial.PenguinFound = true
 	end
+	if not data.Tutorial.ShipDown and shore and shore:GetAttribute("ShipFallAt") then
+		data.Tutorial.ShipDown = true
+	end
 	-- The first found egg is guaranteed, so every new player gets to hatch a pet in the first minutes.
 	if not data.Tutorial.EggGiven and (data.Tutorial.PenguinFound or data.Stats.BlocksMelted >= TutorialConfig.EggAfterBlocks) and data.Stats.EggsHatched < 1 then
 		data.Tutorial.EggGiven = true
@@ -125,7 +132,7 @@ end
 function TutorialService.DebugReset(player: Player)
 	local data = DataService.GetData(player)
 	if data then
-		data.Tutorial = { EggGiven = false, Skipped = false, PenguinFound = false }
+		data.Tutorial = { EggGiven = false, Skipped = false, PenguinFound = false, ShipDown = false }
 	end
 	loggedSteps[player] = {}
 end

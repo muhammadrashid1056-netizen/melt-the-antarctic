@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
+local CameraController = require(script.Parent.CameraController)
 local IceBreakController = require(script.Parent.IceBreakController)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local SoundController = require(script.Parent.SoundController)
@@ -44,6 +45,8 @@ local function watch(zoneId: number, spec: FinaleConfig.Ship, zoneFolder: Instan
 			MeltEffectsController.Burst(Vector3.new(spot.X, 1.5, spot.Z))
 			IceBreakController.Shatter(Vector3.new(spot.X, 3, spot.Z), 4)
 		end
+		local far = (workspace.CurrentCamera.CFrame.Position - middle).Magnitude
+		CameraController.Shake(1.6 * math.clamp(1.3 - far / 140, 0, 1), 0.9)
 		SoundController.Play("Blast")
 	end
 

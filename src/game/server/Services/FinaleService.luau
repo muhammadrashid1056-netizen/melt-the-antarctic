@@ -9,6 +9,7 @@
 -- Zone folder attributes: PenguinFree (the single penguin's ice is gone; the tutorial uses it), FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
 -- Remotes, server -> client:
 --   SelfMelt(points, ice)  unreliable: steam where the zone melts by itself
+--   ZoneResult(zoneId, seconds, share, players)  the result card: time taken, and the player's share of the broken ice (0 to 1)
 --   MeltHint(position?)    where to glow, nil for nowhere (not an attribute: the player is near the attribute size limit)
 
 local Players = game:GetService("Players")
@@ -37,6 +38,8 @@ type State = {
 	Draining: { [number]: number }, -- leftover columns and how much of each has gone (0 to 1)
 	LastPlayer: Player?,
 	LastPosition: Vector3?,
+	StartedAt: number?, -- os.clock of the first hit on the whole structure
+	Broken: { [Player]: number }, -- share of the structure each player broke
 }
 
 local states: { [number]: State } = {}
@@ -46,10 +49,11 @@ local selfMelt: UnreliableRemoteEvent
 local hintRemote: RemoteEvent
 local announceRemote: RemoteEvent
 local noticeRemote: RemoteEvent
+local resultRemote: RemoteEvent
 local random = Random.new()
 
 local function newState(): State
-	return { LastHp = -1, Patches = {}, Draining = {} }
+	return { LastHp = -1, Patches = {}, Draining = {}, Broken = {} }
 end
 
 local function showSteam(points: { Vector3 })
@@ -110,6 +114,8 @@ local function scan(field: MeltField.MeltField, state: State)
 	state.Patches = field:GetPatches()
 	if field.HpLeft >= field.HpTotal then
 		table.clear(state.Draining)
+		table.clear(state.Broken)
+		state.StartedAt = nil
 		return
 	end
 	for _, patch in state.Patches do
@@ -215,6 +221,9 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	if not folder then
 		return
 	end
+	-- Before the finale's own melting is shared out.
+	local took = os.clock() - (state.StartedAt or os.clock())
+	local shares = table.clone(state.Broken)
 	folder:SetAttribute("FinaleAt", workspace:GetServerTimeNow())
 	FrozenShip.Fall(zoneId)
 	folder:SetAttribute("PenguinFree", true)
@@ -222,7 +231,7 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 		EventService.Cancel() -- a random event gives way
 	end
 	clearHints()
-	announceRemote:FireAllClients(`{zone.Name} is thawing!`, FinaleConfig.Seconds, "Celebrate")
+	announceRemote:FireAllClients(`{zone.Name} is thawing!`, 4, "Celebrate")
 
 	-- When the wave reaches each column.
 	local centre = state.LastPosition or (field.Low + field.High) / 2
@@ -266,10 +275,20 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	payParty(zoneId, field, state, hp)
 
 	ZoneService.SetThawed(zoneId)
-	local nextZone = ZoneConfig.Zones[zoneId + 1]
-	announceRemote:FireAllClients(if nextZone then `{zone.Name} is thawed! The way to {nextZone.Name} is open.` else `{zone.Name} is thawed!`, 7, "Celebrate")
 	ZoneAccessService.OnZoneThawed(zoneId)
-
+	local total, helpers = 0, 0
+	for player, share in shares do
+		total += share
+		helpers += if player.Parent == Players then 1 else 0
+	end
+	for player, share in shares do
+		if player.Parent == Players then
+			resultRemote:FireClient(player, zoneId, took, share / math.max(total, 0.0001), helpers)
+		end
+	end
+	local nextZone = ZoneConfig.Zones[zoneId + 1]
+	task.wait(FinaleConfig.BannerWait) -- the surge runs over the beach: keep the view free
+	announceRemote:FireAllClients(if nextZone then `{zone.Name} is thawed! The way to {nextZone.Name} is open.` else `{zone.Name} is thawed!`, 5, "Celebrate")
 	local creatures = EventConfig.CreatureZones[zoneId]
 	if creatures then
 		for _, player in EventHelpers.PlayersInZone(zoneId) do
@@ -312,11 +331,14 @@ function FinaleService.Start()
 	hintRemote = Remotes.Event("MeltHint")
 	announceRemote = Remotes.Event("Announce")
 	noticeRemote = Remotes.Event("Notice")
+	resultRemote = Remotes.Event("ZoneResult")
 
 	IceService.OnFieldMelted(function(player, melt)
 		local state = states[melt.ZoneId]
 		if state then
 			state.LastPlayer, state.LastPosition = player, melt.Position
+			state.StartedAt = state.StartedAt or os.clock()
+			state.Broken[player] = (state.Broken[player] or 0) + melt.Share
 		end
 	end)
 	local DataService = require(script.Parent.DataService)

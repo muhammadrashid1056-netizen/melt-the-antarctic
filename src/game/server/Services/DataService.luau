@@ -10,6 +10,7 @@
 --   services only get the player through OnPlayerReady, once the data is loaded AND
 --   player.Presence is Connected.
 -- * In Studio without "Enable Studio Access to API Services", players get a fresh, unsaved profile.
+--   The same happens in Studio when Workspace has the attribute TestNewPlayer = true: a new player's test, real saves untouched.
 --
 -- Other services change the table returned by GetData directly; it is saved as it is.
 
@@ -383,7 +384,9 @@ function DataService.Start()
 		end
 		return dataStore
 	end)
-	if ok then
+	if IS_STUDIO and workspace:GetAttribute("TestNewPlayer") == true then
+		log("TestNewPlayer is on: everyone starts as a new player and nothing is loaded or saved")
+	elseif ok then
 		store = result
 	elseif IS_STUDIO then
 		warn(

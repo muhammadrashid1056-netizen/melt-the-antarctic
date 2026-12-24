@@ -1,6 +1,6 @@
 --!strict
--- TutorialController: a small panel at the top centre for new players: the current step's text, "Step n of 5", a Skip
--- button, and for steps with a place to go (deposit, Thaw Station) a needle that points there with the distance in studs.
+-- TutorialController: a small panel at the top centre for new players: the current step's text, "Step n of 7", a Skip
+-- button, and for steps with a place to go (deposit, Thaw Station, ship) a needle that points there with the distance in studs.
 -- The step number comes from the server (Player.TutorialData.Step; 0 = finished or skipped, panel hidden).
 -- Placeholder looks (art pass, task 14).
 
@@ -30,11 +30,31 @@ local function round(parent: Instance, radius: number)
 	make("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
 
+-- Makes the Shop button throb while the player should press it.
+local function pulseShop(on: boolean)
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local button = gui and gui:FindFirstChild("OpenShop", true)
+	if not button then
+		return
+	end
+	local scale = button:FindFirstChild("TutorialPulse") :: UIScale?
+	if on then
+		if not scale then
+			scale = make("UIScale", { Name = "TutorialPulse" }, button)
+		end
+		(scale :: UIScale).Scale = 1.07 + math.sin(os.clock() * 6) * 0.07
+	elseif scale then
+		scale:Destroy()
+	end
+end
+
 local function targetPosition(target: string?): Vector3?
 	if target == "Deposit" then
 		return EconomyConfig.BaseDeposits[1]
 	elseif target == "Station" then
 		return EggOdds.StationPositions[1]
+	elseif target == "Ship" then
+		return FinaleConfig.Ships[1].Frozen.Position
 	elseif target == "Penguin" then
 		for _, penguin in FinaleConfig.Penguins[1] do
 			if not penguin.Colony then
@@ -146,17 +166,27 @@ function TutorialController.Start()
 		TextSize = 11,
 	}, needleHolder)
 
+	local pulsing = false
 	RunService.RenderStepped:Connect(function()
 		local step = data:GetAttribute("Step")
 		local info = if type(step) == "number" then TutorialConfig.Steps[step] else nil
+		local water = player:GetAttribute("Meltwater")
+		local saving = if info and type(water) == "number" and water < TutorialConfig.CheapestUpgrade then info.Saving else nil
+		local wanted = info ~= nil and info.Id == "Upgrade" and saving == nil
+		if wanted or pulsing then
+			pulsing = wanted
+			pulseShop(wanted)
+		end
 		if not info then
 			panel.Visible = false
 			return
 		end
 		panel.Visible = true
 		stepLabel.Text = `TUTORIAL  ·  STEP {step} OF {#TutorialConfig.Steps}`
-		text.Text = info.Text
-		local target = targetPosition(info.Target)
+		local count, capacity = player:GetAttribute("BackpackCount"), player:GetAttribute("BackpackCapacity")
+		local full = type(count) == "number" and type(capacity) == "number" and capacity > 0 and count >= capacity
+		text.Text = if full then TutorialConfig.FullText elseif saving then string.format(saving, math.floor(water :: number)) else info.Text
+		local target = targetPosition(if full then "Deposit" else info.Target)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local camera = workspace.CurrentCamera

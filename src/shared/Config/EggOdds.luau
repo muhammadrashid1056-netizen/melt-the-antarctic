@@ -38,7 +38,7 @@ EggOdds.Eggs = {
 		Id = "FrozenEgg",
 		DisplayName = "Frozen Egg",
 		Zone = 1,
-		Price = 120, -- Zone 1 is played once: docs/balance/shore.py
+		Price = 200, -- Zone 1 is played once: docs/balance/wave.py
 		FindChance = 0.01,
 		Outcomes = {
 			{ Species = "SnowOwl", Rarity = 1, Weight = 40 },

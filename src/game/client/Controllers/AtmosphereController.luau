@@ -35,6 +35,12 @@ local currentZone = 0
 local currentEvent: string? = nil -- an event whose look is laid over the zone's
 local eventState: Folder? = nil
 
+local function isThawed(zoneId: number): boolean
+	local zones = workspace:FindFirstChild("Zones")
+	local folder = zones and zones:FindFirstChild(`Zone{zoneId}`)
+	return folder ~= nil and folder:GetAttribute("Thawed") == true
+end
+
 local function lowPerformance(): boolean
 	return player:GetAttribute("LowPerformance") == true
 end
@@ -102,7 +108,7 @@ local function preloadSkies()
 end
 
 local function applyLook(zoneId: number, instant: boolean)
-	local look = ZoneLookConfig.Resolve(zoneId, currentEvent)
+	local look = ZoneLookConfig.Resolve(zoneId, currentEvent, isThawed(zoneId))
 	local atmosphere = findOrCreate("Atmosphere", "Atmosphere") :: Atmosphere
 	local bloom = findOrCreate("BloomEffect", "Bloom") :: BloomEffect
 	local correction = findOrCreate("ColorCorrectionEffect", "ColorCorrection") :: ColorCorrectionEffect
@@ -255,6 +261,19 @@ function AtmosphereController.Start()
 	refreshEvent()
 
 	player:GetAttributeChangedSignal("LowPerformance"):Connect(applyPerformanceMode)
+	for zoneId in ZoneLookConfig.ThawedLooks do
+		task.spawn(function()
+			local folder = workspace:WaitForChild("Zones"):WaitForChild(`Zone{zoneId}`)
+			folder:GetAttributeChangedSignal("Thawed"):Connect(function()
+				if currentZone == zoneId then
+					applyLook(zoneId, false)
+				end
+			end)
+			if currentZone == zoneId and isThawed(zoneId) then
+				applyLook(zoneId, true) -- joined after the finale
+			end
+		end)
+	end
 
 	task.spawn(function()
 		while true do

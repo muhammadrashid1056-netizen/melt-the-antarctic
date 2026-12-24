@@ -6,6 +6,14 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.31 · 2026-12-24 · Milestone 8b: Zone 1 around the wave (I2)
+- **Changed:** Zone 1 shards sell for 2 Meltwater each instead of 1, so you walk to the deposit less often. Blowtorch 130 (was 120), Frozen Egg 200 (was 120), bicycle 500 (was 300). Zone 1 event, quest and gift rewards went up to match.
+- **Added:** two tutorial steps: bring down the ship, then destroy 90% of the wave. The tutorial sends you to the deposit when your backpack is full, says how much you still need for an upgrade, and makes the Shop button throb when you can afford one.
+- **Changed:** the first penguin stands deeper in the ice, so you have to dig for it.
+- **Added:** the wave rumbles and drops crystals at 25, 50 and 75%. At the end the melted ice rolls over the beach as a wave, the sky clears, and a card shows your time and how much of the ice you broke.
+- **Added:** a crashing ship shakes the view. No shaking if your device is set to reduced motion.
+- **Added:** for testing in Studio, the Workspace attribute `TestNewPlayer` starts everyone as a new player without touching real saves.
+
 ## 0.8.30 · 2026-12-24 · Milestone 8b: the shore becomes a glacier bay
 - **Added:** ice cliffs with frozen waterfalls and snowy ledges close both sides of Zone 1, from the sea to the forest. You can't climb or walk out.
 - **Changed:** the beach fades from snow to frosted sand to wet sand at the water, instead of a hard edge.
