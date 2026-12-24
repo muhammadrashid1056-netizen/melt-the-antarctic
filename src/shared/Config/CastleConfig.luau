@@ -1,97 +1,110 @@
 --!strict
--- The ice castle of Zone 2: a tall ice sculpture of slender eight-sided towers with needle spires. IceShapes (server)
--- builds the ice from these numbers and CastleController (client) hangs the ribs, crowns and windows on it, so both always
--- fit. All places are in studs from the low corner of the castle's field (MeltConfig.Fields[2].Corner): X to the right,
--- Z away from the player who comes from the shore. X is mirrored around Middle, so most numbers are a "Side": studs left
--- and right of it. Flat walls lie on multiples of 4 (terrain cells).
+-- The ice palace of Zone 2, put together from free models (docs/CREDITS.md) kept in ServerStorage.CastleKit:
+--   Base, Spire (and ...Small: the same in fewer pieces), Belfry   towers, cut into slices from the foot up (named 1, 2, ...)
+--   Bay    a stretch of wall: a pointed window between two pillars with pinnacles
+--   Arch   the frame of the gate and the door
+-- CastleLayout (server) turns the numbers below into pieces, IceShapes gives them their ice, CastleShell breaks them.
+-- All places are in studs from the low corner of the castle's field (MeltConfig.Fields[2].Corner): X to the right, Z away
+-- from the player who comes from the shore. X is mirrored around Middle: a "Side" is the studs left and right of it.
 
-export type Tower = {
-	Side: number, -- 0 = one tower in the middle
-	Z: number,
-	Radius: number, -- to its flat sides
-	Top: number, -- where the spire starts
-	Tip: number, -- the point of the spire
-	Windows: { number }, -- heights
-	Ribs: boolean, -- glowing ribs up its corners
-	Light: boolean, -- lights the snow around it
-}
--- A step of the great centre tower: eight-sided, one on top of the other.
-export type Tier = { Radius: number, Height: number }
--- On a wall: studs along it, height, the wall's own plane, and the size.
-export type Window = { Along: number, Height: number, Plane: number, Scale: number }
+export type Stage = { Kit: string, Slices: number, Height: number, Radii: { number } } -- of the kit's model; Radii per slice
+export type Tower = { Side: number, Z: number, Foot: number, Scale: number, Kind: string }
+-- A row of wall bays. Front: along X (From and To are Sides, mirrored), facing the shore. Back: the same, facing away.
+-- Side: along Z, on both sides, facing outwards. Plane is where the wall's face is.
+export type Row = { Facing: "Front" | "Back" | "Side", From: number, To: number, Count: number, Plane: number, Foot: number, Height: number }
+export type Arch = { Z: number, Foot: number, Width: number, Height: number }
+export type Box = { Side0: number, Side1: number, Z0: number, Z1: number, Top: number }
 
 local CastleConfig = {}
 
 CastleConfig.ZoneId = 2
 CastleConfig.Middle = 84
-CastleConfig.Flare = 2.5 -- studs a tower's head sticks out
-CastleConfig.HeadHeight = 8
-CastleConfig.SpireFoot = 1 -- studs a spire is wider than its tower
-CastleConfig.SpireCurve = 1.35 -- above 1: hollow sides, like a needle
-CastleConfig.Skirt = { Out = 4, Height = 16 } -- towers get wider towards the ground
+
+local BASE = { Height = 26.8, Radius = 4.2 }
+CastleConfig.SpireFrom = 18 -- the spire starts this high on its base, behind the base's gables (times the tower's Scale)
+CastleConfig.Stages = {
+	Spire = {
+		{ Kit = "Base", Slices = 4, Height = BASE.Height, Radii = { BASE.Radius, BASE.Radius, BASE.Radius, 3 } },
+		{ Kit = "Spire", Slices = 8, Height = 54.8, Radii = { 3, 3, 2.5, 2, 1.7, 1.5, 1.3, 1 } },
+	},
+	SpireSmall = {
+		{ Kit = "BaseSmall", Slices = 2, Height = BASE.Height, Radii = { BASE.Radius, BASE.Radius } },
+		{ Kit = "SpireSmall", Slices = 4, Height = 54.8, Radii = { 3, 2.4, 1.7, 1.2 } },
+	},
+	Belfry = {
+		{ Kit = "Belfry", Slices = 8, Height = 80, Radii = { 7, 7, 7, 7, 7, 5, 3.4, 1.9 } },
+	},
+} :: { [string]: { Stage } }
+
+CastleConfig.Towers = {
+	{ Side = 0, Z = 64, Foot = 58, Scale = 1.75, Kind = "Spire" },
+	{ Side = 24, Z = 42, Foot = 3, Scale = 1.7, Kind = "Spire" },
+	{ Side = 24, Z = 86, Foot = 3, Scale = 1.9, Kind = "Spire" },
+	{ Side = 32, Z = 64, Foot = 3, Scale = 1.35, Kind = "SpireSmall" },
+	{ Side = 15, Z = 50, Foot = 56, Scale = 1.05, Kind = "SpireSmall" },
+	{ Side = 15, Z = 78, Foot = 56, Scale = 1.2, Kind = "SpireSmall" },
+	{ Side = 18, Z = 20, Foot = 3, Scale = 1.15, Kind = "SpireSmall" }, -- beside the gate
+	{ Side = 62, Z = 64, Foot = 3, Scale = 1.05, Kind = "SpireSmall" },
+	{ Side = 62, Z = 24, Foot = 3, Scale = 1.15, Kind = "Belfry" },
+	{ Side = 62, Z = 106, Foot = 3, Scale = 1.25, Kind = "Belfry" },
+} :: { Tower }
+
+CastleConfig.Rows = {
+	{ Facing = "Front", From = 22, To = 53, Count = 2, Plane = 17.2, Foot = 3, Height = 34 },
+	{ Facing = "Side", From = 33, To = 97, Count = 4, Plane = 66.8, Foot = 3, Height = 34 },
+	{ Facing = "Back", From = 0, To = 53, Count = 3, Plane = 110.8, Foot = 3, Height = 34 },
+	{ Facing = "Front", From = 9, To = 17, Count = 1, Plane = 37.2, Foot = 3, Height = 50 }, -- the hall
+	{ Facing = "Side", From = 50, To = 78, Count = 2, Plane = 30.8, Foot = 3, Height = 50 },
+	{ Facing = "Back", From = 0, To = 17, Count = 1, Plane = 90.8, Foot = 3, Height = 50 },
+	{ Facing = "Front", From = 0, To = 20, Count = 1, Plane = 41.2, Foot = 34, Height = 46 }, -- above the hall
+	{ Facing = "Side", From = 44, To = 84, Count = 2, Plane = 22.8, Foot = 34, Height = 46 },
+	{ Facing = "Back", From = 0, To = 20, Count = 1, Plane = 86.8, Foot = 34, Height = 46 },
+} :: { Row }
+CastleConfig.BayDepth = 3.2
+
+CastleConfig.Arches = {
+	{ Z = 18, Foot = 3, Width = 27, Height = 46 },
+	{ Z = 38, Foot = 3, Width = 22, Height = 36 },
+} :: { Arch }
+CastleConfig.ArchDepth = 6
+
+-- The solid ice behind the walls (terrain), and what is left open in it.
+CastleConfig.Boxes = {
+	{ Side0 = 9, Side1 = 62, Z0 = 20, Z1 = 28, Top = 24 }, -- outer wall
+	{ Side0 = 0, Side1 = 62, Z0 = 100, Z1 = 108, Top = 24 },
+	{ Side0 = 56, Side1 = 64, Z0 = 20, Z1 = 108, Top = 24 },
+	{ Side0 = 0, Side1 = 28, Z0 = 40, Z1 = 88, Top = 34 }, -- hall
+	{ Side0 = 0, Side1 = 20, Z0 = 44, Z1 = 84, Top = 63 },
+} :: { Box }
+CastleConfig.ArchRise = 1.3
+CastleConfig.Hall = { Half = 16, Front = 48, Back = 80, Height = 22 }
+CastleConfig.Door = { Half = 7, Height = 16 } -- pointed: its top is Half * ArchRise above Height
+CastleConfig.Heart = Vector3.new(84, 4, 64) -- the glowing crystal in the hall
 
 -- The whole castle stands on one slab of ice, with a ramp up to the gate.
 CastleConfig.Terrace = { Side = 80, Front = 8, Back = 124, Height = 4, CutCorner = 24, RampHalf = 14, RampLength = 12 }
-
-CastleConfig.Towers = {
-	{ Side = 62, Z = 24, Radius = 11.5, Top = 58, Tip = 100, Windows = { 24, 40 }, Ribs = true, Light = true },
-	{ Side = 62, Z = 106, Radius = 11.5, Top = 66, Tip = 108, Windows = { 24, 46 }, Ribs = true, Light = true },
-	{ Side = 64, Z = 66, Radius = 8, Top = 42, Tip = 70, Windows = { 26 }, Ribs = true, Light = false },
-	{ Side = 21, Z = 20, Radius = 8, Top = 46, Tip = 80, Windows = { 20, 33 }, Ribs = true, Light = false },
-	{ Side = 20, Z = 40, Radius = 7, Top = 84, Tip = 124, Windows = { 58, 72 }, Ribs = true, Light = false },
-	{ Side = 32, Z = 66, Radius = 7, Top = 76, Tip = 114, Windows = { 62 }, Ribs = true, Light = false },
-	{ Side = 20, Z = 90, Radius = 7.5, Top = 98, Tip = 140, Windows = { 74, 86 }, Ribs = true, Light = false },
-	{ Side = 0, Z = 64, Radius = 12, Top = 134, Tip = 188, Windows = { 108, 122 }, Ribs = true, Light = true },
-} :: { Tower }
-
-CastleConfig.Centre = {
-	Z = 64,
-	Tiers = { { Radius = 32, Height = 56 }, { Radius = 24, Height = 92 }, { Radius = 16, Height = 104 } } :: { Tier },
-}
-
-CastleConfig.Wall = { Side = 62, Front = 22, Back = 106, Half = 6, Height = 32 }
-CastleConfig.Gate = { Half = 9, Height = 13 } -- pointed: its top is Half * ArchRise above Height
-CastleConfig.ArchRise = 1.3
-CastleConfig.Tooth = 8 -- studs: battlements
-CastleConfig.Hall = { Half = 16, Front = 48, Back = 80, Height = 24 }
-CastleConfig.Door = { Half = 8, Height = 12 }
-CastleConfig.Heart = Vector3.new(84, 4, 64) -- the glowing crystal in the hall
-
--- Deep pointed niches in the outer wall: studs along it, on the front and on the two sides.
-CastleConfig.Niche = { Half = 6, Height = 14, Depth = 4, Fronts = { 40 }, Sides = { 46, 84 } }
-
--- Slanted supports against the back wall: studs along it.
-CastleConfig.Buttress = { Half = 4, Out = 7, Top = 28, Backs = { 12, 36 } }
 
 -- Ice this low is tougher, so nobody topples the castle by nibbling at its feet: up to Height studs, times Factor.
 -- Floor: the slab where nothing stands on it, which would be dull to clear.
 CastleConfig.Tough = { { Height = 28, Factor = 3.5 }, { Height = 48, Factor = 1.8 } }
 CastleConfig.FloorFactor = 0.4
+CastleConfig.TowerFoot = { Height = 24, Factor = 1.8 } -- on top of Tough: a tower comes down whole once its foot is cut
 
-CastleConfig.FrontWindows = {
-	{ Along = 40, Height = 13, Plane = 20, Scale = 1.9 }, -- in the niches
-	{ Along = 6, Height = 66, Plane = 40, Scale = 1.4 },
-	{ Along = 6, Height = 80, Plane = 40, Scale = 1.4 },
-} :: { Window }
--- Plane is a Side here, Along a Z.
-CastleConfig.SideWindows = {
-	{ Along = 46, Height = 13, Plane = 64, Scale = 1.9 }, -- in the niches
-	{ Along = 84, Height = 13, Plane = 64, Scale = 1.9 },
-} :: { Window }
-CastleConfig.RoseWindow = { Height = 43, Plane = 32, Across = 13 }
+-- A piece breaks off once this share of its ice is gone. A wall bay goes in two steps: first its window, then its pillars.
+CastleConfig.TowerBreak = 0.5
+CastleConfig.WindowBreak = 0.12
+CastleConfig.WallBreak = 0.35
 
--- Pale ledges along the walls. Front ones run from From to To studs from the middle, side ones from Z to Z.
-CastleConfig.FrontLedges = {
-	{ From = 30, To = 50, Height = 27, Plane = 16 },
-	{ From = 0, To = 13, Height = 51, Plane = 32 },
-	{ From = 0, To = 9, Height = 88, Plane = 40 },
-}
-CastleConfig.SideLedges = {
-	{ From = 36, To = 57, Height = 27, Plane = 68 },
-	{ From = 75, To = 94, Height = 27, Plane = 68 },
-	{ From = 55, To = 73, Height = 88, Plane = 24 },
-}
-CastleConfig.LedgeLength = 14 -- studs, the longest piece
+-- Looks. Colours from the foot to the top; a piece cracks while it is worn down.
+CastleConfig.Material = Enum.Material.Glacier
+CastleConfig.Variant = "PalaceIce" -- a MaterialVariant saved with the place: big frosted blocks of ice; on parts it never stretches
+CastleConfig.Cracks = { { From = 0.06, Variant = "PalaceIceCracked1" }, { From = 0.5, Variant = "PalaceIceCracked2" } } -- From: share of the wear that breaks a piece
+CastleConfig.Colors = { Color3.fromRGB(150, 200, 236), Color3.fromRGB(196, 226, 248), Color3.fromRGB(236, 247, 255) }
+CastleConfig.Worn = Color3.fromRGB(150, 204, 240)
+CastleConfig.Glow = Color3.fromRGB(120, 214, 255)
+CastleConfig.Reflectance = 0.06
+CastleConfig.LanternColor = Color3.fromRGB(104, 196, 236) -- darker than Glow: neon shines by itself
+CastleConfig.Lantern = { From = 30, To = 50, Width = 3.4 } -- the light in a belfry, in the kit's studs
 
 CastleConfig.ShowRange = 520 -- studs from the camera
 

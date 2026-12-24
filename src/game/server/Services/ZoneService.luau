@@ -19,6 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local CastleShell = require(script.Parent.Parent.CastleShell)
 local MeltField = require(script.Parent.Parent.MeltField)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -28,6 +29,7 @@ local partySize = 1 -- set from the party's size once the lobby sends parties (m
 local zonesFolder: Folder
 local templatesFolder: Folder
 local fields: { [number]: MeltField.MeltField } = {}
+local shells: { [number]: CastleShell.CastleShell } = {} -- models around a field's ice
 
 local function getOrCreateFolder(parent: Instance, name: string): Folder
 	local existing = parent:FindFirstChild(name)
@@ -104,6 +106,10 @@ local function spawnField(zoneId: number)
 	local field = fields[zoneId]
 	if field then
 		field:Refill(1 + ZoneConfig.PartyHpScale * (partySize - 1))
+		local shell = shells[zoneId]
+		if shell then
+			shell:Restore()
+		end
 		zoneFolder:SetAttribute("ZoneId", zone.Id)
 		publishField(zoneId, field)
 		return
@@ -146,6 +152,11 @@ end
 -- The zone's terrain field, or nil for a zone made of blocks.
 function ZoneService.GetField(zoneId: number): MeltField.MeltField?
 	return fields[zoneId]
+end
+
+-- The models around the zone's field, if it has any (Zone 2's palace).
+function ZoneService.GetShell(zoneId: number): CastleShell.CastleShell?
+	return shells[zoneId]
 end
 
 -- Call after changing a field, so the melt bar follows.
@@ -305,6 +316,9 @@ function ZoneService.Start()
 		if fieldConfig then
 			local field = MeltField.new(fieldConfig)
 			fields[zoneId] = field
+			if fieldConfig.Shape == "Castle" then
+				shells[zoneId] = CastleShell.new(field, getOrCreateFolder(zonesFolder, zoneName(zoneId)))
+			end
 			spawnField(zoneId)
 			print(`[ZoneService] Built {zone.Name}: {fieldConfig.Shape}, {field.CellsLeft} cells, {field.HpTotal} HP`)
 			continue

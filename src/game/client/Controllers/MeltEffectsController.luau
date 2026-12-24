@@ -1,6 +1,6 @@
 --!strict
 -- MeltEffectsController: client-only effects for every player's melting.
--- Watches each ice block's Hp attribute: the block fades as it melts, each hit puffs steam, and a
+-- Watches each ice block's Hp attribute: the block fades and cracks as it melts, each hit puffs steam, and a
 -- break bursts into chunks. The server sets Hp to 0 just before removing a broken block, so a block
 -- that streams out of view never plays the break effect.
 -- With the LowPerformance player attribute set, particles are skipped and only the fade remains.
@@ -8,7 +8,10 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
-local MeltConfig = require(game:GetService("ReplicatedStorage").Shared.Config.MeltConfig)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local EffectsConfig = require(ReplicatedStorage.Shared.Config.EffectsConfig)
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 
 local MeltEffectsController = {}
 
@@ -18,13 +21,13 @@ local MAX_FADE = 0.55 -- transparency of a block at 1 HP
 local MELTED_TINT = Color3.fromRGB(70, 140, 200) -- a block turns towards this as it melts
 local MAX_TINT = 0.6
 local FADE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local STEAM_POINTS = 6
 local DROPS_PER_HIT = 3
 local CRUMBS_PER_HIT = 3
 local CHUNKS_PER_BREAK = 12
 
-local steamPoints: { Attachment } = {}
+local steamPoints: { Attachment } = {} -- in random order, each with its own look
 local lastSteam = 0
+local random = Random.new()
 local chunkEmitter: ParticleEmitter
 local dropEmitter: ParticleEmitter -- meltwater
 local crumbEmitter: ParticleEmitter -- bits of snow or ice
@@ -42,16 +45,35 @@ local function emitAt(emitter: ParticleEmitter, position: Vector3, count: number
 	emitter:Emit(count)
 end
 
--- `plume` rising puffs and `mist` low ones, a little beside `position` so they don't form a column.
+-- About `plume` puffs and `mist` low clouds, never quite the same: the next point has another kind of steam, and the
+-- amounts, the spot and the lean differ every time.
 local function steamAt(position: Vector3, plume: number, mist: number)
 	if lowPerformance() then
 		return
 	end
-	lastSteam = lastSteam % #steamPoints + 1
+	-- One of the next few, so the kinds never come in a fixed order.
+	lastSteam = (lastSteam + random:NextInteger(1, 3) - 1) % #steamPoints + 1
 	local point = steamPoints[lastSteam]
-	point.WorldPosition = position + Vector3.new((math.random() - 0.5) * 1.4, 0.2, (math.random() - 0.5) * 1.4);
-	(point:FindFirstChild("Plume") :: ParticleEmitter):Emit(plume);
-	(point:FindFirstChild("Mist") :: ParticleEmitter):Emit(mist)
+	local lean = math.rad(EffectsConfig.SteamLean)
+	-- A little towards the viewer, or puffs would start inside the ice and stay hidden.
+	local back = workspace.CurrentCamera.CFrame.Position - position
+	local start = position + (if back.Magnitude > 1 then back.Unit * math.min(EffectsConfig.SteamForward, back.Magnitude / 3) else Vector3.zero)
+	point.WorldCFrame = CFrame.new(start + Vector3.new(random:NextNumber(-1, 1), random:NextNumber(0, 0.6), random:NextNumber(-1, 1)))
+		* CFrame.Angles(random:NextNumber(-lean, lean), 0, random:NextNumber(-lean, lean))
+	local function some(count: number): number
+		return math.floor(count * random:NextNumber(0.35, 1.65) + random:NextNumber())
+	end
+	(point:FindFirstChild("Plume") :: ParticleEmitter):Emit(some(plume));
+	(point:FindFirstChild("Mist") :: ParticleEmitter):Emit(some(mist))
+end
+
+-- Any share within SteamVary of 1.
+local function vary(): number
+	return 1 + random:NextNumber(-EffectsConfig.SteamVary, EffectsConfig.SteamVary)
+end
+
+local function scaled(range: NumberRange, by: number): NumberRange
+	return NumberRange.new(range.Min * by, range.Max * by)
 end
 
 local function buildEmitters()
@@ -60,7 +82,16 @@ local function buildEmitters()
 	emitAttachment.Parent = workspace.Terrain
 
 	-- Steam: a few points in turn, because an emitter's new particles all start where its point is at the end of the frame.
-	for _ = 1, STEAM_POINTS do
+	local kinds: { EffectsConfig.SteamKind } = {}
+	for _, kind in EffectsConfig.SteamKinds do
+		for _ = 1, kind.Weight do
+			table.insert(kinds, kind)
+		end
+	end
+	for number = 1, EffectsConfig.SteamPoints do
+		local kind = kinds[(number - 1) % #kinds + 1]
+		local size, clear = kind.Size * vary(), kind.Clear
+		local shade = random:NextNumber(0, 1)
 		local point = Instance.new("Attachment")
 		point.Name = "MeltSteam"
 
@@ -71,25 +102,26 @@ local function buildEmitters()
 		plume.Texture = "rbxassetid://10034873151"
 		plume.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
 		plume.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
-		plume.Color = ColorSequence.new(Color3.fromRGB(168, 194, 222), Color3.fromRGB(214, 226, 240))
+		plume.Color = ColorSequence.new(Color3.fromRGB(188, 212, 236):Lerp(Color3.fromRGB(216, 230, 244), shade), Color3.fromRGB(226, 236, 248))
 		plume.LightInfluence = 0 -- lit from behind it would look like smoke from a fire
 		plume.LightEmission = 0.05
 		plume.Brightness = 2.3 -- a little darker than the snow, or white steam would not show on it
 		plume.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.12, 0.4),
-			NumberSequenceKeypoint.new(0.55, 0.62),
+			NumberSequenceKeypoint.new(0.12, clear),
+			NumberSequenceKeypoint.new(0.55, clear + 0.22),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		plume.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(0.4, 2.6, 0.5), NumberSequenceKeypoint.new(1, 4.7, 0.7) })
-		plume.Lifetime = NumberRange.new(1.2, 2)
-		plume.Rotation = NumberRange.new(-35, 35)
-		plume.RotSpeed = NumberRange.new(-18, 18)
-		plume.Drag = 0.9
-		plume.Acceleration = MeltConfig.Wind + Vector3.new(0, 1.5, 0)
-		plume.Speed = NumberRange.new(2.8, 4.6)
-		plume.SpreadAngle = Vector2.new(16, 16)
+		plume.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.18), NumberSequenceKeypoint.new(0.4, size * 0.56, size * 0.16), NumberSequenceKeypoint.new(1, size, size * 0.2) })
+		plume.Lifetime = scaled(kind.Lifetime, vary())
+		plume.Rotation = NumberRange.new(-70, 70)
+		plume.RotSpeed = NumberRange.new(-32, 32)
+		plume.Drag = kind.Drag
+		plume.Acceleration = MeltConfig.Wind * random:NextNumber(0.4, 1.5) + Vector3.new(0, kind.Rise, 0)
+		plume.Speed = scaled(kind.Speed, vary())
+		plume.SpreadAngle = Vector2.new(kind.Spread, kind.Spread)
 		plume.EmissionDirection = Enum.NormalId.Top
+		plume.ZOffset = 2 -- in front of the edges of the hole
 		plume.Parent = point
 
 		-- The mist: a soft low cloud that spreads over the snow around the spot.
@@ -105,7 +137,7 @@ local function buildEmitters()
 			NumberSequenceKeypoint.new(0.2, 0.74),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		mist.Size = NumberSequence.new(1, 3)
+		mist.Size = NumberSequence.new(1, 3 * vary())
 		mist.Lifetime = NumberRange.new(1, 1.7)
 		mist.Rotation = NumberRange.new(0, 360)
 		mist.RotSpeed = NumberRange.new(-25, 25)
@@ -113,6 +145,7 @@ local function buildEmitters()
 		mist.Speed = NumberRange.new(1.5, 3.5)
 		mist.SpreadAngle = Vector2.new(85, 85)
 		mist.EmissionDirection = Enum.NormalId.Top
+		mist.ZOffset = 2 -- in front of the edges of the hole
 		mist.Parent = point
 
 		point.Parent = workspace.Terrain
@@ -185,6 +218,15 @@ local function watchBlock(block: BasePart)
 			local melted = 1 - hp / maxHp
 			local new = TweenService:Create(block, FADE, { Transparency = melted * MAX_FADE, Color = color:Lerp(MELTED_TINT, melted * MAX_TINT) })
 			new:Play()
+			if block.Material == Enum.Material.Ice then
+				local variant = ""
+				for _, crack in EffectsConfig.BlockCracks do
+					if melted >= crack.From then
+						variant = crack.Variant
+					end
+				end
+				block.MaterialVariant = variant
+			end
 			fade = new
 			if type(lastHp) == "number" and hp < lastHp then
 				steamAt(block.Position + Vector3.new(0, block.Size.Y / 2, 0), 1, 1)
@@ -218,8 +260,14 @@ function MeltEffectsController.Splash(position: Vector3)
 end
 
 -- One hit on snow or ice terrain: steam and meltwater, with flying snow, or sparks of ice.
-function MeltEffectsController.Melt(position: Vector3, ice: boolean)
-	steamAt(position, 3, 2)
+-- `steam`: how much, 1 is normal.
+function MeltEffectsController.Melt(position: Vector3, ice: boolean, steam: number?)
+	local amount = steam or 1
+	if random:NextNumber() < EffectsConfig.HissChance then
+		steamAt(position, 9 * amount, 2)
+	else
+		steamAt(position, 4 * amount, 2.5 * amount)
+	end
 	emitAt(dropEmitter, position, DROPS_PER_HIT)
 	if ice then
 		emitAt(chunkEmitter, position, 1)
@@ -229,9 +277,9 @@ function MeltEffectsController.Melt(position: Vector3, ice: boolean)
 end
 
 -- A deep hole or tunnel: like Melt, with crumbs that fly back out towards the player's `eye`.
-function MeltEffectsController.Bore(position: Vector3, eye: Vector3, ice: boolean)
+function MeltEffectsController.Bore(position: Vector3, eye: Vector3, ice: boolean, steam: number?)
 	local back = eye - position
-	MeltEffectsController.Melt(position, ice)
+	MeltEffectsController.Melt(position, ice, steam)
 	emitAt(if ice then chunkEmitter else crumbEmitter, position + (if back.Magnitude > 1 then back.Unit else Vector3.yAxis), 3)
 end
 

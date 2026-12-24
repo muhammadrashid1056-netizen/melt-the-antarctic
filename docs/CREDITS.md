@@ -25,5 +25,9 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Glowing Mushrooms | lilpotatoe2 | 11102979945 |
 | Pinetree | SM64_MAKER2exe | 8788276454 |
 | Christmas tree (second model) | ZacioGame50 | 17379306494 |
+| Castle Tops | star_1526 | 118308658326815 |
+| Castle Tower | king9872 | 68316598 |
+| ventana gotica con marco | ArtoriasDev | 9284308968 |
+| ventana gotica fea | ArtoriasDev | 9426037192 |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

@@ -246,7 +246,12 @@ local function settleLoop()
 			local field = ZoneService.GetField(zoneId)
 			if field and field.Unsettled and not ZoneService.IsFinishing(zoneId) and not ZoneService.IsThawed(zoneId) then
 				local player = lastBreaker[zoneId]
+				local shell = ZoneService.GetShell(zoneId)
+				local gone = if shell then shell:TakeLoose() else {}
 				for _, fallen in field:Settle() do
+					table.insert(gone, fallen)
+				end
+				for _, fallen in gone do
 					if player and player.Parent == Players then
 						recordField(player, zoneId, field, fallen)
 					else

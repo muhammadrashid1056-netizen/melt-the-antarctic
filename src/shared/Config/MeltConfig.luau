@@ -14,6 +14,7 @@ export type Field = {
 	Shape: string, -- in IceShapes (server)
 	Look: Look,
 	Icicles: Icicles?,
+	ShellReach: number?, -- for ice with models around it: a hit that finds no ice goes to the nearest within this many studs
 	SupportSlack: number?, -- instead of MeltConfig.SupportSlack: higher holds longer
 	Hp: number, -- of the whole structure for a solo player (parties: ZoneConfig.PartyHpScale)
 	Shards: number, -- paid for the whole structure at Mining Yield 1
@@ -21,10 +22,10 @@ export type Field = {
 }
 
 -- Colours, from the foot to the top. Takes GetSlotCount of the terrain's own material slots, from Slot on (23 to 63 are
--- free; 2 to 22 are Roblox's defaults), so no two structures may overlap. Variant (whole ice) and CrackedVariant are
--- MaterialVariants in MaterialService, saved with the place; without them the plain material shows. Terrain can't be
+-- free; 2 to 22 are Roblox's defaults), so no two structures may overlap. Variant (whole ice) and Cracks (one
+-- for each crack step, more and more cracked) are MaterialVariants in MaterialService, saved with the place; without them the plain material shows. Terrain can't be
 -- see-through: ClearIce glows a little from inside instead, like ice with light behind it.
-export type Look = { Slot: number, Base: Enum.Material, Variant: string, CrackedVariant: string, Bands: { Color3 }, Cracked: Color3 }
+export type Look = { Slot: number, Base: Enum.Material, Variant: string, Cracks: { string }, Bands: { Color3 }, Cracked: Color3 }
 
 -- See-through icicles that hang from the ice between Low and High (IcicleController).
 export type Icicles = { Count: number, Low: Vector3, High: Vector3 }
@@ -75,7 +76,7 @@ MeltConfig.Fields = {
 			Slot = 23,
 			Base = Enum.Material.Glacier,
 			Variant = "ClearIce",
-			CrackedVariant = "ClearIce", -- the same: a crack pattern looks like a stain on terrain
+			Cracks = { "WaveCracked1", "WaveCracked2" },
 			Bands = {
 				Color3.fromRGB(62, 150, 196),
 				Color3.fromRGB(76, 168, 208),
@@ -86,15 +87,14 @@ MeltConfig.Fields = {
 				Color3.fromRGB(202, 238, 248),
 				Color3.fromRGB(236, 248, 255),
 			},
-			Cracked = Color3.fromRGB(226, 244, 255),
+			Cracked = Color3.fromRGB(206, 236, 248),
 		},
 		Icicles = { Count = 46, Low = Vector3.new(-86, 10, 34), High = Vector3.new(86, 60, 62) },
 		Hp = 3000,
 		Shards = 1770,
 		Blocks = 600,
 	},
-	-- An ice castle in a clearing in the forest (CastleConfig). Deep blue below, pale at the tips. The base
-	-- material also sets how terrain is cut: Concrete gives flat faces with sharp edges, like carved ice.
+	-- The ice palace in a clearing in the forest (CastleConfig): the ice behind its walls. Deep blue below, pale on top.
 	[2] = {
 		Corner = Vector3.new(-84, 0, 276),
 		CellsX = 42,
@@ -103,20 +103,21 @@ MeltConfig.Fields = {
 		Shape = "Castle",
 		Look = {
 			Slot = 49, -- to 60
-			Base = Enum.Material.Concrete,
-			Variant = "FlutedIce",
-			CrackedVariant = "FlutedIce",
+			Base = Enum.Material.Glacier,
+			Variant = "PalaceCore",
+			Cracks = { "CrackedIce1", "CrackedIce2" },
 			Bands = {
-				Color3.fromRGB(92, 146, 196),
-				Color3.fromRGB(104, 160, 212),
-				Color3.fromRGB(150, 200, 234),
-				Color3.fromRGB(126, 188, 222),
-				Color3.fromRGB(158, 210, 234),
-				Color3.fromRGB(212, 236, 248),
+				Color3.fromRGB(96, 158, 216),
+				Color3.fromRGB(108, 172, 224),
+				Color3.fromRGB(122, 184, 232),
+				Color3.fromRGB(136, 196, 238),
+				Color3.fromRGB(152, 208, 243),
+				Color3.fromRGB(172, 220, 247),
 			},
-			Cracked = Color3.fromRGB(230, 246, 255),
+			Cracked = Color3.fromRGB(150, 204, 240),
 		},
 		SupportSlack = 5,
+		ShellReach = 16,
 		Hp = 55000, -- docs/balance/castle.py
 		Shards = 2300,
 		Blocks = 600,

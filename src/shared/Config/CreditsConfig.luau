@@ -28,6 +28,10 @@ CreditsConfig.Credits = {
 	{ Asset = "Glowing Mushrooms", Creator = "lilpotatoe2", AssetId = 11102979945 },
 	{ Asset = "Pinetree", Creator = "SM64_MAKER2exe", AssetId = 8788276454 },
 	{ Asset = "Christmas tree (second model)", Creator = "ZacioGame50", AssetId = 17379306494 },
+	{ Asset = "Castle Tops", Creator = "star_1526", AssetId = 118308658326815 },
+	{ Asset = "Castle Tower", Creator = "king9872", AssetId = 68316598 },
+	{ Asset = "ventana gotica con marco", Creator = "ArtoriasDev", AssetId = 9284308968 },
+	{ Asset = "ventana gotica fea", Creator = "ArtoriasDev", AssetId = 9426037192 },
 } :: { Credit }
 
 return CreditsConfig

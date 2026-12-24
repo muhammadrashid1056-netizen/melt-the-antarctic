@@ -6,6 +6,18 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.36 · 2026-12-24 · Milestone 8b: ice that cracks, a castle of ice blocks and livelier steam
+- **Added:** cracks spread over the ice from the spot you aim at and grow while you keep melting, in every zone.
+- **Added:** ice shows its damage: whole, cracked, then badly cracked before it breaks. The ice around a hole cracks too, and so do the castle's windows, pillars and towers. The cracks are white and don't glow.
+- **Changed:** the castle looks built from big frosted blocks of ice instead of plain ice.
+- **Changed:** steam is never twice the same: plumes, quick wisps, slow clouds and side puffs, with now and then a jet. Each tool makes its own amount.
+
+## 0.8.35 · 2026-12-24 · Milestone 8b: the ice palace, built from free models
+- **Changed:** the castle in Zone 2 is built from free Creator Store models now: a cluster of slender Gothic spires, four belfries with a light inside, a tall pointed gate, and walls of pointed windows between pillars with pinnacles.
+- **Changed:** it breaks in real pieces. A window goes first, then its pillars. Cut through the foot of a tower and the whole tower comes down and shatters. Pieces turn paler while you wear them down.
+- **Changed:** clean, pale ice with fine bumps. The carved texture that looked stretched is gone.
+- **Changed:** the feet of towers are tougher, because everything above falls with them. HP and shards of the castle stay the same.
+
 ## 0.8.34 · 2026-12-24 · Milestone 8b: an ice palace, storybook trees and no more blue pattern
 - **Changed:** the castle is now a tall ice sculpture: slender eight-sided towers with needle spires around a stepped centre tower, 188 studs high, with a pointed gate and niches. Carved ice with ribs and arches, cold white windows, glowing ribs and crowns of ice needles. The gold trims, flags and banners are gone.
 - **Changed:** all pines and bushes in Zone 2 use free Creator Store models now: layered branches with green edges under thick snow.

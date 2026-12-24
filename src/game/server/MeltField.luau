@@ -34,6 +34,10 @@ local function build(config: MeltConfig.Field)
 		HpLeft = 0,
 		CellsLeft = 0,
 		Unsettled = false, -- something broke since the last Settle
+		OnWorn = nil :: ((index: number, steps: number) -> ())?, -- a cell cracked by this many of its CrackSteps (all that were left when it goes)
+		OnGone = nil :: ((index: number, fallen: boolean) -> ())?, -- called for every cell that goes (CastleShell)
+		_hidden = buffer.create(cells), -- 1: not drawn, a model shows this ice
+		_shock = buffer.create(cells), -- the least crack step a cell shows, because the ice next to it was hit
 		_start = buffer.create(cells * 4), -- how full each cell is at first (0 to 1)
 		_left = buffer.create(cells * 4), -- what is left of that; the cell looks whole until it is gone
 		_band = buffer.create(cells), -- colour band
@@ -88,11 +92,14 @@ local function setUpLook(look: MeltConfig.Look)
 		local variant = MaterialService:FindFirstChild(name, true)
 		return if variant and variant:IsA("MaterialVariant") and variant.BaseMaterial == look.Base then name else ""
 	end
-	local whole, cracked = getVariant(look.Variant), getVariant(look.CrackedVariant)
+	local variants = { getVariant(look.Variant) }
+	for _, name in look.Cracks do
+		table.insert(variants, getVariant(name))
+	end
 	for band, color in look.Bands do
 		for crack = 0, MeltConfig.CrackSteps - 1 do
 			local shade = color:Lerp(look.Cracked, crack / MeltConfig.CrackSteps * 0.8)
-			workspace.Terrain:SetMaterialSlot(MeltConfig.GetSlot(look, band, crack), look.Base, if crack == 0 then whole else cracked, shade)
+			workspace.Terrain:SetMaterialSlot(MeltConfig.GetSlot(look, band, crack), look.Base, variants[crack + 1] or "", shade)
 		end
 	end
 end
@@ -177,6 +184,9 @@ function MeltField.new(config: MeltConfig.Field): MeltField
 					local band = shape.GetBand(Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL)
 					local tough = if shape.GetToughness then shape.GetToughness(Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL) else 1
 					buffer.writef32(self._tough, index * 4, tough)
+					if shape.IsHidden and shape.IsHidden(Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL) then
+						buffer.writeu8(self._hidden, index, 1)
+					end
 					buffer.writeu8(self._band, index, math.clamp(math.floor(band * bands), 0, bands - 1) + 1)
 				end
 			end
@@ -202,6 +212,7 @@ end
 -- Makes the structure whole again. hpScale is 1 for a solo player, more for a party.
 function MeltField.Refill(self: MeltField, hpScale: number)
 	buffer.copy(self._left, 0, self._start)
+	buffer.fill(self._shock, 0, 0)
 	self.HpTotal = self.Config.Hp * hpScale
 	self.HpLeft = self.HpTotal
 	self.CellsLeft = #self._cells
@@ -227,10 +238,11 @@ function MeltField.Flush(self: MeltField)
 				for z = dirty.Z0, dirty.Z1 do
 					local index = cellAt(config, x, y, z)
 					local left = buffer.readf32(self._left, index * 4)
-					if left > 0 then
+					if left > 0 and buffer.readu8(self._hidden, index) == 0 then
 						local start = buffer.readf32(self._start, index * 4)
 						local crack = crackOf(left / start)
-						table.insert(slotsY, MeltConfig.GetSlot(config.Look, buffer.readu8(self._band, index), crack))
+						local shown = math.max(crack, buffer.readu8(self._shock, index))
+						table.insert(slotsY, MeltConfig.GetSlot(config.Look, buffer.readu8(self._band, index), shown))
 						table.insert(fillsY, start * MeltConfig.CrackFill[crack + 1])
 					else
 						table.insert(slotsY, 0)
@@ -274,6 +286,29 @@ local function hpPerFill(self: MeltField, index: number): number
 	return self._hpPerFill * buffer.readf32(self._tough, index * 4)
 end
 
+-- Cracks spread into the ice around a cell that was hit: a little around a worn one, further and deeper around a hole.
+-- Only looks: the cells keep their HP.
+local function spreadCracks(self: MeltField, index: number, broke: boolean)
+	local config = self.Config
+	local x, y, z = placeOf(config, index)
+	for dz = -1, 1 do
+		for dy = -1, 1 do
+			for dx = -1, 1 do
+				local steps = math.abs(dx) + math.abs(dy) + math.abs(dz)
+				local crack = if broke then (if steps == 1 then 2 else 1) elseif steps == 1 then 1 else 0
+				local nx, ny, nz = x + dx, y + dy, z + dz
+				if steps > 0 and crack > 0 and nx >= 0 and ny >= 0 and nz >= 0 and nx < config.CellsX and ny < config.CellsY and nz < config.CellsZ then
+					local near = cellAt(config, nx, ny, nz)
+					if buffer.readf32(self._left, near * 4) > 0 and buffer.readu8(self._shock, near) < crack then
+						buffer.writeu8(self._shock, near, crack)
+						markDirty(self, near)
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Takes up to `hp` from a cell and returns what really went.
 local function take(self: MeltField, index: number, hp: number, fallen: boolean): number
 	local before = buffer.readf32(self._left, index * 4)
@@ -282,13 +317,25 @@ local function take(self: MeltField, index: number, hp: number, fallen: boolean)
 	local after = before - hp / perFill
 	if after < start * 0.04 then
 		after = 0
+	end
+	local steps = (if after == 0 then MeltConfig.CrackSteps else crackOf(after / start)) - crackOf(before / start)
+	if steps > 0 and self.OnWorn then
+		self.OnWorn(index, steps)
+	end
+	if after == 0 then
 		self.CellsLeft -= 1
 		self.Unsettled = true
 		table.insert(if fallen then self._fallen else self._broken, index)
+		if self.OnGone then
+			self.OnGone(index, fallen)
+		end
 	end
 	buffer.writef32(self._left, index * 4, after)
-	if after == 0 or crackOf(after / start) ~= crackOf(before / start) then
+	if steps > 0 then
 		markDirty(self, index)
+		if not fallen then
+			spreadCracks(self, index, after == 0)
+		end
 	end
 	local gone = (before - after) * perFill
 	self.HpLeft = if self.CellsLeft <= 0 then 0 else math.max(self.HpLeft - gone, 0)
@@ -333,6 +380,25 @@ function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: numbe
 					local ragged = (index * 7919 % 97) / 97 * 0.35
 					if aside + ragged * 0.6 <= 1 then
 						table.insert(targets, { Index = index, Order = aside + ragged + along * math.sqrt(wayLength) * 0.8 })
+					end
+				end
+			end
+		end
+	end
+	-- The ice right here is gone already, but a model around it still stands: the hit goes to the nearest ice that holds it.
+	local shellReach = config.ShellReach
+	if #targets == 0 and shellReach then
+		local far = shellReach / CELL
+		local fx0, fx1 = cellRange(from.X - far, from.X + far, config.CellsX)
+		local fy0, fy1 = cellRange(from.Y - far, from.Y + far, config.CellsY)
+		local fz0, fz1 = cellRange(from.Z - far, from.Z + far, config.CellsZ)
+		for z = fz0, fz1 do
+			for y = fy0, fy1 do
+				for x = fx0, fx1 do
+					local index = cellAt(config, x, y, z)
+					local away = (Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from).Magnitude
+					if away <= far and buffer.readf32(self._left, index * 4) > 0 then
+						table.insert(targets, { Index = index, Order = away })
 					end
 				end
 			end
@@ -409,6 +475,31 @@ function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number,
 		end
 	end
 	return finish(self, tally, center)
+end
+
+-- The numbers of all cells that start with ice and have their middle in a box (studs from the field's corner).
+function MeltField.GetCells(self: MeltField, low: Vector3, high: Vector3): { number }
+	local result = {}
+	for _, index in self._cells do
+		local place = middleOf(self, index) - self.Low
+		if place.X >= low.X and place.X <= high.X and place.Y >= low.Y and place.Y <= high.Y and place.Z >= low.Z and place.Z <= high.Z then
+			table.insert(result, index)
+		end
+	end
+	return result
+end
+
+-- Takes what is left of the hidden ones among these cells: their model just broke.
+function MeltField.RemoveHidden(self: MeltField, cells: { number }, fallen: boolean): Removed
+	local tally = newTally()
+	for _, index in cells do
+		if buffer.readu8(self._hidden, index) == 1 and buffer.readf32(self._left, index * 4) > 0 then
+			local gone = take(self, index, math.huge, fallen)
+			tally.Hp += gone
+			tally.Sum += middleOf(self, index) * gone
+		end
+	end
+	return finish(self, tally, self.Low)
 end
 
 -- Columns, for the end of a zone (FinaleService) --------------------------------

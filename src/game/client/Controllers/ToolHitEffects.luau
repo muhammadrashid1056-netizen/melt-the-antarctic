@@ -6,7 +6,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local EffectsConfig = require(ReplicatedStorage.Shared.Config.EffectsConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local CrackController = require(script.Parent.CrackController)
 local IceBreakController = require(script.Parent.IceBreakController)
 local LobEffects = require(script.Parent.LobEffects)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
@@ -26,16 +28,19 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 		LobEffects.Throw(tip, point, ToolConfig.GetFlightSeconds(lob, eye, point), lob.Height, lob.Size, tool.FlameColor, function()
 			LobEffects.Blast(point, MeltConfig.GetBrush(toolId).Radius * 0.8, tool.FlameColor)
 			MeltEffectsController.Burst(point)
+			CrackController.Hit(point, eye, true)
 		end)
 		return
 	end
+	CrackController.Hit(point, eye)
 	if not terrain then
 		return
 	end
 	local brush = MeltConfig.GetBrush(toolId)
+	local steam = EffectsConfig.SteamByTool[toolId] or 1
 	IceBreakController.Chip(point, eye, 1)
 	if not brush.Length then
-		MeltEffectsController.Melt(point, ice)
+		MeltEffectsController.Melt(point, ice, steam)
 		return
 	end
 	local stroke = MeltConfig.GetStroke(brush, eye, point)
@@ -45,7 +50,7 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 		for _ = 1, 2 do
 			local along = math.sqrt(math.random())
 			local radius = stroke.FromRadius + (stroke.ToRadius - stroke.FromRadius) * along
-			MeltEffectsController.Melt(stroke.From + way * along + Vector3.new(math.random() - 0.5, math.random() * 0.6, math.random() - 0.5) * radius, true)
+			MeltEffectsController.Melt(stroke.From + way * along + Vector3.new(math.random() - 0.5, math.random() * 0.6, math.random() - 0.5) * radius, true, steam)
 		end
 		return
 	end
@@ -53,7 +58,7 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 		LobEffects.Bolt(tip, stroke.To, brush.Radius * 0.5, tool.FlameColor)
 		IceBreakController.Chip(point, eye, 5)
 	end
-	MeltEffectsController.Bore(point, eye, ice)
+	MeltEffectsController.Bore(point, eye, ice, steam)
 end
 
 return ToolHitEffects
