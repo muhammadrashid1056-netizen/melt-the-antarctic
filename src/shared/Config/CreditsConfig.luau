@@ -24,9 +24,10 @@ CreditsConfig.Credits = {
 	{ Asset = "PBR Snow Ball", Creator = "Hjhdddyr", AssetId = 15593888122 },
 	{ Asset = "Flipbook Particles (Smoke) V1", Creator = "arbokcompanion0", AssetId = 15383956015 },
 	{ Asset = "Glacier 2022 Material", Creator = "DesignWithMarko", AssetId = 14358071611 },
-	{ Asset = "Cracked Ice Material", Creator = "seG1as", AssetId = 15231691279 },
 	{ Asset = "Overcast Clouds (Realistic Cloudy Skybox)", Creator = "Kasuraa3", AssetId = 111906627292355 },
 	{ Asset = "Glowing Mushrooms", Creator = "lilpotatoe2", AssetId = 11102979945 },
+	{ Asset = "Pinetree", Creator = "SM64_MAKER2exe", AssetId = 8788276454 },
+	{ Asset = "Christmas tree (second model)", Creator = "ZacioGame50", AssetId = 17379306494 },
 } :: { Credit }
 
 return CreditsConfig

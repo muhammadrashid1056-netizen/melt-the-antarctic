@@ -66,9 +66,19 @@ IceShapes.Wave = {
 	end,
 } :: Shape
 
--- Zone 2: an ice castle (CastleConfig) on a slab of ice: four corner towers and a gate in the outer wall, a keep with a hall
--- inside, and a tall spire. Bands: 1 foundation, 2 and 3 roofs, 4 and 5 walls, 6 trims.
+-- Zone 2: an ice castle (CastleConfig) on a slab of ice: eight-sided towers with needle spires, a gate and pointed niches in
+-- the outer wall, and a great stepped tower with a hall inside. Bands: 1 foundation, 2 and 3 spires, 4 and 5 walls, 6 trims.
 local BASE, ROOF_LOW, ROOF_HIGH, WALL_LOW, WALL_HIGH, TRIM = 0.05, 0.25, 0.42, 0.58, 0.75, 0.92
+
+-- How far a spot is from the middle of an eight-sided tower, measured to its flat sides.
+local function eightSided(x: number, z: number): number
+	x, z = math.abs(x), math.abs(z)
+	return math.max(x, z, (x + z) * 0.7071)
+end
+
+local function inArch(along: number, y: number, half: number, height: number): boolean
+	return along < half and y < height + (half - along) * CastleConfig.ArchRise
+end
 
 local function isTooth(along: number): boolean
 	return along // CastleConfig.Tooth % 2 == 0
@@ -90,20 +100,20 @@ local function castleAt(at: Vector3): number?
 	end
 	-- The gate, the hall and its door stay open, whatever stands above them.
 	local wall, gate = CastleConfig.Wall, CastleConfig.Gate
-	local keep, hall, door = CastleConfig.Keep, CastleConfig.Hall, CastleConfig.Door
-	if side < gate.Half and z < wall.Front + wall.Half + 4 and y < gate.Height + math.sqrt(gate.Half ^ 2 - side ^ 2) then
+	local centre, hall, door = CastleConfig.Centre, CastleConfig.Hall, CastleConfig.Door
+	if z < wall.Front + wall.Half + 4 and inArch(side, y, gate.Half, gate.Height) then
 		return nil
 	end
 	if side < hall.Half and z > hall.Front and z < hall.Back and y < hall.Height + 5 * math.sqrt(1 - (side / hall.Half) ^ 2) then
 		return nil
 	end
-	if side < door.Half and z >= keep.Front - 6 and z <= hall.Front and y < door.Height + math.sqrt(door.Half ^ 2 - side ^ 2) then
+	if z >= centre.Z - centre.Tiers[1].Radius - 8 and z <= hall.Front and inArch(side, y, door.Half, door.Height) then
 		return nil
 	end
 	local wallBand = if y < 9 then BASE elseif y + math.noise(at.X / 24, z / 24) * 10 > 44 then WALL_HIGH else WALL_LOW
 	local skirt = CastleConfig.Skirt
 	for _, tower in CastleConfig.Towers do
-		local away = math.sqrt((side - tower.Side) ^ 2 + (z - tower.Z) ^ 2)
+		local away = eightSided(side - tower.Side, z - tower.Z)
 		if y <= tower.Top then
 			local head = y > tower.Top - CastleConfig.HeadHeight
 			local out = if head then CastleConfig.Flare else skirt.Out * math.max(1 - y / skirt.Height, 0)
@@ -112,8 +122,18 @@ local function castleAt(at: Vector3): number?
 			end
 		elseif y <= tower.Tip then
 			local up = (y - tower.Top) / (tower.Tip - tower.Top)
-			if away <= (tower.Radius + CastleConfig.Eaves) * (1 - up) + 1 then
-				return if up > 0.85 then TRIM elseif up > 0.42 then ROOF_HIGH else ROOF_LOW
+			if away <= (tower.Radius + CastleConfig.SpireFoot) * (1 - up) ^ CastleConfig.SpireCurve + 1.8 then
+				return if up > 0.8 then TRIM elseif up > 0.35 then ROOF_HIGH else ROOF_LOW
+			end
+		end
+	end
+	local aroundCentre = eightSided(side, z - centre.Z)
+	for _, tier in centre.Tiers do
+		if aroundCentre <= tier.Radius then
+			if y <= tier.Height then
+				return if y > tier.Height - 4 then TRIM else wallBand
+			elseif y <= tier.Height + 4 and aroundCentre > tier.Radius - 4 and isTooth(side + z) then
+				return TRIM
 			end
 		end
 	end
@@ -121,6 +141,20 @@ local function castleAt(at: Vector3): number?
 	local inBack = math.abs(z - wall.Back) <= wall.Half and side <= wall.Side
 	local inSide = math.abs(side - wall.Side) <= wall.Half and z >= wall.Front and z <= wall.Back
 	if inFront or inBack or inSide then
+		local niche = CastleConfig.Niche
+		if inFront and z < wall.Front - wall.Half + niche.Depth then
+			for _, place in niche.Fronts do
+				if inArch(math.abs(side - place), y, niche.Half, niche.Height) then
+					return nil
+				end
+			end
+		elseif inSide and side > wall.Side + wall.Half - niche.Depth then
+			for _, place in niche.Sides do
+				if inArch(math.abs(z - place), y, niche.Half, niche.Height) then
+					return nil
+				end
+			end
+		end
 		if y <= wall.Height then
 			return if y > wall.Height - 4 then TRIM else wallBand
 		elseif y <= wall.Height + 4 and isTooth(if inSide then z else side) then
@@ -128,40 +162,10 @@ local function castleAt(at: Vector3): number?
 		end
 	end
 	local buttress = CastleConfig.Buttress
-	if y <= buttress.Top then
-		local out = buttress.Out * (1 - y / buttress.Top * 0.7)
-		if side >= wall.Side and side <= wall.Side + wall.Half + out then
-			for _, place in buttress.Sides do
-				if math.abs(z - place) <= buttress.Half then
-					return wallBand
-				end
-			end
-		elseif z >= wall.Back and z <= wall.Back + wall.Half + out then
-			for _, place in buttress.Backs do
-				if math.abs(side - place) <= buttress.Half then
-					return wallBand
-				end
-			end
-		end
-	end
-	if side <= keep.Half and z >= keep.Front and z <= keep.Back then
-		if y <= keep.Height then
-			return if y > keep.Height - 4 then TRIM else wallBand
-		elseif y <= keep.Height + 4 then
-			local onSide = side > keep.Half - 4
-			if (onSide or z < keep.Front + 4 or z > keep.Back - 4) and isTooth(if onSide then z else side) then
-				return TRIM
-			end
-		end
-	end
-	local upper = CastleConfig.UpperKeep
-	if side <= upper.Half and z >= upper.Front and z <= upper.Back then
-		if y <= upper.Height then
-			return if y > upper.Height - 4 then TRIM else wallBand
-		elseif y <= upper.Height + 4 then
-			local onSide = side > upper.Half - 4
-			if (onSide or z < upper.Front + 4 or z > upper.Back - 4) and isTooth(if onSide then z else side) then
-				return TRIM
+	if y <= buttress.Top and z >= wall.Back and z <= wall.Back + wall.Half + buttress.Out * (1 - y / buttress.Top * 0.7) then
+		for _, place in buttress.Backs do
+			if math.abs(side - place) <= buttress.Half then
+				return wallBand
 			end
 		end
 	end

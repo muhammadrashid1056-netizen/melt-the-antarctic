@@ -6,6 +6,13 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.34 · 2026-12-24 · Milestone 8b: an ice palace, storybook trees and no more blue pattern
+- **Changed:** the castle is now a tall ice sculpture: slender eight-sided towers with needle spires around a stepped centre tower, 188 studs high, with a pointed gate and niches. Carved ice with ribs and arches, cold white windows, glowing ribs and crowns of ice needles. The gold trims, flags and banners are gone.
+- **Changed:** all pines and bushes in Zone 2 use free Creator Store models now: layered branches with green edges under thick snow.
+- **Fixed:** the blue crack pattern on ice you are melting is gone, in Zones 1 and 2. Ice only gets paler and sinks in.
+- **Fixed:** Aurora Night no longer makes ice blindingly bright.
+- **Fixed:** the castle gets fewer decorations when Low Performance switches on after it was built.
+
 ## 0.8.33 · 2026-12-24 · Milestone 8b: a bigger, carved castle and a cartoony forest
 - **Changed:** the ice castle is about one and a half times as tall (158 studs) and wider, with flat, sharp faces like carved ice. It stands on a slab of ice with a ramp, and has slanted supports, battlements and gold ledges.
 - **Changed:** the castle's lower ice is much tougher and holds up more, so cutting at its feet no longer brings it down quickly. 55,000 HP (was 40,000) and more shards.

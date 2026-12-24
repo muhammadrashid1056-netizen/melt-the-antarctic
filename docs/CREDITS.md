@@ -21,8 +21,9 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | PBR Snow Ball (material: slush) | Hjhdddyr | 15593888122 |
 | Flipbook Particles (Smoke) V1 (texture: steam) | arbokcompanion0 | 15383956015 |
 | Glacier 2022 Material | DesignWithMarko | 14358071611 |
-| Cracked Ice Material | seG1as | 15231691279 |
 | Overcast Clouds (Realistic Cloudy Skybox) | Kasuraa3 | 111906627292355 |
 | Glowing Mushrooms | lilpotatoe2 | 11102979945 |
+| Pinetree | SM64_MAKER2exe | 8788276454 |
+| Christmas tree (second model) | ZacioGame50 | 17379306494 |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

@@ -1,6 +1,6 @@
 --!strict
--- CastleController: what makes the ice castle of Zone 2 look like one (CastleConfig), on this client only: glowing windows,
--- gold trims, crystal tips, flags and banners, and the ice heart in the hall. Every piece hangs on the ice behind it: once
+-- CastleController: what makes the ice castle of Zone 2 look like one (CastleConfig), on this client only: glowing windows
+-- and ribs, crowns of ice needles, crystal tips, pale trims, and the ice heart in the hall. Every piece hangs on the ice behind it: once
 -- that ice is gone, the piece falls and shatters. The heart stands until the finale. A whole castle gets everything back.
 -- Shapes come from ReplicatedStorage.CastleParts (Pane, Frame), made in Studio. Low Performance: fewer pieces, one light.
 
@@ -20,15 +20,15 @@ local CHECK_EVERY = 0.15 -- seconds
 local RETRY_EVERY = 1.5 -- seconds between tries to hang pieces whose ice has not streamed in yet
 local CHECKS = 45 -- pieces looked at each time while the castle is breaking
 local GRAVITY = 70
-local GOLD = Color3.fromRGB(255, 205, 120)
-local WARM = Color3.fromRGB(255, 166, 74)
+local TRIM = Color3.fromRGB(176, 222, 246)
+local LIT = Color3.fromRGB(150, 226, 255)
+local RIB = Color3.fromRGB(142, 192, 220)
 local AQUA = Color3.fromRGB(92, 214, 255)
-local CLOTH = Color3.fromRGB(58, 66, 190)
-local FLAG = Vector3.new(0.3, 8, 15)
+local ROSE = Color3.fromRGB(52, 128, 178)
 local PALE = Color3.fromRGB(226, 244, 255)
 
 type Probe = { From: Vector3, Way: Vector3 } -- hits ice while the piece is held
-type Piece = { Parts: { BasePart }, Probes: { Probe }, Flag: { Part: BasePart, Rest: CFrame, Seed: number }? }
+type Piece = { Parts: { BasePart }, Probes: { Probe } }
 type Falling = { Parts: { BasePart }, Speed: number, Turn: CFrame, Floor: number }
 
 local player = Players.LocalPlayer
@@ -144,61 +144,100 @@ local function addWindow(from: Vector3, way: Vector3, expected: number, scale: n
 	local turn = CFrame.lookAt(at, at + out)
 	pane.Size *= scale
 	pane.CFrame = turn * CFrame.new(0, 0, -0.25)
-	pane.Color = WARM
+	pane.Color = LIT
 	frame.Size *= scale
 	frame.CFrame = turn * CFrame.new(0, 0, -0.35)
 	frame.Color = PALE
 	if light then
-		addLight(pane, WARM, 16, 1.4)
+		addLight(pane, LIT, 16, 1.4)
 	end
 	add({ pane, frame }, { { From = at + out * 3, Way = -out * 7 } })
 	return true
 end
 
-local function addRing(centre: Vector3, radius: number, height: number, light: boolean): boolean
+-- The corner of an eight-sided tower: 1 to 8. Its corners stand a little further out than its flat sides.
+local function cornerWay(index: number): Vector3
+	return CFrame.Angles(0, (index - 0.5) / 8 * math.pi * 2, 0).LookVector
+end
+local CORNER_OUT = 1.08
+
+-- A crown of ice needles around the foot of a spire.
+local function addCrown(tower: CastleConfig.Tower, centre: Vector3): boolean
+	local radius = tower.Radius + CastleConfig.Flare
+	local at = centre + Vector3.new(0, tower.Top - 2, 0)
 	local probes = {}
-	for step = 0, 5 do
-		local out = CFrame.Angles(0, step / 6 * math.pi * 2, 0).LookVector
-		table.insert(probes, { From = centre + out * (radius + 1), Way = -out * 7 })
+	for index = 1, 8, 2 do
+		local out = CFrame.Angles(0, index / 8 * math.pi * 2, 0).LookVector
+		table.insert(probes, { From = at + out * (radius + 3), Way = -out * 8 })
 	end
 	if not isHeld({ Parts = {}, Probes = probes }) then
 		return false
 	end
-	local ring = newPart(Enum.PartType.Cylinder, Vector3.new(height, radius * 2, radius * 2), CFrame.new(centre) * CFrame.Angles(0, 0, math.pi / 2), GOLD, Enum.Material.SmoothPlastic)
-	ring.Reflectance = 0.12
-	if light then
-		addLight(ring, AQUA, 60, 0.9)
+	local parts: { BasePart } = {}
+	local tall = tower.Radius * 1.25
+	for index = 1, 8, if isLow() then 2 else 1 do
+		local needle = IceShardModel.new((index - 1) % IceShardModel.Kinds + 1)
+		needle.Size = IceShardModel.GetSize(tall, 0.2)
+		local foot = at + cornerWay(index) * (radius * CORNER_OUT - 0.6)
+		needle.CFrame = CFrame.lookAt(foot + Vector3.new(0, tall * 0.4, 0), foot + Vector3.new(0, tall, 0), Vector3.xAxis)
+		needle.Color = TRIM
+		needle.Parent = folder
+		table.insert(parts, needle)
 	end
-	add({ ring }, probes)
+	if tower.Light then
+		addLight(parts[1], AQUA, 50, 0.7)
+	end
+	add(parts, probes)
 	return true
 end
 
--- A crystal on a tower's tip, and a flag on the biggest.
+-- One glowing rib up a corner of a tower.
+local function addRib(tower: CastleConfig.Tower, centre: Vector3, index: number): boolean
+	local low, high = CastleConfig.Skirt.Height, tower.Top - CastleConfig.HeadHeight
+	if tower.Side < CastleConfig.Wall.Side and tower.Z > CastleConfig.Wall.Front then
+		low = tower.Windows[1] - 8 -- its foot stands inside the great tower
+	end
+	local way = cornerWay(index)
+	local out = tower.Radius * CORNER_OUT
+	local probes: { Probe } = {}
+	local surface = 0 -- where the ice really ends: the outermost of the hits
+	for step = 1, 3 do
+		local spot = centre + Vector3.new(0, low + (high - low) * (step - 0.5) / 3, 0) + way * (out + 5)
+		table.insert(probes, { From = spot, Way = -way * 10 })
+		local hit = workspace:Raycast(spot, -way * 10, terrainOnly)
+		if hit then
+			surface = math.max(surface, out + 5 - hit.Distance)
+		end
+	end
+	if not isHeld({ Parts = {}, Probes = probes }) then
+		return false
+	end
+	local spot = centre + Vector3.new(0, (low + high) / 2, 0) + way * (surface + 0.1)
+	local rib = newPart(Enum.PartType.Block, Vector3.new(0.8, high - low, 0.8), CFrame.lookAt(spot, spot + way) * CFrame.Angles(0, math.pi / 4, 0), RIB, Enum.Material.Neon)
+	rib.Transparency = 0.35 -- softens the glow
+	add({ rib }, probes)
+	return true
+end
+
+-- A needle of crystals on a spire's tip.
 local function addTip(tower: CastleConfig.Tower, centre: Vector3): boolean
-	local tip = findIce(centre + Vector3.new(0, tower.Tip + 8, 0), Vector3.new(0, -1, 0), 9)
+	local tip = findIce(centre + Vector3.new(0, tower.Tip + 8, 0), Vector3.new(0, -1, 0), 10)
 	if not tip then
 		return false
 	end
-	local crystal, size, turn = IceShardModel.newCluster(random:NextInteger(1, IceShardModel.ClusterKinds))
-	local tall = tower.Radius * 0.7
-	crystal.Size = size * tall
-	crystal.CFrame = CFrame.new(tip + Vector3.new(0, tall * 0.25, 0)) * turn
-	crystal.Parent = folder
-	local parts = { crystal }
-	local piece = add(parts, { { From = tip + Vector3.new(0, 2, 0), Way = Vector3.new(0, -7, 0) } })
-	if tower.Flag then
-		local pole = newPart(Enum.PartType.Cylinder, Vector3.new(20, 0.8, 0.8), CFrame.new(tip + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, math.pi / 2), GOLD, Enum.Material.SmoothPlastic)
-		local cloth = Instance.new("WedgePart")
-		cloth.Size = FLAG
-		cloth.Color = CLOTH
-		cloth.Material = Enum.Material.Fabric
-		dress(cloth)
-		local rest = CFrame.new(tip + Vector3.new(0, 14.8, 0)) * CFrame.Angles(0, math.rad(68), 0)
-		cloth.CFrame = rest * CFrame.new(0, 0, -FLAG.Z / 2 - 0.2)
-		table.insert(parts, pole)
-		table.insert(parts, cloth)
-		piece.Flag = { Part = cloth, Rest = rest, Seed = random:NextNumber(0, 10) }
-	end
+	local cluster, size, turn = IceShardModel.newCluster(random:NextInteger(1, IceShardModel.ClusterKinds))
+	local wide = tower.Radius * 0.6
+	cluster.Size = size * wide
+	cluster.CFrame = CFrame.new(tip + Vector3.new(0, wide * 0.1, 0)) * turn
+	cluster.Color = TRIM
+	cluster.Parent = folder
+	local tall = tower.Radius * 1.5
+	local needle = IceShardModel.new(1)
+	needle.Size = IceShardModel.GetSize(tall, 0.16)
+	needle.CFrame = CFrame.lookAt(tip + Vector3.new(0, tall * 0.4, 0), tip + Vector3.new(0, tall, 0), Vector3.xAxis)
+	needle.Color = TRIM
+	needle.Parent = folder
+	add({ cluster, needle }, { { From = tip + Vector3.new(0, 2, 0), Way = Vector3.new(0, -7, 0) } })
 	return true
 end
 
@@ -206,12 +245,14 @@ local function addTower(tower: CastleConfig.Tower, x: number)
 	local low = isLow()
 	local centre = place(x, 0, tower.Z)
 	try(function()
-		return addRing(centre + Vector3.new(0, tower.Top + 0.6, 0), tower.Radius + CastleConfig.Eaves + 1.7, 1, false)
+		return addCrown(tower, centre)
 	end)
-	if not low then
-		try(function()
-			return addRing(centre + Vector3.new(0, tower.Top - CastleConfig.HeadHeight, 0), tower.Radius + 2.8, 0.9, tower.Light)
-		end)
+	if tower.Ribs then
+		for index = 1, 8, if low then 2 else 1 do
+			try(function()
+				return addRib(tower, centre, index)
+			end)
+		end
 	end
 	-- Windows look outwards, away from the castle's middle, and to the front.
 	local side = if x < CastleConfig.Middle then -1 elseif x > CastleConfig.Middle then 1 else 0
@@ -241,22 +282,7 @@ local function addTower(tower: CastleConfig.Tower, x: number)
 	end)
 end
 
-local function addBanner(x: number, top: number): boolean
-	local front = CastleConfig.Wall.Front - CastleConfig.Wall.Half
-	local at = findIce(place(x, top - 4, front - 8), Vector3.new(0, 0, 1), 8)
-	if not at then
-		return false
-	end
-	local rest = CFrame.new(at.X, corner.Y + top, at.Z - 0.6)
-	local rod = newPart(Enum.PartType.Cylinder, Vector3.new(9, 0.7, 0.7), rest, GOLD, Enum.Material.SmoothPlastic)
-	local cloth = newPart(Enum.PartType.Block, Vector3.new(7, 15, 0.25), rest * CFrame.new(0, -7.5, 0), CLOTH, Enum.Material.Fabric)
-	local star = newPart(Enum.PartType.Block, Vector3.new(3.2, 3.2, 0.3), rest * CFrame.new(0, -6.5, -0.1) * CFrame.Angles(0, 0, math.pi / 4), GOLD, Enum.Material.SmoothPlastic)
-	local hem = newPart(Enum.PartType.Block, Vector3.new(7, 0.7, 0.35), rest * CFrame.new(0, -15, 0), GOLD, Enum.Material.SmoothPlastic)
-	add({ rod, cloth, star, hem }, { { From = at - Vector3.new(0, 0, 3), Way = Vector3.new(0, 0, 7) } })
-	return true
-end
-
--- A gold ledge along a wall, in pieces that fall one by one. `spot` gives a place in front of the wall.
+-- A pale ledge along a wall, in pieces that fall one by one. `spot` gives a place in front of the wall.
 local function addLedge(spec: { From: number, To: number }, spot: (number) -> Vector3, way: Vector3)
 	local count = math.ceil((spec.To - spec.From) / CastleConfig.LedgeLength)
 	local length = (spec.To - spec.From) / count
@@ -266,7 +292,7 @@ local function addLedge(spec: { From: number, To: number }, spot: (number) -> Ve
 			if not at then
 				return false
 			end
-			local ledge = newPart(Enum.PartType.Block, Vector3.new(length + 0.1, 1.3, 1.6), CFrame.lookAt(at, at - way), GOLD, Enum.Material.SmoothPlastic)
+			local ledge = newPart(Enum.PartType.Block, Vector3.new(length + 0.1, 1.3, 1.6), CFrame.lookAt(at, at - way), TRIM, Enum.Material.SmoothPlastic)
 			ledge.Reflectance = 0.12
 			add({ ledge }, { { From = at - way * 3, Way = way * 7 } })
 			return true
@@ -282,14 +308,43 @@ local function addRose(): boolean
 	end
 	local flat = CFrame.new(at) * CFrame.Angles(0, math.pi / 2, 0)
 	local parts = {
-		newPart(Enum.PartType.Cylinder, Vector3.new(1, spec.Across + 1.8, spec.Across + 1.8), flat, GOLD, Enum.Material.SmoothPlastic),
-		newPart(Enum.PartType.Cylinder, Vector3.new(1.3, spec.Across, spec.Across), flat, AQUA, Enum.Material.Neon),
+		newPart(Enum.PartType.Cylinder, Vector3.new(1, spec.Across + 1.8, spec.Across + 1.8), flat, TRIM, Enum.Material.SmoothPlastic),
+		newPart(Enum.PartType.Cylinder, Vector3.new(1.3, spec.Across, spec.Across), flat, ROSE, Enum.Material.Neon),
 	}
 	for spoke = 0, 3 do
 		table.insert(parts, newPart(Enum.PartType.Block, Vector3.new(0.45, spec.Across, 1.6), CFrame.new(at) * CFrame.Angles(0, 0, spoke * math.pi / 4), PALE, Enum.Material.SmoothPlastic))
 	end
-	addLight(parts[2], AQUA, 26, 1.8)
+	addLight(parts[2], AQUA, 26, 1)
 	add(parts, { { From = at - Vector3.new(0, 0, 3), Way = Vector3.new(0, 0, 7) } })
+	return true
+end
+
+-- A pointed frame around the gate.
+local function addGate(): boolean
+	local gate, wall = CastleConfig.Gate, CastleConfig.Wall
+	local front = wall.Front - wall.Half
+	local out = gate.Half + 1
+	local probes = {}
+	local parts: { BasePart } = {}
+	local peak = place(CastleConfig.Middle, gate.Height + out * CastleConfig.ArchRise, front - 0.6)
+	for _, side in { -1, 1 } do
+		table.insert(probes, { From = place(CastleConfig.Middle + side * (gate.Half + 3), gate.Height, front - 6), Way = Vector3.new(0, 0, 12) })
+		local foot = place(CastleConfig.Middle + side * out, 3, front - 0.6)
+		local spring = place(CastleConfig.Middle + side * out, gate.Height, front - 0.6)
+		for _, line in { { foot, spring }, { spring, peak } } do
+			local length = (line[2] - line[1]).Magnitude
+			local turn = CFrame.lookAt((line[1] + line[2]) / 2, line[2], Vector3.zAxis)
+			table.insert(parts, newPart(Enum.PartType.Block, Vector3.new(2, 2.6, length + 1), turn, TRIM, Enum.Material.SmoothPlastic))
+			table.insert(parts, newPart(Enum.PartType.Block, Vector3.new(0.4, 2.9, length), turn, RIB, Enum.Material.Neon))
+		end
+	end
+	if not isHeld({ Parts = {}, Probes = probes }) then
+		for _, part in parts do
+			part:Destroy()
+		end
+		return false
+	end
+	add(parts, probes)
 	return true
 end
 
@@ -361,14 +416,8 @@ local function build(zoneFolder: Instance)
 			end
 		end
 	end
-	for _, spec in CastleConfig.Banners do
-		for _, side in { -1, 1 } do
-			try(function()
-				return addBanner(CastleConfig.Middle + side * spec[1], spec[2])
-			end)
-		end
-	end
 	try(addRose)
+	try(addGate)
 	if zoneFolder:GetAttribute("FinaleAt") == nil then
 		addHeart()
 	end
@@ -384,14 +433,6 @@ local function drop(piece: Piece)
 end
 
 local function step(dt: number)
-	local now = os.clock()
-	for _, piece in pieces do
-		local flag = piece.Flag
-		if flag then
-			local sway = math.sin(now * 2.1 + flag.Seed) + math.sin(now * 3.7 + flag.Seed * 2) * 0.5
-			flag.Part.CFrame = flag.Rest * CFrame.Angles(0, math.rad(CastleConfig.FlagSway) * sway * 0.7, 0) * CFrame.new(0, 0, -FLAG.Z / 2 - 0.2)
-		end
-	end
 	for index = #falling, 1, -1 do
 		local group = falling[index]
 		group.Speed += GRAVITY * dt
@@ -429,6 +470,7 @@ end
 
 local function watch(zoneFolder: Instance)
 	local built = false
+	local builtLow = false -- Low Performance may switch on later: then it is built again with fewer pieces
 	local lastPercent = -1
 	local quietAt = 0
 	local cursor = 0
@@ -446,7 +488,7 @@ local function watch(zoneFolder: Instance)
 			continue
 		end
 		local near = (workspace.CurrentCamera.CFrame.Position - middle).Magnitude < CastleConfig.ShowRange
-		if built and (not near or (percent == 0 and lastPercent > 0)) then
+		if built and (not near or (percent == 0 and lastPercent > 0) or builtLow ~= isLow()) then
 			clear()
 			built = false
 			task.wait(0.5) -- a new castle's ice takes a moment to arrive
@@ -456,6 +498,7 @@ local function watch(zoneFolder: Instance)
 			if workspace:Raycast(place(CastleConfig.Middle, 120, 4), Vector3.new(0, -140, 0), terrainOnly) then
 				build(zoneFolder)
 				built = true
+				builtLow = isLow()
 				retryAt = os.clock() + RETRY_EVERY
 			end
 		end

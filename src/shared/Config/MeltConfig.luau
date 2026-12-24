@@ -75,7 +75,7 @@ MeltConfig.Fields = {
 			Slot = 23,
 			Base = Enum.Material.Glacier,
 			Variant = "ClearIce",
-			CrackedVariant = "FracturedIce",
+			CrackedVariant = "ClearIce", -- the same: a crack pattern looks like a stain on terrain
 			Bands = {
 				Color3.fromRGB(62, 150, 196),
 				Color3.fromRGB(76, 168, 208),
@@ -93,26 +93,26 @@ MeltConfig.Fields = {
 		Shards = 1770,
 		Blocks = 600,
 	},
-	-- An ice castle in a clearing in the forest (CastleConfig). Pale walls, blue roofs, white trims. The base
+	-- An ice castle in a clearing in the forest (CastleConfig). Deep blue below, pale at the tips. The base
 	-- material also sets how terrain is cut: Concrete gives flat faces with sharp edges, like carved ice.
 	[2] = {
-		Corner = Vector3.new(-88, 0, 272),
-		CellsX = 44,
-		CellsY = 40,
-		CellsZ = 36,
+		Corner = Vector3.new(-84, 0, 276),
+		CellsX = 42,
+		CellsY = 48,
+		CellsZ = 32,
 		Shape = "Castle",
 		Look = {
 			Slot = 49, -- to 60
 			Base = Enum.Material.Concrete,
-			Variant = "CarvedIce",
-			CrackedVariant = "CarvedIceCracked",
+			Variant = "FlutedIce",
+			CrackedVariant = "FlutedIce",
 			Bands = {
-				Color3.fromRGB(92, 142, 212),
-				Color3.fromRGB(92, 126, 236),
-				Color3.fromRGB(132, 172, 250),
-				Color3.fromRGB(132, 204, 240),
-				Color3.fromRGB(168, 224, 248),
-				Color3.fromRGB(238, 248, 255),
+				Color3.fromRGB(92, 146, 196),
+				Color3.fromRGB(104, 160, 212),
+				Color3.fromRGB(150, 200, 234),
+				Color3.fromRGB(126, 188, 222),
+				Color3.fromRGB(158, 210, 234),
+				Color3.fromRGB(212, 236, 248),
 			},
 			Cracked = Color3.fromRGB(230, 246, 255),
 		},

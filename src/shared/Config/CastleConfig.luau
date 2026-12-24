@@ -1,54 +1,67 @@
 --!strict
--- The ice castle of Zone 2. IceShapes (server) builds the ice from these numbers and CastleController (client) hangs the
--- windows, trims and flags on it, so both always fit. All places are in studs from the low corner of the castle's field
--- (MeltConfig.Fields[2].Corner): X to the right, Z away from the player who comes from the shore. X is mirrored around
--- Middle, so most numbers are a "Side": studs left and right of it. Flat walls lie on multiples of 4 (terrain cells).
+-- The ice castle of Zone 2: a tall ice sculpture of slender eight-sided towers with needle spires. IceShapes (server)
+-- builds the ice from these numbers and CastleController (client) hangs the ribs, crowns and windows on it, so both always
+-- fit. All places are in studs from the low corner of the castle's field (MeltConfig.Fields[2].Corner): X to the right,
+-- Z away from the player who comes from the shore. X is mirrored around Middle, so most numbers are a "Side": studs left
+-- and right of it. Flat walls lie on multiples of 4 (terrain cells).
 
 export type Tower = {
 	Side: number, -- 0 = one tower in the middle
 	Z: number,
-	Radius: number,
-	Top: number, -- where the roof starts
-	Tip: number, -- the point of the roof
+	Radius: number, -- to its flat sides
+	Top: number, -- where the spire starts
+	Tip: number, -- the point of the spire
 	Windows: { number }, -- heights
-	Flag: boolean,
-	Light: boolean, -- its lower trim lights the snow around it
+	Ribs: boolean, -- glowing ribs up its corners
+	Light: boolean, -- lights the snow around it
 }
+-- A step of the great centre tower: eight-sided, one on top of the other.
+export type Tier = { Radius: number, Height: number }
 -- On a wall: studs along it, height, the wall's own plane, and the size.
 export type Window = { Along: number, Height: number, Plane: number, Scale: number }
 
 local CastleConfig = {}
 
 CastleConfig.ZoneId = 2
-CastleConfig.Middle = 88
-CastleConfig.Flare = 3 -- studs a tower's head sticks out
-CastleConfig.HeadHeight = 10
-CastleConfig.Eaves = 4.5 -- studs the roof sticks out
-CastleConfig.Skirt = { Out = 5, Height = 20 } -- towers get wider towards the ground
+CastleConfig.Middle = 84
+CastleConfig.Flare = 2.5 -- studs a tower's head sticks out
+CastleConfig.HeadHeight = 8
+CastleConfig.SpireFoot = 1 -- studs a spire is wider than its tower
+CastleConfig.SpireCurve = 1.35 -- above 1: hollow sides, like a needle
+CastleConfig.Skirt = { Out = 4, Height = 16 } -- towers get wider towards the ground
 
 -- The whole castle stands on one slab of ice, with a ramp up to the gate.
-CastleConfig.Terrace = { Side = 80, Front = 8, Back = 136, Height = 4, CutCorner = 20, RampHalf = 14, RampLength = 12 }
+CastleConfig.Terrace = { Side = 80, Front = 8, Back = 124, Height = 4, CutCorner = 24, RampHalf = 14, RampLength = 12 }
 
 CastleConfig.Towers = {
-	{ Side = 66, Z = 30, Radius = 16, Top = 64, Tip = 102, Windows = { 28, 46 }, Flag = true, Light = true },
-	{ Side = 66, Z = 114, Radius = 16, Top = 72, Tip = 110, Windows = { 28, 52 }, Flag = false, Light = true },
-	{ Side = 26, Z = 24, Radius = 11, Top = 52, Tip = 80, Windows = { 22, 36 }, Flag = false, Light = false },
-	{ Side = 36, Z = 54, Radius = 9.5, Top = 90, Tip = 118, Windows = { 60, 74 }, Flag = false, Light = false },
-	{ Side = 36, Z = 98, Radius = 9.5, Top = 90, Tip = 118, Windows = { 60, 74 }, Flag = false, Light = false },
-	{ Side = 0, Z = 78, Radius = 15, Top = 126, Tip = 158, Windows = { 111 }, Flag = true, Light = false },
+	{ Side = 62, Z = 24, Radius = 11.5, Top = 58, Tip = 100, Windows = { 24, 40 }, Ribs = true, Light = true },
+	{ Side = 62, Z = 106, Radius = 11.5, Top = 66, Tip = 108, Windows = { 24, 46 }, Ribs = true, Light = true },
+	{ Side = 64, Z = 66, Radius = 8, Top = 42, Tip = 70, Windows = { 26 }, Ribs = true, Light = false },
+	{ Side = 21, Z = 20, Radius = 8, Top = 46, Tip = 80, Windows = { 20, 33 }, Ribs = true, Light = false },
+	{ Side = 20, Z = 40, Radius = 7, Top = 84, Tip = 124, Windows = { 58, 72 }, Ribs = true, Light = false },
+	{ Side = 32, Z = 66, Radius = 7, Top = 76, Tip = 114, Windows = { 62 }, Ribs = true, Light = false },
+	{ Side = 20, Z = 90, Radius = 7.5, Top = 98, Tip = 140, Windows = { 74, 86 }, Ribs = true, Light = false },
+	{ Side = 0, Z = 64, Radius = 12, Top = 134, Tip = 188, Windows = { 108, 122 }, Ribs = true, Light = true },
 } :: { Tower }
 
-CastleConfig.Wall = { Side = 66, Front = 30, Back = 114, Half = 6, Height = 36 }
-CastleConfig.Gate = { Half = 11, Height = 16 } -- an arch: its round top comes on Height
-CastleConfig.Keep = { Half = 36, Front = 52, Back = 100, Height = 76 }
-CastleConfig.UpperKeep = { Half = 24, Front = 60, Back = 92, Height = 104 }
-CastleConfig.Tooth = 8 -- studs: battlements
-CastleConfig.Hall = { Half = 16, Front = 62, Back = 90, Height = 26 }
-CastleConfig.Door = { Half = 8, Height = 14 }
-CastleConfig.Heart = Vector3.new(88, 4, 78) -- the glowing crystal in the hall
+CastleConfig.Centre = {
+	Z = 64,
+	Tiers = { { Radius = 32, Height = 56 }, { Radius = 24, Height = 92 }, { Radius = 16, Height = 104 } } :: { Tier },
+}
 
--- Slanted supports against the outer wall: studs along it, on the two sides and at the back.
-CastleConfig.Buttress = { Half = 4, Out = 7, Top = 30, Sides = { 60, 84 }, Backs = { 12, 36 } }
+CastleConfig.Wall = { Side = 62, Front = 22, Back = 106, Half = 6, Height = 32 }
+CastleConfig.Gate = { Half = 9, Height = 13 } -- pointed: its top is Half * ArchRise above Height
+CastleConfig.ArchRise = 1.3
+CastleConfig.Tooth = 8 -- studs: battlements
+CastleConfig.Hall = { Half = 16, Front = 48, Back = 80, Height = 24 }
+CastleConfig.Door = { Half = 8, Height = 12 }
+CastleConfig.Heart = Vector3.new(84, 4, 64) -- the glowing crystal in the hall
+
+-- Deep pointed niches in the outer wall: studs along it, on the front and on the two sides.
+CastleConfig.Niche = { Half = 6, Height = 14, Depth = 4, Fronts = { 40 }, Sides = { 46, 84 } }
+
+-- Slanted supports against the back wall: studs along it.
+CastleConfig.Buttress = { Half = 4, Out = 7, Top = 28, Backs = { 12, 36 } }
 
 -- Ice this low is tougher, so nobody topples the castle by nibbling at its feet: up to Height studs, times Factor.
 -- Floor: the slab where nothing stands on it, which would be dull to clear.
@@ -56,35 +69,30 @@ CastleConfig.Tough = { { Height = 28, Factor = 3.5 }, { Height = 48, Factor = 1.
 CastleConfig.FloorFactor = 0.4
 
 CastleConfig.FrontWindows = {
-	{ Along = 14, Height = 52, Plane = 52, Scale = 1.4 },
-	{ Along = 14, Height = 65, Plane = 52, Scale = 1.4 },
-	{ Along = 7, Height = 88, Plane = 60, Scale = 1.4 },
-	{ Along = 17, Height = 88, Plane = 60, Scale = 1.4 },
+	{ Along = 40, Height = 13, Plane = 20, Scale = 1.9 }, -- in the niches
+	{ Along = 6, Height = 66, Plane = 40, Scale = 1.4 },
+	{ Along = 6, Height = 80, Plane = 40, Scale = 1.4 },
 } :: { Window }
 -- Plane is a Side here, Along a Z.
 CastleConfig.SideWindows = {
-	{ Along = 72, Height = 20, Plane = 72, Scale = 1.4 },
-	{ Along = 70, Height = 58, Plane = 36, Scale = 1.4 },
-	{ Along = 82, Height = 58, Plane = 36, Scale = 1.4 },
-	{ Along = 76, Height = 88, Plane = 24, Scale = 1.4 },
+	{ Along = 46, Height = 13, Plane = 64, Scale = 1.9 }, -- in the niches
+	{ Along = 84, Height = 13, Plane = 64, Scale = 1.9 },
 } :: { Window }
-CastleConfig.RoseWindow = { Height = 57, Plane = 52, Across = 14 }
-CastleConfig.Banners = { { 44, 28 } } -- studs from the middle, height of the top, on the front wall
+CastleConfig.RoseWindow = { Height = 43, Plane = 32, Across = 13 }
 
--- Gold ledges along the walls. Front ones run from From to To studs from the middle, side ones from Z to Z.
+-- Pale ledges along the walls. Front ones run from From to To studs from the middle, side ones from Z to Z.
 CastleConfig.FrontLedges = {
-	{ From = 37, To = 50, Height = 31, Plane = 24 },
-	{ From = 0, To = 27, Height = 71, Plane = 52 },
-	{ From = 0, To = 23, Height = 99, Plane = 60 },
+	{ From = 30, To = 50, Height = 27, Plane = 16 },
+	{ From = 0, To = 13, Height = 51, Plane = 32 },
+	{ From = 0, To = 9, Height = 88, Plane = 40 },
 }
 CastleConfig.SideLedges = {
-	{ From = 47, To = 97, Height = 31, Plane = 72 },
-	{ From = 64, To = 88, Height = 71, Plane = 36 },
-	{ From = 61, To = 91, Height = 99, Plane = 24 },
+	{ From = 36, To = 57, Height = 27, Plane = 68 },
+	{ From = 75, To = 94, Height = 27, Plane = 68 },
+	{ From = 55, To = 73, Height = 88, Plane = 24 },
 }
 CastleConfig.LedgeLength = 14 -- studs, the longest piece
 
 CastleConfig.ShowRange = 520 -- studs from the camera
-CastleConfig.FlagSway = 14 -- degrees
 
 return CastleConfig
