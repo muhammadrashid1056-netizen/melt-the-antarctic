@@ -72,10 +72,23 @@ EggOdds.Eggs = {
 			{ Species = "SealPup", Rarity = 4, Weight = 10 },
 		},
 	},
+	CavernEgg = {
+		Id = "CavernEgg",
+		DisplayName = "Cavern Egg",
+		Zone = 4,
+		Price = 400000,
+		FindChance = 0.01,
+		Outcomes = {
+			{ Species = "SealPup", Rarity = 4, Weight = 35 },
+			{ Species = "BabySabertooth", Rarity = 3, Weight = 40 },
+			{ Species = "BabySabertooth", Rarity = 4, Weight = 20 },
+			{ Species = "BabySabertooth", Rarity = 5, Weight = 5 },
+		},
+	},
 	GlacierEgg = {
 		Id = "GlacierEgg",
 		DisplayName = "Glacier Egg",
-		Zone = 4,
+		Zone = 5,
 		Price = 320000000,
 		FindChance = 0.01,
 		Outcomes = {
@@ -109,14 +122,15 @@ EggOdds.Eggs = {
 } :: { [string]: Egg }
 
 -- The egg sold in each zone.
-EggOdds.EggOfZone = { [1] = "FrozenEgg", [2] = "ForestEgg", [3] = "LakeEgg", [4] = "GlacierEgg" } :: { [number]: string }
+EggOdds.EggOfZone = { [1] = "FrozenEgg", [2] = "ForestEgg", [3] = "LakeEgg", [4] = "CavernEgg", [5] = "GlacierEgg" } :: { [number]: string }
 
 -- Where each zone's Thaw Station stands: beside the zone's base deposit, on the ground.
 EggOdds.StationPositions = {
 	[1] = Vector3.new(-45, 0, 5),
 	[2] = Vector3.new(-45, 0, 230),
 	[3] = Vector3.new(-45, 0, 546),
-	[4] = Vector3.new(-45, 0, 986),
+	[4] = Vector3.new(-108, -109.7, 1116),
+	[5] = Vector3.new(-45, 0, 1200),
 } :: { [number]: Vector3 }
 
 function EggOdds.Get(eggId: string): Egg?

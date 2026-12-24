@@ -260,6 +260,9 @@ function EventService.StartEvent(eventId: string, zoneId: number?): (boolean, st
 	if not ZoneConfig.Zones[zone] then
 		return false, "No such zone"
 	end
+	if ZoneConfig.Zones[zone].Underground then
+		return false, `{def.DisplayName} cannot happen in a cave`
+	end
 	if def.OnlyZone and def.OnlyZone ~= zone then
 		return false, `{def.DisplayName} only happens in zone {def.OnlyZone}`
 	end

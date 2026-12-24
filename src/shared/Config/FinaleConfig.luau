@@ -24,16 +24,20 @@ FinaleConfig.ScanEvery = 1 -- seconds
 -- Glow hint: shown to a player near the zone who has melted nothing with a tool for this long.
 FinaleConfig.HintAfter = 10 -- seconds
 FinaleConfig.HintReach = 40 -- studs outside the field where it still shows
+FinaleConfig.HintDarkBelow = -60 -- studs high: in the dark of the cavern the glow is much fainter
 FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 
 -- The ice wall across the way to the next zone, by the zone it closes. Low corner and size in studs, multiples of 4.
+-- Tunnel: it fills a tunnel, so the barrier is only as big as the wall.
 -- Sealed: no way through for now, whatever is thawed. The map's own cliffs fill the gap, so no ice is drawn.
-export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean? }
+export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Tunnel: boolean? }
 FinaleConfig.Walls = {
 	[2] = { Corner = Vector3.new(-48, 0, 164), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
 	[3] = { Corner = Vector3.new(-48, 0, 500), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
-	-- To open it again: redraw the cliffs with OPEN4 = true (ServerStorage.LakeBackup.LakeKit.WallBuilder), then remove Sealed.
-	[4] = { Corner = Vector3.new(-72, 0, 900), Size = Vector3.new(144, 72, 16), Height = 54, OpenSeconds = 6, Sealed = true },
+	-- In the tunnel from the far end of the lake's floor down to the cavern.
+	[4] = { Corner = Vector3.new(-24, -44, 868), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
+	-- There is no way from the cavern up to the glacier yet (I5). Then give this the tunnel's place and remove Sealed.
+	[5] = { Corner = Vector3.new(-72, 0, 900), Size = Vector3.new(144, 72, 16), Height = 54, OpenSeconds = 6, Sealed = true },
 } :: { [number]: Wall }
 
 -- Penguins frozen in the zone (positions on the ground). The single one at the foot of the wave wakes when the ice around it is
@@ -79,6 +83,11 @@ FinaleConfig.Moments = {
 		{ Percent = 50, Text = "Halfway! You can hear water under the ice." },
 		{ Percent = 75, Text = "Almost there. The last ice is giving way!" },
 	},
+	[4] = {
+		{ Percent = 25, Text = "Something drips behind the ice..." },
+		{ Percent = 50, Text = "Halfway! The pillars are coming down." },
+		{ Percent = 75, Text = "Almost there. The cavern is waking up!" },
+	},
 } :: { [number]: { Moment } }
 FinaleConfig.MomentShards = 9 -- places along the crest where crystals rain down
 
@@ -95,5 +104,9 @@ FinaleConfig.BeachPoint = Vector3.new(-6, 0, 14) -- they pass here, then spread 
 FinaleConfig.SeaZ = -46 -- where they reach the water
 FinaleConfig.SwimToZ = -190 -- where they are gone
 FinaleConfig.WaterLevel = -4
+
+-- The water and lights of the cavern (CavernFallsController).
+-- LowLightRange: in Low Performance mode only lights that reach further than this stay on.
+FinaleConfig.CavernFalls = { Zone = 4, LowLightRange = 45 }
 
 return FinaleConfig

@@ -14,6 +14,9 @@ export type Shape = {
 	GetBand: (Vector3) -> number,
 	IsHidden: ((Vector3) -> boolean)?, -- ice that is not drawn, because a model shows it
 	GetGround: ((Vector3) -> number)?, -- height of the hollow's floor, for a shape in a basin (to build it in Studio)
+	GetOpen: ((Vector3) -> number)?, -- for a cave: studs of open air around a spot, negative in the rock (to build it in Studio)
+	GetWater: ((Vector3) -> number?)?, -- the height of the water that stands there
+	GetHanging: ((Vector3) -> number)?, -- how long the icicle on the roof is there
 	GetToughness: ((Vector3) -> number)?, -- HP per cell compared with the rest of the structure (1 if left out)
 }
 
@@ -220,6 +223,302 @@ IceShapes.Lake = {
 	end,
 	GetToughness = function(at: Vector3): number
 		return if at.Y < 4 then 0.6 else 1 -- the last layer goes faster
+	end,
+} :: Shape
+
+-- Zone 4: a vast cave deep under the ice. The cave itself (floor, pools, ramp, walls, roof) is saved with the place; it is
+-- drawn from the same functions (ServerStorage.LakeBackup.LakeKit.CaveBuilder), so redraw it when you change them. A tunnel
+-- comes in high up on the near side (low Z); from a balcony there a ramp runs down along the wall. In the middle lies a big
+-- pool with an island, under a crevice in the high roof that shows the night sky. Behind it low steps with pools lead up to
+-- a waterfall on the far wall. The ice: pillars and spires along the walls, frozen edges on the steps, and an ice blossom
+-- around the crystal on the island.
+local CAVE_MIDDLE = Vector3.new(100, 0, 72)
+local CAVE_HALF = Vector3.new(138, 0, 120)
+local CAVE_FLOOR = 4.4
+local CAVE_BALCONY = 44
+local FALLS = Vector3.new(100, 0, 197) -- the wall behind the falls: the steps curve around this spot
+local SPRING = 78 -- where the water comes out of the wall
+local LEDGE = 47 -- the rock it lands on, halfway down
+local POOL = Vector3.new(100, 0, 63) -- the big pool in the middle
+local POOL_HALF = Vector3.new(62, 0, 57)
+local ISLAND = 13
+
+local function facet(u: number): number
+	return math.abs((u % 1) * 2 - 1) - 0.5
+end
+
+-- Studs to the foot of the wall (negative outside).
+local function caveWall(x: number, z: number): number
+	local dx, dz = (x - CAVE_MIDDLE.X) / CAVE_HALF.X, (z - CAVE_MIDDLE.Z) / CAVE_HALF.Z
+	local angle = math.atan2(dz, dx)
+	local edge = 1 + 0.035 * math.sin(3 * angle + 1.1) + 0.03 * math.sin(5 * angle + 0.3) + math.noise(x / 34, z / 34, 3.9) * 0.09
+	return (1 - (math.abs(dx) ^ 2.3 + math.abs(dz) ^ 2.3) ^ (1 / 2.3) / edge) * 125
+end
+
+-- The pools, from the foot of the falls down to the big one in the middle. Edge: how far from the falls, Top: the water's
+-- height, Half: how far to each side there is water; beyond that a dry, mossy slope leads up.
+type Step = { Edge: number, Top: number, Half: number }
+
+local STEPS: { Step } = {
+	{ Edge = 43, Top = 18, Half = 34 },
+	{ Edge = 58, Top = 14.5, Half = 42 },
+	{ Edge = 73, Top = 11, Half = 50 },
+	{ Edge = 87, Top = 7.5, Half = 58 },
+}
+local BIG_POOL: Step = { Edge = 0, Top = 4, Half = 999 }
+
+-- The step a spot is on, and how many studs in from its front edge.
+local function caveStep(x: number, z: number): (Step?, number)
+	local out = math.sqrt(((x - FALLS.X) / 1.15) ^ 2 + (z - FALLS.Z) ^ 2) + math.noise(x / 17, z / 17, 5.5) * 8
+	for _, step in STEPS do
+		if out < step.Edge then
+			return step, step.Edge - out
+		end
+	end
+	local round = math.sqrt(((x - POOL.X) / POOL_HALF.X) ^ 2 + ((z - POOL.Z) / POOL_HALF.Z) ^ 2) + math.noise(x / 26, z / 26, 7.7) * 0.22
+	if round < 1 then
+		return BIG_POOL, (1 - round) * POOL_HALF.Z
+	end
+	return nil, 0
+end
+
+-- 1 in the middle of the island in the big pool, 0 at its shore.
+local function onIsland(x: number, z: number): number
+	return math.clamp(1 - (math.sqrt((x - POOL.X) ^ 2 + (z - POOL.Z) ^ 2) + math.noise(x / 8, z / 8, 3.1) * 4) / ISLAND, 0, 1)
+end
+
+-- The notch in a step's edge where its water runs over.
+local function inNotch(x: number, step: Step): boolean
+	return math.abs(x - FALLS.X + math.sin(step.Top) * 9) < 11
+end
+
+-- The height of the water there, if there is any.
+local function caveWater(x: number, z: number): number?
+	local step, into = caveStep(x, z)
+	if step and onIsland(x, z) == 0 and math.abs(x - FALLS.X) < step.Half + math.noise(z / 11, step.Top) * 10 and into > (if step.Top > 4 and not inNotch(x, step) then 4.5 else 2) then
+		return step.Top
+	end
+	return nil
+end
+
+local function caveFloor(x: number, z: number): number
+	local dx, dz = x - CAVE_MIDDLE.X, z - CAVE_MIDDLE.Z
+	local floor = CAVE_FLOOR + math.max(math.noise(x / 17, z / 17, 2.2), 0) * 3
+	local step, into = caveStep(x, z)
+	if step then
+		if step.Top == 4 then
+			if caveWater(x, z) then
+				floor += (-1 - floor) * math.clamp((into - 1) / 9, 0, 1)
+			elseif onIsland(x, z) > 0 then
+				floor = 3 + math.min(onIsland(x, z) * 9, 3.5)
+			end
+		elseif caveWater(x, z) then
+			floor = step.Top - 3
+		elseif inNotch(x, step) then
+			floor = step.Top - 3
+		else
+			-- The rim, lower in the middle, where the water runs over. Dry ground to both sides.
+			floor = step.Top + 0.9 + math.max(math.noise(x / 9, z / 9, 1.7), 0) * 2
+			if math.abs(dx) > step.Half then
+				floor -= 3.5 * (1 - math.clamp(into / 20, 0, 1))
+			end
+		end
+	end
+	if z > 184 + math.noise(x / 7, 2.8) * 4 and math.abs(dx) < 31 then
+		floor = LEDGE
+	end
+	local wall = caveWall(x, z)
+	local turn = math.atan2(-dx, -dz) -- 0 at the balcony, a quarter turn further at the foot of the ramp
+	if math.abs(dx) < 27 and dz < 0 and wall < 34 + math.noise(x / 9, 5.1) * 7 then
+		floor = CAVE_BALCONY
+	elseif turn > 0 and turn < 1.6 and wall < 23 + math.noise(x / 13, z / 13, 6.6) * 7 then
+		floor = math.max(floor, CAVE_BALCONY + (CAVE_FLOOR - CAVE_BALCONY) * math.clamp((turn - 0.22) / 1.25, 0, 1))
+	end
+	return floor
+end
+
+-- Icicles that hang from the roof, one in every square of 20 studs. Short ones over the middle, where the crevice is.
+local function caveHanging(x: number, z: number): number
+	local longest = 0
+	for i = x // 20 - 1, x // 20 + 1 do
+		for k = z // 20 - 1, z // 20 + 1 do
+			local a, b, c = math.noise(i * 0.73, k * 0.61, 1.5), math.noise(i * 0.57, k * 0.83, 4.5), math.noise(i * 0.91, k * 0.77, 8.5)
+			local length = 17 + 32 * c
+			if math.abs((i + 0.5) * 20 - FALLS.X) < 46 then
+				length = math.min(length, 15)
+			end
+			local away = math.sqrt((x - (i + 0.5 + a * 0.7) * 20) ^ 2 + (z - (k + 0.5 + b * 0.7) * 20) ^ 2)
+			local thick = 5 + length * 0.14
+			if away < thick and length > 5 then
+				longest = math.max(longest, length * (1 - away / thick) ^ 1.15)
+			end
+		end
+	end
+	return longest
+end
+
+type Pillar = { X: number, Z: number, Radius: number, Height: number? } -- Height: a spire that ends in a point
+
+local PILLARS: { Pillar } = {
+	{ X = 14, Z = 36, Radius = 12 },
+	{ X = 10, Z = 84, Radius = 13 },
+	{ X = 18, Z = 134, Radius = 12.5 },
+	{ X = 44, Z = 172, Radius = 11 },
+	{ X = 156, Z = 173, Radius = 11.5 },
+	{ X = 184, Z = 138, Radius = 13 },
+	{ X = 189, Z = 90, Radius = 11.5 },
+	{ X = 185, Z = 42, Radius = 13 },
+	{ X = 158, Z = 10, Radius = 10.5 },
+	{ X = 44, Z = 10, Radius = 10 },
+	{ X = 32, Z = 110, Radius = 10, Height = 74 },
+	{ X = 32, Z = 60, Radius = 8, Height = 48 },
+	{ X = 168, Z = 114, Radius = 10, Height = 68 },
+	{ X = 168, Z = 66, Radius = 8.5, Height = 54 },
+	{ X = 134, Z = 8, Radius = 6.5, Height = 26 },
+	{ X = 193, Z = 66, Radius = 7, Height = 40 },
+	{ X = 70, Z = 8, Radius = 6, Height = 20 },
+	{ X = 48, Z = 140, Radius = 7.5, Height = 46 },
+	{ X = 152, Z = 144, Radius = 8, Height = 52 },
+}
+
+-- How far a pillar has moved to the side at a height (0 = foot, 1 = roof).
+local function lean(index: number, up: number): (number, number)
+	return math.sin(index * 2.3) * 5 * up, math.cos(index * 1.7) * 5 * up
+end
+
+local function caveRoof(x: number, z: number): number
+	local rise = 1 - (1 - math.clamp(caveWall(x, z) / 74, 0, 1)) ^ 2
+	-- Low over the balcony; from its edge the cave opens up into a high vault.
+	local roof = 70 + 70 * rise * math.clamp((z + 34) / 62, 0.12, 1) + facet((x * 0.8 + z * 0.5) / 44) * 8 + facet((z * 0.9 - x * 0.4) / 27) * 5
+	roof = math.min(roof, 141)
+	-- It comes down to meet every pillar.
+	for index, pillar in PILLARS do
+		if not pillar.Height then
+			local lx, lz = lean(index, 1)
+			local away = math.sqrt((x - pillar.X - lx) ^ 2 + (z - pillar.Z - lz) ^ 2)
+			roof = math.min(roof, 84 + math.max(away - 5, 0) ^ 1.25 * 1.1)
+		end
+	end
+	return roof - caveHanging(x, z)
+end
+
+-- The crevice over the middle, open to the night sky (ZoneLookConfig.Skies.CavernNight).
+local function caveSky(x: number, y: number, z: number): number
+	if y < 118 then
+		return -99
+	end
+	local along = (z - 75) / 62
+	local middle = 100 + (z - 75) * 0.14 + facet(z / 33) * 9
+	local half = 21 * math.sqrt(math.max(1 - along * along, 0)) + facet(z / 14 + 0.3) * 4 - (if math.abs(along) > 1 then 20 else 0)
+	return math.min(half - math.abs(x - middle), y - 118)
+end
+
+-- The cave mouth in the far wall that the water comes out of.
+local function caveSpring(x: number, y: number, z: number): number
+	if z < 170 then
+		return -99
+	end
+	local edge = math.sqrt(((x - FALLS.X) / 25) ^ 2 + ((y - SPRING) / 19) ^ 2) + facet((x * 0.7 + y * 0.8) / 13) * 0.16
+	return math.min((1 - edge) * 20, y - SPRING, 228 - z)
+end
+
+-- How deep in the open air of the cave a spot is, in studs (negative: in the rock).
+local function caveOpen(x: number, y: number, z: number): number
+	local bulge = 9 * math.sin(math.clamp(y / 72, 0, 1) * math.pi)
+	local rough = facet((x * 0.7 + y * 0.6 + z * 0.4) / 37) * 9 + facet((z * 0.8 - y * 0.5 + x * 0.2) / 23) * 5
+	local wall = caveWall(x, z)
+	local floor = caveFloor(x, z)
+	local open = math.max(math.min(wall + bulge + rough, (caveRoof(x, z) - y) * 0.8, y - floor), caveSpring(x, y, z), caveSky(x, y, z))
+	if open < -15 and wall > -15 and y > -15 and y < floor then
+		return -15 -- solid all the way down under the ramp and the pools
+	end
+	return open
+end
+
+-- An ice blossom around the crystal on the island: petals that lean outward.
+local function inBlossom(at: Vector3): boolean
+	local dx, dz = at.X - POOL.X, at.Z - POOL.Z
+	local out = math.sqrt(dx * dx + dz * dz)
+	local up = at.Y - 4
+	if out > 26 or up > 30 then
+		return false
+	end
+	local petal = (1 + math.cos(math.atan2(dz, dx) * 6)) / 2
+	local tall = 3 + 23 * petal + math.noise(dx / 6, dz / 6, 2.6) * 5
+	return up < tall and math.abs(out - (9 + up * 0.36)) < 3.4 - 1.4 * up / 30
+end
+
+-- Ice that froze over the edges of the steps, to both sides of the running water.
+local function inCascades(at: Vector3): boolean
+	local step, into = caveStep(at.X, at.Z)
+	local side = math.abs(at.X - FALLS.X)
+	if side < 19 + math.noise(at.Z / 9, 2.2) * 8 or side > 84 then
+		return false
+	end
+	local lump = 2.5 + math.abs(math.cos(at.X / 4.6)) * 3 + math.noise(at.X / 9, at.Z / 9, 6.1) * 5
+	if step and step.Top > 4 and into < 8 then
+		return at.Y < step.Top + lump * (1 - into / 9)
+	end
+	-- Hanging down in front of the edge.
+	for _, above in STEPS do
+		local out = math.sqrt(((at.X - FALLS.X) / 1.15) ^ 2 + (at.Z - FALLS.Z) ^ 2) + math.noise(at.X / 17, at.Z / 17, 5.5) * 8 - above.Edge
+		if out >= 0 and out < lump then
+			return at.Y < above.Top + 1 - out * 0.4
+		end
+	end
+	return false
+end
+
+local function inPillars(at: Vector3): boolean
+	for index, pillar in PILLARS do
+		local dx, dz = at.X - pillar.X, at.Z - pillar.Z
+		if math.abs(dx) < 32 and math.abs(dz) < 32 then
+			local up = (at.Y - 3) / (pillar.Height or 86)
+			local lx, lz = lean(index, up)
+			local away = math.sqrt((dx - lx) ^ 2 + (dz - lz) ^ 2)
+			local thick
+			if pillar.Height then
+				thick = pillar.Radius * 1.5 * math.max(1 - up, 0) ^ 0.8
+			else
+				-- Slim in the middle, wide where it grew out of the floor and the roof.
+				thick = pillar.Radius * (0.66 + 0.75 * math.abs(up * 2 - 1.05) ^ 2.4)
+			end
+			local rings = math.noise(at.Y / 6, index * 3.1) * 1.9 + math.noise(dx / 5, at.Y / 14, dz / 5) * 1.5
+			if up < 1 and away < thick + (if pillar.Height then rings * (1 - up) else rings) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+IceShapes.Cavern = {
+	IsSolid = function(at: Vector3): boolean
+		if at.Y < caveFloor(at.X, at.Z) - 0.5 or caveOpen(at.X, at.Y, at.Z) < -2 then
+			return false
+		end
+		return inBlossom(at) or inPillars(at) or inCascades(at)
+	end,
+	GetGround = function(at: Vector3): number
+		return caveFloor(at.X, at.Z)
+	end,
+	GetOpen = function(at: Vector3): number
+		return caveOpen(at.X, at.Y, at.Z)
+	end,
+	GetWater = function(at: Vector3): number?
+		return caveWater(at.X, at.Z)
+	end,
+	GetHanging = function(at: Vector3): number
+		return caveHanging(at.X, at.Z)
+	end,
+	GetBand = function(at: Vector3): number
+		if (at - POOL).Magnitude < 36 then
+			return math.clamp(0.45 + at.Y / 40 + math.noise(at.X / 6, at.Y / 6, at.Z / 6) * 0.3, 0, 0.99) -- the blossom: pale tips
+		end
+		return math.clamp(0.16 + at.Y / 90 * 0.42 + math.noise(at.X / 9, at.Y / 7, at.Z / 9) * 0.5, 0, 0.95)
+	end,
+	GetToughness = function(at: Vector3): number
+		return if at.Y < 12 then 3.6 elseif at.Y < 28 then 2 else 1 -- the feet hold everything up
 	end,
 } :: Shape
 

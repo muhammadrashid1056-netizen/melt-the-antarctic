@@ -1,5 +1,5 @@
 --!strict
--- Zone hazards (design doc): Zone 2 falling icicles, Zone 3 thin ice, Zone 4 crevasses. They are setbacks, not
+-- Zone hazards (design doc): Zone 2 falling icicles, Zone 3 thin ice, Zone 5 crevasses. They are setbacks, not
 -- danger: a hit slows you down for a few seconds ("Chilled"), nothing is lost and nobody dies. Start values.
 
 export type Patch = {
@@ -49,7 +49,7 @@ HazardConfig.PatchesByZone = {
 		ChillSpeed = 0.3,
 		Message = "Thin ice! You broke through and need a moment to climb out.",
 	},
-	[4] = {
+	[5] = {
 		Kind = "Crevasse",
 		Count = 6,
 		Radius = 6,

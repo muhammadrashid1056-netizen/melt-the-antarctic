@@ -113,7 +113,7 @@ ToolConfig.Tools = {
 		Damage = 1664,
 		HitsPerSecond = 1.25,
 		Range = 18,
-		Price = 1000000000,
+		Price = 1200000, -- docs/balance/cavern.py
 		UnlockZone = 4,
 		Order = 5,
 		FlameColor = Color3.fromRGB(190, 90, 255),
@@ -122,7 +122,7 @@ ToolConfig.Tools = {
 		PierceLength = 14,
 		PierceFactor = 0.75,
 	},
-	-- Tier 6: slow, huge blast. Zone 4 tool. One shot a second: 1,050 HP/s on the target and 60% on every block within
+	-- Tier 6: slow, huge blast. Zone 5 tool. One shot a second: 1,050 HP/s on the target and 60% on every block within
 	-- 16 studs of it.
 	LavaCannon = {
 		Id = "LavaCannon",
@@ -132,7 +132,7 @@ ToolConfig.Tools = {
 		HitsPerSecond = 1,
 		Range = 22,
 		Price = 10000000000,
-		UnlockZone = 4,
+		UnlockZone = 5,
 		Order = 6,
 		FlameColor = Color3.fromRGB(255, 60, 20),
 		BeamWidth = 2.2,

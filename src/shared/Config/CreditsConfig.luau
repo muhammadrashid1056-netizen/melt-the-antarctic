@@ -29,6 +29,11 @@ CreditsConfig.Credits = {
 	{ Asset = "Castle Tower", Creator = "king9872", AssetId = 68316598 },
 	{ Asset = "ventana gotica con marco", Creator = "ArtoriasDev", AssetId = 9284308968 },
 	{ Asset = "ventana gotica fea", Creator = "ArtoriasDev", AssetId = 9426037192 },
+	{ Asset = "Crystal Cluster", Creator = "kingOfcats9912828", AssetId = 15618160671 },
+	{ Asset = "crystal_cluster", Creator = "SnowyCrest", AssetId = 13191254030 },
+	{ Asset = "LOW POLY FERN", Creator = "Mellon_Itsme", AssetId = 7843174691 },
+	{ Asset = "Lotus", Creator = "Paxumet", AssetId = 11493806041 },
+	{ Asset = "Glowing Mushroom", Creator = "Miyszie", AssetId = 155254871 },
 	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
 } :: { Credit }
 

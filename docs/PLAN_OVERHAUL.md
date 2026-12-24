@@ -18,7 +18,8 @@ Numbers marked *(start value)* are first guesses to tune in playtests, not measu
 | Zone 1 | A small beach with the sea behind it, leading to a snowy shore you **sweep clean**, with steam wherever you sweep. No grid. |
 | Zone 2 | A frozen river winding through a forest. Melting it wakes the forest. It ends at a giant frozen tree. |
 | Zone 3 | A big, beautiful ice lake with large ice structures to melt. |
-| Zone 4 | One massive glacier in the centre that you can **carve freely**. |
+| Zone 4 | (added 2026-12-24) A dark crystal cavern under the ice, entered from the far end of the lake's floor. |
+| Zone 5 | (was Zone 4) One massive glacier in the centre that you can **carve freely**. |
 | Finishing | At about 90%, the rest melts by itself in a finale. |
 | Unlocking | Clearing a zone opens the next one. No gate price. |
 | After clearing | Zones stay thawed for the whole expedition. |
@@ -215,7 +216,8 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 - [ ] **I2. Zone 1 around the wave:** prices, tutorial steps, finale moments (done 2026-12-24); phone test by the user still open (`docs/PLAYTEST_I2.md`).
 - [x] **I3. Ice castle in the forest (Zone 2):** pale polished walls, crisp trims, windows and flags that fall off. (built 2026-12-24; the user still has to play it and approve the look)
 - [x] **I4. The ice lake (Zone 3):** mined down; clear dark turquoise, white cracks, frosted top. (built 2026-12-24; the user still has to play it and approve the look)
-- [ ] **I5. The glacier mountain (Zone 4):** old deep-blue layers, snowy crust, rock inside, glowing core.
+- [x] **I4b. The crystal cavern (new Zone 4, "zone 3.5"):** a dark cave under the ice behind the lake, with a pool under a crevice to the night sky, a waterfall, ice pillars and glowing crystals. The glacier becomes Zone 5. (built 2026-12-24; the user still has to play it and approve the look)
+- [ ] **I5. The glacier mountain (Zone 5), and the way up to it from the cavern:** old deep-blue layers, snowy crust, rock inside, glowing core.
 
 ### Stage C: the other systems (3 sessions)
 - [x] **C1. All tools and Thermite** with their own shapes. (done 2026-12-24)

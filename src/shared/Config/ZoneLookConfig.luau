@@ -18,6 +18,7 @@ export type Look = {
 	ColorShiftBottom: Color3, -- tint bounced up from the snow onto surfaces facing away from the sun
 	ShadowSoftness: number,
 	StarCount: number,
+	WaterColor: Color3?, -- of all water; without it ZoneLookConfig.WaterColor
 	-- Air (Atmosphere)
 	AtmosphereColor: Color3, -- the haze colour near the camera
 	AtmosphereDecay: Color3, -- the haze colour towards the horizon
@@ -52,8 +53,18 @@ ZoneLookConfig.Skies = {
 		Rt = "rbxassetid://91219555959413",
 		Up = "rbxassetid://72229333426832",
 	},
+	-- Our own painting, seen through the crevice in the cavern's roof. The moon and the big star are up ahead (+Z).
+	CavernNight = {
+		Bk = "rbxassetid://81101913185031",
+		Dn = "rbxassetid://137514782195944", -- never seen
+		Ft = "rbxassetid://116393985857267",
+		Lf = "rbxassetid://75044574326186",
+		Rt = "rbxassetid://137514782195944",
+		Up = "rbxassetid://123995266504210",
+	},
 } :: { [string]: SkyPictures }
 
+ZoneLookConfig.WaterColor = Color3.fromRGB(38, 122, 150)
 ZoneLookConfig.BlendSeconds = 4 -- how long the sky takes to change when you cross into another zone
 ZoneLookConfig.EventBlendSeconds = 5 -- ... and when an event's look fades in or out
 ZoneLookConfig.CheckInterval = 0.5 -- seconds between nearest-zone checks
@@ -148,8 +159,38 @@ ZoneLookConfig.Looks = {
 		SunRaysIntensity = 0.16,
 		DofFar = 0.06,
 	},
-	-- Glacier Fields: violet twilight. Blue shadows, rose and lilac sky, bright snow that seems to glow.
+	-- Crystal Cavern: almost dark. Blue-violet shadows, glowing turquoise water; the crystals and the ice are the light.
 	[4] = {
+		WaterColor = Color3.fromRGB(44, 206, 220),
+		Sky = "CavernNight",
+		ClockTime = 12, -- shows the night picture in its own colours; at a late hour the game darkens it
+		Brightness = 0.6,
+		Exposure = -0.15,
+		Ambient = Color3.fromRGB(38, 46, 90),
+		OutdoorAmbient = Color3.fromRGB(38, 46, 90),
+		ColorShiftTop = Color3.fromRGB(0, 0, 0),
+		ColorShiftBottom = Color3.fromRGB(0, 0, 0),
+		ShadowSoftness = 0.5,
+		StarCount = 0,
+		AtmosphereColor = Color3.fromRGB(34, 36, 92),
+		AtmosphereDecay = Color3.fromRGB(44, 30, 96),
+		AtmosphereDensity = 0.3,
+		AtmosphereHaze = 0, -- keeps the moon and the stars clear,
+		AtmosphereGlare = 0,
+		AtmosphereOffset = 0,
+		CloudCover = 0, -- nothing in front of the night sky
+		CloudDensity = 0.6,
+		CloudColor = Color3.fromRGB(120, 110, 170),
+		Tint = Color3.fromRGB(246, 246, 255),
+		Saturation = 0.04,
+		Contrast = 0.1,
+		BloomIntensity = 0.6,
+		BloomThreshold = 1.4,
+		SunRaysIntensity = 0,
+		DofFar = 0,
+	},
+	-- Glacier Fields: violet twilight. Blue shadows, rose and lilac sky, bright snow that seems to glow.
+	[5] = {
 		Sky = "Clear",
 		ClockTime = 17.7,
 		Brightness = 2.7,
@@ -218,10 +259,16 @@ ZoneLookConfig.ThawedLooks = {
 		CloudCover = 0.66,
 		CloudDensity = 0.5,
 	},
+	-- Crystal Cavern: the water runs again and carries more light around.
+	[4] = {
+		Exposure = -0.05,
+		Ambient = Color3.fromRGB(52, 68, 118),
+		AtmosphereColor = Color3.fromRGB(46, 72, 128),
+	},
 } :: { [number]: { [string]: any } }
 
 -- Where each zone's look begins, in studs along Z: at the wall or gate in front of it.
-ZoneLookConfig.StartsAt = { 0, 172, 508, 936 }
+ZoneLookConfig.StartsAt = { 0, 172, 508, 858, 1190 }
 
 -- Soft snowfall around the camera while a zone is still frozen (SnowController): flakes per second.
 ZoneLookConfig.Snowfall = { [2] = 70 } :: { [number]: number }

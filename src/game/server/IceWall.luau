@@ -71,8 +71,8 @@ function IceWall.Close(zoneId: number)
 	barrier.Transparency = 1
 	barrier.CanQuery = false
 	barrier.CanTouch = false
-	barrier.Size = Vector3.new(700, 80, 4)
-	barrier.Position = wall.Corner + Vector3.new(wall.Size.X / 2, 40, wall.Size.Z / 2)
+	barrier.Size = if wall.Tunnel then Vector3.new(wall.Size.X, wall.Size.Y, 4) else Vector3.new(700, 80, 4)
+	barrier.Position = wall.Corner + Vector3.new(wall.Size.X / 2, barrier.Size.Y / 2, wall.Size.Z / 2)
 
 	barrier.Parent = ZoneService.GetZoneFolder(zoneId) or workspace
 	barriers[zoneId] = barrier
@@ -82,7 +82,7 @@ function IceWall.Close(zoneId: number)
 
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "SignPoint"
-	anchor.Position = Vector3.new(0, -18, -wall.Size.Z / 2 - 7)
+	anchor.Position = if wall.Tunnel then Vector3.new(-3, 3, -14) else Vector3.new(0, -18, -wall.Size.Z / 2 - 7)
 	anchor.Parent = barrier
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "Sign"

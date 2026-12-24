@@ -20,6 +20,7 @@ export type Zone = {
 	GatePrice: number, -- Meltwater to unlock the zone (0 = open from the start); zones unlock in order
 	Reach: number?, -- studs from Origin (flat) that count as being in the zone; 160 if left out
 	SnowFraction: number?, -- share of the zone's blocks that are soft snow (0 to 1): vehicles plow them, tools melt them fast
+	Underground: boolean?, -- a cave: no random events there (they need the sky and open ground)
 	GatePosition: Vector3?, -- centre of the gate on the ground, on the way to the zone (nil when open)
 }
 
@@ -77,7 +78,7 @@ ZoneConfig.Zones = {
 	},
 	-- Each zone is about 9x the HP and about 9x the Meltwater per HP of the last, in 8 bigger shards a block
 	-- (so a block fits a backpack). Zone 3 is one frozen lake (MeltConfig.Fields): AncientIce (10) x 36 = 360 per shard,
-	-- docs/balance/lake.py. Zone 4 still has its old grid and prices until its glacier is built (I5).
+	-- docs/balance/lake.py. Zone 5 still has its old grid and prices until its glacier is built (I5).
 	[3] = {
 		Id = 3,
 		Name = "Ice Lakes",
@@ -96,9 +97,29 @@ ZoneConfig.Zones = {
 		GatePrice = 0, -- thawing Zone 2 opens it (FinaleConfig.Walls)
 		SnowFraction = 0.2,
 	},
-	-- Zone 4, Glacier Fields: FossilChip (25) x 9,720 = 243,000 per shard, 1,944,000 per block.
+	-- Zone 4, the cave under the ice behind the lake ("zone 3.5"): ice pillars and spires around a big pool (MeltConfig.Fields).
+	-- FossilChip (25) x 120 = 3,000 per shard, docs/balance/cavern.py.
 	[4] = {
 		Id = 4,
+		Name = "Crystal Cavern",
+		BlockHp = 2400,
+		ShardsPerHp = 0.0033333,
+		DropShard = "FossilChip",
+		SellMultiplier = 120,
+		GridSize = Vector2.new(14, 14),
+		BlockSize = 6,
+		BlockGap = 0.2,
+		Origin = Vector3.new(0, -110, 1052),
+		Reach = 175,
+		IceColor = Color3.fromRGB(120, 190, 235),
+		IceReflectance = 0.2,
+		ResetDelay = 10,
+		GatePrice = 0, -- thawing Zone 3 opens it (FinaleConfig.Walls)
+		Underground = true,
+	},
+	-- Zone 5, Glacier Fields: FossilChip (25) x 9,720 = 243,000 per shard, 1,944,000 per block.
+	[5] = {
+		Id = 5,
 		Name = "Glacier Fields",
 		BlockHp = 7200,
 		ShardsPerHp = 0.0011111,
@@ -107,11 +128,11 @@ ZoneConfig.Zones = {
 		GridSize = Vector2.new(12, 12),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(0, 0, 1076),
+		Origin = Vector3.new(0, 0, 1290),
 		IceColor = Color3.fromRGB(205, 235, 240),
 		IceReflectance = 0.2,
 		ResetDelay = 10,
-		GatePrice = 0, -- thawing Zone 3 opens it (FinaleConfig.Walls)
+		GatePrice = 0, -- thawing Zone 4 opens it (FinaleConfig.Walls), once there is a way up
 		SnowFraction = 0.1,
 	},
 } :: { [number]: Zone }

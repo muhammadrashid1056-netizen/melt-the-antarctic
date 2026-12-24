@@ -30,7 +30,8 @@ EconomyConfig.BaseDeposits = {
 	[1] = Vector3.new(-25, 0, 5),
 	[2] = Vector3.new(-25, 0, 230),
 	[3] = Vector3.new(-25, 0, 546),
-	[4] = Vector3.new(-25, 0, 986),
+	[4] = Vector3.new(-124, -109.2, 1104), -- past the foot of the ramp in the cave
+	[5] = Vector3.new(-25, 0, 1200),
 } :: { [number]: Vector3 }
 
 -- Sell multiplier from a player's boosts (refreezes now; game passes and events later).

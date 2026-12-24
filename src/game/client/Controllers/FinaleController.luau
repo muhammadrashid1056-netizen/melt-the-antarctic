@@ -298,7 +298,7 @@ local function buildHint()
 		end
 		if spot.Parent then
 			local pulse = 0.75 + math.sin(os.clock() * 2.4) * 0.25
-			local fade = NumberSequence.new(1 - 0.3 * strength * pulse, 1)
+			local fade = NumberSequence.new(1 - (if spot.Position.Y < FinaleConfig.HintDarkBelow then 0.05 else 0.3) * strength * pulse, 1)
 			for _, beam in beams do
 				beam.Transparency = fade
 			end

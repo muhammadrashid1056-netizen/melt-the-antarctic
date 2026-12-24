@@ -84,7 +84,7 @@ EventConfig.CreatureZones = {
 	[1] = { Name = "penguin colony", Species = "Penguin", Friendly = true, Size = 4, Color = Color3.fromRGB(40, 48, 70), Belly = Color3.fromRGB(245, 248, 255) },
 	[2] = { Name = "dire wolves", Species = "DireWolfPup", Friendly = false, Size = 6, Color = Color3.fromRGB(120, 128, 140), Belly = Color3.fromRGB(210, 215, 225) },
 	[3] = { Name = "sabertooths", Species = "BabySabertooth", Friendly = false, Size = 7, Color = Color3.fromRGB(205, 170, 110), Belly = Color3.fromRGB(240, 225, 190) },
-	[4] = { Name = "mammoth herd", Species = "BabyMammoth", Friendly = false, Size = 10, Color = Color3.fromRGB(130, 90, 70), Belly = Color3.fromRGB(175, 135, 110) },
+	[5] = { Name = "mammoth herd", Species = "BabyMammoth", Friendly = false, Size = 10, Color = Color3.fromRGB(130, 90, 70), Belly = Color3.fromRGB(175, 135, 110) },
 }
 
 -- Fall through the ice (Zone 3): a random player in the zone drops through thin ice and is held in an ice shell
@@ -231,9 +231,9 @@ EventConfig.Events = {
 -- did not do that: with upgrades and better tools a player's income per minute grows far faster than the value of one
 -- block (Zone 2: 40 blocks = about 0.1 minute). So rewards are counted in REWARD UNITS, where 40 units = one minute of the
 -- zone's typical income. IncomePerMinute comes from the progression model in docs/balance (gate price / minutes spent in
--- the zone: Zone 1 from docs/balance/wave.py, Zone 2 from docs/balance/castle.py, Zone 3 from docs/balance/lake.py, Zone 4 from the Lava Cannon's 10B over its ~20 minutes
+-- the zone: Zone 1 from docs/balance/wave.py, Zone 2 from docs/balance/castle.py, Zone 3 from docs/balance/lake.py, Zone 4 from docs/balance/cavern.py, Zone 5 from the Lava Cannon's 10B over its ~20 minutes
 -- with 10% going to upgrades). Re-tune these if the economy numbers change.
-EventConfig.IncomePerMinute = { [1] = 300, [2] = 16000, [3] = 190000, [4] = 500000000 } :: { [number]: number }
+EventConfig.IncomePerMinute = { [1] = 300, [2] = 16000, [3] = 190000, [4] = 1500000, [5] = 500000000 } :: { [number]: number }
 EventConfig.RewardUnitsPerMinute = 40
 
 -- Meltwater one reward unit is worth in the zone.

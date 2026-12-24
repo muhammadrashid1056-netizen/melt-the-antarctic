@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local DebugController = {}
 
 local SECTIONS = {
-	{ "Go to a zone (unlocks it)", { { "Zone 1", "Zone", 1 }, { "Zone 2", "Zone", 2 }, { "Zone 3", "Zone", 3 }, { "Zone 4", "Zone", 4 } } },
+	{ "Go to a zone (unlocks it)", { { "Zone 1", "Zone", 1 }, { "Zone 2", "Zone", 2 }, { "Zone 3", "Zone", 3 }, { "Cavern", "Zone", 4 }, { "Glacier", "Zone", 5 } } },
 	{ "Start an event here", {
 		{ "Golden Glacier", "Event", "GoldenGlacier" },
 		{ "Supply drop", "Event", "SupplyDrop" },

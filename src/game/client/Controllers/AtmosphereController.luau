@@ -148,6 +148,7 @@ local function applyLook(zoneId: number, instant: boolean)
 		Density = look.CloudDensity,
 		Color = look.CloudColor,
 	}):Play()
+	TweenService:Create(workspace.Terrain, tweenInfo, { WaterColor = look.WaterColor or ZoneLookConfig.WaterColor }):Play()
 	if sky then
 		sky.StarCount = look.StarCount
 		changeSky(sky, look.Sky, seconds)

@@ -44,7 +44,7 @@ PetConfig.Rarities = {
 	{ Id = "Mythic", Multiplier = 7, Color = Color3.fromRGB(255, 80, 120) },
 } :: { Rarity }
 
--- The pets of zones 1 to 4 (two per zone, except Zone 3's Seal Pup).
+-- The pets of zones 1 to 5 (one or two per zone).
 PetConfig.Species = {
 	SnowOwl = {
 		Id = "SnowOwl",
@@ -103,7 +103,7 @@ PetConfig.Species = {
 	BabyMammoth = {
 		Id = "BabyMammoth",
 		DisplayName = "Baby Mammoth",
-		Zone = 4,
+		Zone = 5,
 		MinRarity = 3, -- Epic
 		MaxRarity = 5, -- Mythic
 		BaseDps = 120,

@@ -109,6 +109,7 @@ SoundConfig.Music = {
 	[2] = { Id = "", Volume = 0.5 },
 	[3] = { Id = "", Volume = 0.5 },
 	[4] = { Id = "", Volume = 0.5 },
+	[5] = { Id = "", Volume = 0.5 },
 } :: { [number]: Track }
 
 SoundConfig.MusicFadeSeconds = 3

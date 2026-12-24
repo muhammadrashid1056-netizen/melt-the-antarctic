@@ -101,7 +101,7 @@ local function setUpLook(look: MeltConfig.Look)
 	end
 	local top = if look.TopVariant then getVariant(look.TopVariant) else variants[1]
 	for band, color in look.Bands do
-		for crack = 0, MeltConfig.CrackSteps - 1 do
+		for crack = 0, if look.BorrowedCracks then 0 else MeltConfig.CrackSteps - 1 do
 			local shade = color:Lerp(look.Cracked, crack / MeltConfig.CrackSteps * 0.8)
 			workspace.Terrain:SetMaterialSlot(MeltConfig.GetSlot(look, band, crack), look.Base, if crack == 0 and band == #look.Bands then top else variants[crack + 1] or "", shade)
 		end
@@ -128,7 +128,13 @@ local function findSupport(self: MeltField, costs: buffer)
 					index += width
 				end
 			end
-			if buffer.readf32(left, index * 4) > 0 then
+			local rests = true
+			if config.Basin and config.Basin.Cave then
+				-- ... unless there is air under it: then it hangs.
+				local y = index % layer // width
+				rests = y == 0 or buffer.readf32(self._groundFill, index * 4) > 0 or buffer.readf32(self._groundFill, (index - width) * 4) > 0
+			end
+			if rests and buffer.readf32(left, index * 4) > 0 then
 				buffer.writeu8(costs, index, 0)
 				table.insert(current, index)
 			end
@@ -298,7 +304,7 @@ end
 -- Water on the floor of an empty hollow, `depth` studs deep (at most one cell). Call it only when no ice is left, or with 0.
 function MeltField.SetWater(self: MeltField, depth: number)
 	local config = self.Config
-	if not config.Basin or (depth <= 0 and not self._wet) then
+	if not config.Basin or config.Basin.Cave or (depth <= 0 and not self._wet) then
 		return
 	end
 	self._wet = depth > 0
@@ -593,12 +599,12 @@ function MeltField.GetPatches(self: MeltField): { { number } }
 end
 
 -- A spot on the ice of a column (by number, see GetPatches), as low as possible so players can reach it. In a basin
--- players stand on the ice: there it is the top. Nil when bare.
+-- players stand on the ice: there it is the top (not in a cave). Nil when bare.
 function MeltField.GetSurface(self: MeltField, index: number): Vector3?
 	local config = self.Config
 	local x, z = index % config.CellsX, index // config.CellsX
 	local first, last, step = 0, config.CellsY - 1, 1
-	if config.Basin then
+	if config.Basin and not config.Basin.Cave then
 		first, last, step = last, first, -1
 	end
 	for y = first, last, step do
@@ -664,6 +670,16 @@ function MeltField.GetHeight(self: MeltField, position: Vector3): number
 	local at = (position - self.Low) / CELL
 	local x, z = math.floor(at.X), math.floor(at.Z)
 	if x >= 0 and x < config.CellsX and z >= 0 and z < config.CellsZ then
+		if config.Basin and config.Basin.Cave then
+			-- The floor: the first spot from below that is not full of rock.
+			for y = 0, config.CellsY - 1 do
+				local fill = buffer.readf32(self._groundFill, cellAt(config, x, y, z) * 4)
+				if fill < 0.99 then
+					return self.Low.Y + (y + fill + 0.5) * CELL
+				end
+			end
+			return self.Low.Y
+		end
 		for y = config.CellsY - 1, 0, -1 do
 			local index = cellAt(config, x, y, z)
 			if buffer.readf32(self._left, index * 4) > 0 then

@@ -6,6 +6,35 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.43 · 2026-12-24 · Milestone 8b: smoother water, a real night sky and softer light in the cavern
+- **Changed:** the small falls over the steps are curved sheets of water that hang from the real edge and split around the rocks. They look right from every side. White foam and a low, thin mist where they land replace the big puffs.
+- **Changed:** the waterfall is one full curtain in two drops with ragged sides, fine streaks, spray and foam. After the thaw it runs fuller instead of wider.
+- **Changed:** the crevice opens to the real sky with a newly painted night: a crescent moon, a big star and a soft nebula, no longer stretched. From the balcony you can see the glacier's peak through it.
+- **Changed:** softer mushrooms, lotuses, crystals and pool light.
+
+## 0.8.42 · 2026-12-24 · Milestone 8b: the cavern becomes a high vault with a pool under the night sky
+- **Changed:** the cavern's roof is about one and a half times as high. From the balcony it opens up into a vault that comes down to meet every ice pillar.
+- **Added:** a crevice in the roof over the middle shows the night sky with a big star and a crescent moon. Moonlight and glittering dust fall through it. The window in the far wall is gone.
+- **Added:** a big pool in the middle with glowing lotus flowers, and an island with a giant crystal inside an ice blossom you can melt.
+- **Changed:** the steps are lower and start further back, behind the pool. Glowing mushrooms grow on their mossy sides.
+- **Changed:** the waterfall always flows now, in two drops from an opening high in the far wall, and gets wider once the cavern is thawed. The ice to melt is the pillars, tall spires, the frozen edges of the steps and the blossom.
+
+## 0.8.41 · 2026-12-24 · Milestone 8b: the cavern gets pools, a window to the night sky and an open middle
+- **Changed:** the frozen waterfall hangs on the far wall now instead of in the middle, and the ice pillars stand along the sides. The middle of the cave is open.
+- **Added:** four pools step down from the waterfall, with turquoise water running from one to the next, mossy edges, ferns, and ice frozen over their sides.
+- **Added:** a window above the waterfall shows a violet night sky with a big star and a crescent moon. When the cavern is thawed, the water pours from its edge.
+- **Added:** sparkles under the roof and in the air, more and thinner icicles in pale ice, large violet and blue crystals with a golden glow at their feet.
+- **Fixed:** the gap under the ramp that led out of the map. The ramp is solid down to the floor.
+
+## 0.8.40 · 2026-12-24 · Milestone 8b: the crystal cavern (new Zone 4)
+- **Added:** a new zone between the lake and the glacier: a dark cave deep under the ice, lit by purple, pink and turquoise crystals. Its entrance is in the far end of the lake's floor, so you uncover it by melting the lake.
+- **Added:** in the cave a giant frozen waterfall pours from the roof, hollow and lit from inside, with a forest of ice pillars around it. Cut through a pillar's foot and it comes down.
+- **Added:** when the cavern is thawed, the waterfall runs again into a pool.
+- **Added:** the Cavern Egg (400K), with Seal Pups and Baby Sabertooths.
+- **Changed:** the glacier is Zone 5 now and lies further back. It stays closed: there is no way up from the cavern yet. The Lava Cannon, Steamroller, Glacier Egg and Baby Mammoth moved along with it.
+- **Changed:** the Plasma Drill belongs to the cavern and costs 1.2M (was 1B).
+- **Changed:** no random events in the cavern: they need the open sky.
+
 ## 0.8.39 · 2026-12-24 · Milestone 8b: huge ice spikes, Zone 4 closed off for now
 - **Changed:** the five ice spikes at the lake are taller, and their feet are so wide that each runs into the next.
 - **Changed:** the way from the lake to Zone 4 is closed for now: the ice cliffs run on without a gap. Thawing the lake does not open Zone 4, and the banner no longer says so.

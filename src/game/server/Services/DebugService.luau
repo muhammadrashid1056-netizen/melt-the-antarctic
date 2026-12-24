@@ -12,6 +12,7 @@ local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
 local InventoryService = require(script.Parent.InventoryService)
 local MonetizationService = require(script.Parent.MonetizationService)
+local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local DailyRewardService = require(script.Parent.DailyRewardService)
@@ -79,7 +80,7 @@ handlers.Zone = function(player, arg)
 		ZoneAccessService.RefreshWalls(true)
 	end
 	local zone = ZoneConfig.Get(zoneId)
-	teleportTo(player, Vector3.new(zone.Origin.X, 10, zone.Origin.Z))
+	teleportTo(player, if zone.Underground then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(zone.Origin.X, 10, zone.Origin.Z))
 	return `In {zone.Name} (zones up to {zoneId} unlocked)`
 end
 
@@ -115,7 +116,7 @@ handlers.AlmostMelt = function(player, _arg)
 			end)
 		end
 		ZoneService.PublishField(zoneId)
-		teleportTo(player, Vector3.new(field.Low.X + 16, 6, field.Low.Z - 6))
+		teleportTo(player, if ZoneConfig.Get(zoneId).Underground then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(field.Low.X + 16, 6, field.Low.Z - 6))
 		return `{math.floor(field:GetMelted() * 100)}% destroyed: the finale starts at {math.floor(FinaleConfig.StartAt * 100)}%`
 	end
 	local ice = ZoneService.GetIceFolder(zoneId)

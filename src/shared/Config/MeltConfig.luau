@@ -28,12 +28,15 @@ export type Field = {
 -- see-through: ClearIce glows a little from inside instead, like ice with light behind it.
 -- Slots: a list instead of Slot, for a structure that uses default materials the map has no need for.
 -- TopVariant: another texture for the last band.
-export type Look = { Slot: number, Slots: { number }?, Base: Enum.Material, Variant: string, TopVariant: string?, Cracks: { string }, Bands: { Color3 }, Cracked: Color3 }
+-- BorrowedCracks: the cracked slots belong to another structure, which sets them up (there are only 63 slots).
+export type Look = { Slot: number, Slots: { number }?, BorrowedCracks: boolean?, Base: Enum.Material, Variant: string, TopVariant: string?, Cracks: { string }, Bands: { Color3 }, Cracked: Color3 }
 
 -- Once the ice is gone, water fills the hollow up to WaterDepth (studs above the field's corner, at most one cell).
 -- ClimbTo: studs above the field's corner up to which walking against a wall lifts you up it (PitClimb).
+-- Cave: there is a roof over it, and its water stands there from the start (it is part of the map).
+-- Players stand on its floor, and ice that hangs free of the floor falls.
 -- OpenHalf: half the size of the open ground between the walls around it (an oval): events stay inside.
-export type Basin = { WaterDepth: number, FillSeconds: number, OpenHalf: Vector2, ClimbTo: number }
+export type Basin = { WaterDepth: number, FillSeconds: number, OpenHalf: Vector2, ClimbTo: number, Cave: boolean? }
 
 -- See-through icicles that hang from the ice between Low and High (IcicleController).
 export type Icicles = { Count: number, Low: Vector3, High: Vector3 }
@@ -159,6 +162,34 @@ MeltConfig.Fields = {
 		},
 		Basin = { WaterDepth = 4, FillSeconds = 5, OpenHalf = Vector2.new(196, 130), ClimbTo = 37.5 },
 		Hp = 850000, -- docs/balance/lake.py
+		Shards = 2500,
+		Blocks = 600,
+	},
+	-- The cavern: pillars and spires along the walls, frozen edges on the steps, and an ice blossom in the middle.
+	-- Pale ice, darker at the foot, with white streaks: it takes its colours from the crystals around it.
+	[4] = {
+		Corner = Vector3.new(-100, -116, 980),
+		CellsX = 50,
+		CellsY = 24,
+		CellsZ = 50,
+		Shape = "Cavern",
+		Look = {
+			Slot = 0,
+			Slots = { 9, 18, 8, 14, 31, 32, 35, 36 }, -- cracked: the wave's
+			BorrowedCracks = true,
+			Base = Enum.Material.Glacier,
+			Variant = "CaveIce", -- no glow of its own: the crystals colour it
+			Cracks = { "WaveCracked1", "WaveCracked2" },
+			Bands = {
+				Color3.fromRGB(140, 168, 222),
+				Color3.fromRGB(158, 194, 232),
+				Color3.fromRGB(180, 216, 238),
+				Color3.fromRGB(214, 236, 246),
+			},
+			Cracked = Color3.fromRGB(206, 236, 248),
+		},
+		Basin = { WaterDepth = 4, FillSeconds = 5, OpenHalf = Vector2.new(98, 84), ClimbTo = 0, Cave = true },
+		Hp = 6500000, -- docs/balance/cavern.py
 		Shards = 2500,
 		Blocks = 600,
 	},

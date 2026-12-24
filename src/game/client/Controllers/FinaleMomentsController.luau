@@ -60,7 +60,9 @@ local function rumble(zoneId: number, moment: FinaleConfig.Moment)
 		-- From wherever the ice is highest at this spot, on the side that faces the beach.
 		local x = field.Corner.X + random:NextNumber(0.08, 0.92) * wide
 		local z = field.Corner.Z + random:NextNumber(0.1, 0.6) * field.CellsZ * MeltConfig.Cell
-		local hit = workspace:Raycast(Vector3.new(x, top + 10, z), Vector3.new(0, field.Corner.Y - top - 6, 0), terrainOnly)
+		-- In a cave, start under the roof.
+		local from = if field.Basin and field.Basin.Cave then field.Corner.Y + (top - field.Corner.Y) * random:NextNumber(0.3, 0.75) else top + 10
+		local hit = workspace:Raycast(Vector3.new(x, from, z), Vector3.new(0, field.Corner.Y - top - 6, 0), terrainOnly)
 		if hit and hit.Position.Y > field.Corner.Y + 6 then
 			IceBreakController.Shatter(hit.Position + Vector3.new(0, 1, 0), 3)
 			MeltEffectsController.Crack(hit.Position)

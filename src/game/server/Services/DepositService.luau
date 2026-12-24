@@ -203,7 +203,13 @@ local function onPlaceDeposit(player: Player): (boolean, string?)
 	local zoneId = nearestZoneId(position)
 	local min, max = ZoneService.GetFieldBounds(zoneId)
 	local margin = EconomyConfig.PlaceFieldMargin
-	if position.X > min.X - margin and position.X < max.X + margin and position.Z > min.Z - margin and position.Z < max.Z + margin then
+	local field = ZoneService.GetField(zoneId)
+	if field and field.Config.Basin and field.Config.Basin.Cave then
+		-- The ice stands all over the cave: only keep off the pillars.
+		if #field:FindNearest(position, EconomyConfig.DepositRadius + margin, 1) > 0 then
+			return false, "Too close to the ice"
+		end
+	elseif position.X > min.X - margin and position.X < max.X + margin and position.Z > min.Z - margin and position.Z < max.Z + margin then
 		return false, "Too close to the ice"
 	end
 	for _, deposit in deposits do
