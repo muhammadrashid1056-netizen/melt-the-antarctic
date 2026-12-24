@@ -24,7 +24,6 @@ local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local ToolHeat = require(ReplicatedStorage.Shared.Util.ToolHeat)
 local CameraController = require(script.Parent.CameraController)
 local NotificationController = require(script.Parent.NotificationController)
-local SoundController = require(script.Parent.SoundController)
 local ToolFlame = require(script.Parent.ToolFlame)
 local ToolHitEffects = require(script.Parent.ToolHitEffects)
 local ToolPoseController = require(script.Parent.ToolPoseController)
@@ -196,7 +195,6 @@ local function step(dt: number)
 		ToolHeat.Hit(heatState, toolId :: string, point, now)
 		-- Shown at once, before the server's answer, which hides the network delay.
 		ToolHitEffects.Show(toolId :: string, eye, tip, point, aim.Ice, true)
-		SoundController.Play("MeltHit")
 	end
 end
 

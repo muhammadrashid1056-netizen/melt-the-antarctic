@@ -1,11 +1,12 @@
 --!strict
 -- CrackController: cracks that spread over the ice from where a tool hits, on this client. They follow the surface (each
--- bend is found with a raycast), grow while you keep melting the same spot, and go when their ice breaks. Only looks.
+-- bend is found with a raycast), grow while you keep melting the same spot, and go when their ice breaks. Only looks and sound.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local EffectsConfig = require(game:GetService("ReplicatedStorage").Shared.Config.EffectsConfig)
+local SoundController = require(script.Parent.SoundController)
 
 local CrackController = {}
 
@@ -154,6 +155,9 @@ function CrackController.Hit(point: Vector3, eye: Vector3, whole: boolean?)
 	for _, crack in cracks do
 		if not crack.FadeAt and (crack.Center - point).Magnitude <= CONFIG.JoinRadius then
 			crack.Growth = math.min(crack.Growth + math.min(now - crack.HitAt, 0.5) / CONFIG.GrowSeconds, 1)
+			if crack.Growth < 1 then
+				SoundController.Play("Crack", point, 0.4 + 0.6 * crack.Growth)
+			end
 			crack.HitAt = now
 			draw(crack)
 			return
@@ -170,6 +174,7 @@ function CrackController.Hit(point: Vector3, eye: Vector3, whole: boolean?)
 	if whole then
 		crack.Growth = 1
 	end
+	SoundController.Play("Crack", point, if whole then 1 else 0.4)
 	draw(crack)
 	table.insert(cracks, crack)
 end

@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.37 · 2026-12-24 · Milestone 8b: sounds
+- **Added:** ice sounds: it sizzles while you melt it, cracks as the cracks grow, and breaks. Castle windows shatter; a tower snaps loose with a deep crack and lands with a crash. You hear them from where they happen.
+- **Added:** each tool has its own sound while it is on. The Lava Cannon and Plasma Drill also have shots. You hear other players' tools too.
+- **Added:** sounds for pickups, selling, buttons, messages, hatching, events, icicle warnings, thermite, the finale's rumble and its wave.
+- **Fixed:** the thermite blast is timed to the landing, not the throw.
+
 ## 0.8.36 · 2026-12-24 · Milestone 8b: ice that cracks, a castle of ice blocks and livelier steam
 - **Added:** cracks spread over the ice from the spot you aim at and grow while you keep melting, in every zone.
 - **Added:** ice shows its damage: whole, cracked, then badly cracked before it breaks. The ice around a hole cracks too, and so do the castle's windows, pillars and towers. The cracks are white and don't glow.

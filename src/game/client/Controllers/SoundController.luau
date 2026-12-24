@@ -1,10 +1,11 @@
 --!strict
 -- SoundController: all game audio, through the Audio API (AudioPlayer, Wire, AudioDeviceOutput), not Sound.
---   Effects: one small pool of AudioPlayers per effect (each wired to one AudioDeviceOutput), with a minimum interval and a
---   little random pitch. Music: two players that cross-fade as you move between zones.
---   Volumes: SoundConfig volume x the player's setting (Player.SettingsData Music and Sfx), updated live.
---   Sounds with no Id in SoundConfig are skipped, so the system is ready before the audio is chosen.
--- Everything here is 2D (no positions). Public: SoundController.Play(name).
+--   Effects: each sound has a few AudioPlayers, made at the start so the first play is not late. Played at a place they
+--   go through an AudioEmitter there (the camera hears it); without a place they go straight to the output.
+--   Music: two players that cross-fade as you move between zones.
+--   Volumes: SoundConfig volume x the player's setting (Player.SettingsData Music and Sfx).
+--   Sounds without clips in SoundConfig are skipped. The loops of the tools are ToolSound.
+-- Public: SoundController.Play(name, position?, loudness?), SetReach(emitter, range), GetSfxVolume().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,13 +19,16 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local SoundController = {}
 
 local player = Players.LocalPlayer
-local POOL_SIZE = 3
+local DEFAULT_VOICES = 3
+
+type Voice = { Audio: AudioPlayer, From: number, Flat: Wire, Place: Attachment? }
 
 local root: Folder
 local output: AudioDeviceOutput
 local settings: Instance?
-local pools: { [string]: { players: { AudioPlayer }, next: number } } = {}
-local lastPlayed: { [string]: number } = {}
+local pools: { [string]: { Voice } } = {}
+local lastVoice: { [string]: Voice } = {}
+local nextAt: { [string]: number } = {}
 local rng = Random.new()
 
 local function setting(key: string): number
@@ -32,42 +36,100 @@ local function setting(key: string): number
 	return if type(value) == "number" then value else (SettingsConfig.Defaults[key] :: number)
 end
 
-local function newPlayer(assetId: string, looped: boolean): AudioPlayer
+function SoundController.GetSfxVolume(): number
+	return setting("Sfx")
+end
+
+-- Full volume close by, then quieter up to `range` studs.
+function SoundController.SetReach(emitter: AudioEmitter, range: number)
+	local near = SoundConfig.NearRange
+	emitter:SetDistanceAttenuation({
+		[0] = 1,
+		[near] = 1,
+		[near + (range - near) * 0.3] = 0.5,
+		[near + (range - near) * 0.65] = 0.17,
+		[range] = 0,
+	})
+end
+
+local function wire(from: Instance, to: Instance): Wire
+	local new = Instance.new("Wire")
+	new.SourceInstance = from
+	new.TargetInstance = to
+	new.Parent = from
+	return new
+end
+
+local function newPlayer(assetId: string, looped: boolean): (AudioPlayer, Wire)
 	local audio = Instance.new("AudioPlayer")
 	audio.Asset = assetId
 	audio.Looping = looped
 	audio.Volume = 0
 	audio.Parent = root
-	local wire = Instance.new("Wire")
-	wire.SourceInstance = audio
-	wire.TargetInstance = output
-	wire.Parent = audio
-	return audio
+	return audio, wire(audio, output)
 end
 
-function SoundController.Play(name: string)
-	local info = SoundConfig.Sfx[name]
-	if not info or info.Id == "" then
+local function buildPool(name: string, info: SoundConfig.Sfx)
+	local pool: { Voice } = {}
+	for number = 1, if #info.Clips == 0 then 0 else math.max(#info.Clips, info.Voices or DEFAULT_VOICES) do
+		local clip = info.Clips[(number - 1) % #info.Clips + 1]
+		local audio, flat = newPlayer(`rbxassetid://{clip.Id}`, false)
+		if clip.From or clip.To then
+			audio.PlaybackRegion = NumberRange.new(clip.From or 0, clip.To or 60)
+		end
+		local place: Attachment? = nil
+		if info.Range then
+			local spot = Instance.new("Attachment")
+			spot.Name = "Sound"
+			spot.Parent = workspace.Terrain
+			local emitter = Instance.new("AudioEmitter")
+			SoundController.SetReach(emitter, info.Range)
+			emitter.Parent = spot
+			wire(audio, emitter)
+			place = spot
+		end
+		table.insert(pool, { Audio = audio, From = clip.From or 0, Flat = flat, Place = place })
+	end
+	pools[name] = pool
+end
+
+-- A voice that is free and was not the last one, or else any of them.
+local function pickVoice(name: string, pool: { Voice }): Voice
+	local start = rng:NextInteger(1, #pool)
+	for offset = 0, #pool - 1 do
+		local voice = pool[(start + offset - 1) % #pool + 1]
+		if not voice.Audio.IsPlaying and voice ~= lastVoice[name] then
+			return voice
+		end
+	end
+	return pool[start]
+end
+
+-- `position`: where it is heard from, for sounds with a Range. `loudness`: 1 = as in SoundConfig.
+function SoundController.Play(name: string, position: Vector3?, loudness: number?)
+	local info, pool = SoundConfig.Sfx[name], pools[name]
+	if not info or not pool or #pool == 0 then
 		return
 	end
 	local now = os.clock()
-	if now - (lastPlayed[name] or -1e9) < info.MinInterval then
+	if now < (nextAt[name] or 0) then
 		return
 	end
-	lastPlayed[name] = now
-	local pool = pools[name]
-	if not pool then
-		pool = { players = {}, next = 1 }
-		for _ = 1, POOL_SIZE do
-			table.insert(pool.players, newPlayer(info.Id, false))
-		end
-		pools[name] = pool
+	if position and info.Range and (position - workspace.CurrentCamera.CFrame.Position).Magnitude > info.Range then
+		return
 	end
-	local audio = pool.players[pool.next]
-	pool.next = pool.next % POOL_SIZE + 1
-	audio.Volume = info.Volume * setting("Sfx")
+	local jitter = SoundConfig.IntervalJitter
+	nextAt[name] = now + info.MinInterval * rng:NextNumber(1 - jitter, 1 + jitter)
+	local voice = pickVoice(name, pool)
+	lastVoice[name] = voice
+	if voice.Place and position then
+		voice.Place.WorldPosition = position
+	end
+	voice.Flat.TargetInstance = if voice.Place and position then nil else output
+	local audio = voice.Audio
+	audio.Volume = math.min(info.Volume * (loudness or 1) * setting("Sfx"), 3)
 	audio.PlaybackSpeed = rng:NextNumber(info.PitchMin, info.PitchMax)
-	audio.TimePosition = 0
+	audio.TimePosition = voice.From
 	audio:Play()
 end
 
@@ -133,12 +195,13 @@ end
 
 -- Hooks ----------------------------------------------------------------------------------------------------------------
 
-local function listen(remotes: Instance, remoteName: string, soundName: string)
+-- `placed`: the event's first value is the position of the sound.
+local function listen(remotes: Instance, remoteName: string, soundName: string, placed: boolean?)
 	task.spawn(function()
 		local remote = remotes:WaitForChild(remoteName, 30)
 		if remote and remote:IsA("RemoteEvent") then
-			remote.OnClientEvent:Connect(function()
-				SoundController.Play(soundName)
+			remote.OnClientEvent:Connect(function(position: unknown)
+				SoundController.Play(soundName, if placed and typeof(position) == "Vector3" then position else nil)
 			end)
 		end
 	end)
@@ -170,7 +233,7 @@ local function watchBlock(block: Instance)
 		local character = player.Character
 		local part = character and character:FindFirstChild("HumanoidRootPart")
 		if part and part:IsA("BasePart") and (part.Position - position).Magnitude <= SoundConfig.BreakHearDistance then
-			SoundController.Play("BlockBreak")
+			SoundController.Play("BlockBreak", position)
 		end
 	end)
 	block:GetAttributeChangedSignal("Hp"):Connect(function()
@@ -186,9 +249,9 @@ local function watchBlock(block: Instance)
 		end
 		if hp <= 0 then
 			broke = true
-			SoundController.Play("BlockBreak")
+			SoundController.Play("BlockBreak", block.Position)
 		elseif type(last) == "number" and hp < last then
-			SoundController.Play("MeltHit")
+			SoundController.Play("MeltHit", block.Position)
 		end
 		last = hp
 	end)
@@ -200,6 +263,9 @@ function SoundController.Start()
 	root.Parent = SoundService
 	output = Instance.new("AudioDeviceOutput")
 	output.Parent = root
+	for name, info in SoundConfig.Sfx do
+		buildPool(name, info)
+	end
 
 	settings = player:WaitForChild("SettingsData", 30)
 	if settings then
@@ -218,8 +284,7 @@ function SoundController.Start()
 	listen(remotes, "Announce", "Notice")
 	listen(remotes, "PaidEggHatched", "Hatch")
 	listen(remotes, "EventStarted", "EventStart")
-	listen(remotes, "IcicleWarning", "Warning")
-	listen(remotes, "GrenadeBlast", "Blast")
+	listen(remotes, "IcicleWarning", "Warning", true)
 
 	local gui = player:WaitForChild("PlayerGui")
 	for _, descendant in gui:GetDescendants() do

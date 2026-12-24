@@ -32,6 +32,7 @@ CreditsConfig.Credits = {
 	{ Asset = "Castle Tower", Creator = "king9872", AssetId = 68316598 },
 	{ Asset = "ventana gotica con marco", Creator = "ArtoriasDev", AssetId = 9284308968 },
 	{ Asset = "ventana gotica fea", Creator = "ArtoriasDev", AssetId = 9426037192 },
+	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
 } :: { Credit }
 
 return CreditsConfig

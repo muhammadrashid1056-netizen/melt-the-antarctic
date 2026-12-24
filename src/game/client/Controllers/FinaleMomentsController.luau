@@ -52,7 +52,7 @@ local function rumble(zoneId: number, moment: FinaleConfig.Moment)
 	end
 	NotificationController.Show(moment.Text, 3.5, Color3.fromRGB(40, 110, 180))
 	CameraController.Shake(0.5 + moment.Percent / 100, 1.4)
-	SoundController.Play("BlockBreak")
+	SoundController.Play("Rumble")
 	local field = MeltConfig.Fields[zoneId]
 	local wide = field.CellsX * MeltConfig.Cell
 	local top = field.Corner.Y + field.CellsY * MeltConfig.Cell
@@ -178,7 +178,7 @@ local function runSurge(spec: FinaleConfig.Surge, startsAt: number)
 		if not shaken and math.abs(eye.Z - front) < 14 and eye.X > spec.FromX - 10 and eye.X < spec.ToX + 10 then
 			shaken = true
 			CameraController.Shake(1.4, 1.2)
-			SoundController.Play("Blast")
+			SoundController.Play("Wave")
 		end
 		if run > 0 and run < 1 and elapsed - lastFoam > FOAM_EVERY then
 			lastFoam = elapsed

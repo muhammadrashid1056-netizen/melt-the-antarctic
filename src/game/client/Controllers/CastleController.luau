@@ -14,6 +14,7 @@ local CameraController = require(script.Parent.CameraController)
 local IceBreakController = require(script.Parent.IceBreakController)
 local IceShardModel = require(script.Parent.IceShardModel)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
+local SoundController = require(script.Parent.SoundController)
 
 local CastleController = {}
 
@@ -23,6 +24,7 @@ local EFFECT_RANGE = 260 -- studs from the camera
 local MAX_FALLING = 40 -- parts at once
 local MAX_FALLING_LOW = 6
 local SHAKE_RANGE = 90
+local HEAVY = 14 -- studs tall: pieces from this size on break loose and land with a deep crash
 
 type Falling = { Parts: { BasePart }, Speed: number, Axis: Vector3, Spin: number, Height: number }
 
@@ -76,6 +78,7 @@ local function onBroke(parts: { BasePart }, fell: boolean)
 	MeltEffectsController.Crack(main.Position)
 	-- A piece on the ground that was cut through bursts where it stands. Everything higher up comes down.
 	if not fell and foot < corner.Y + 12 or #falling >= (if low then MAX_FALLING_LOW else MAX_FALLING) then
+		SoundController.Play("Shatter", main.Position)
 		for _, part in copies do
 			shatter(part, if low then 1 else 3, if low then 1 else 4)
 		end
@@ -93,6 +96,11 @@ local function onBroke(parts: { BasePart }, fell: boolean)
 		table.insert(group.Parts, copy)
 	end
 	table.insert(falling, group)
+	if group.Height >= HEAVY then
+		SoundController.Play("Snap", main.Position)
+	else
+		SoundController.Play("BlockBreak", main.Position)
+	end
 end
 
 local function step(dt: number)
@@ -109,6 +117,10 @@ local function step(dt: number)
 		if main.Position.Y < corner.Y + group.Height * 0.4 + 2 then
 			local low = isLow()
 			shatter(main, if low then 1 else 4, if low then 2 else 5)
+			SoundController.Play("Shatter", main.Position)
+			if group.Height >= HEAVY then
+				SoundController.Play("Crash", main.Position)
+			end
 			MeltEffectsController.Burst(Vector3.new(main.Position.X, corner.Y + 2, main.Position.Z))
 			if (workspace.CurrentCamera.CFrame.Position - main.Position).Magnitude < SHAKE_RANGE then
 				CameraController.Shake(0.35, 0.3)
@@ -158,6 +170,8 @@ local function burstHeart()
 		return
 	end
 	heart = nil
+	SoundController.Play("Shatter", corner + CastleConfig.Heart)
+	SoundController.Play("Crash", corner + CastleConfig.Heart)
 	local base = corner + CastleConfig.Heart
 	for height = 2, 11, 3 do
 		IceBreakController.Shatter(base + Vector3.new(0, height, 0), if isLow() then 2 else 8)

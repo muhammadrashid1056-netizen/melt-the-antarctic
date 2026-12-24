@@ -1,33 +1,107 @@
 --!strict
--- Sound: every sound the game plays, in one table. An empty Id ("") means "no audio chosen yet": that sound is skipped
--- silently, so the game runs fine with any mix of chosen and missing sounds. To add one, take an audio asset from the
--- Creator Store (Audio tab, free), copy its number, and write it as Id = "rbxassetid://123456789".
--- Volumes are 0 to 1 and are multiplied by the player's Music or Sfx setting (Settings panel).
+-- Sound: every sound the game plays, in one table. The clips are from the Pro Sound Effects library, which Roblox offers
+-- free on the Creator Store (Audio tab). A sound has a few clips, so repeats differ; no clips = silent.
+-- A clip can use only a part of its recording (From and To, in seconds): most have silence at the start or several hits.
+-- Volumes are multiplied by the player's Music or Sfx setting (Settings panel). They can go above 1, for quiet recordings.
+
+export type Clip = { Id: number, From: number?, To: number? }
 
 export type Sfx = {
-	Id: string,
+	Clips: { Clip },
 	Volume: number,
-	PitchMin: number, -- each play picks a pitch in this range, so repeats do not sound identical
+	PitchMin: number, -- each play picks a pitch in this range; low = bigger and heavier
 	PitchMax: number,
-	MinInterval: number, -- seconds; at most one play per this time (melting hits many times a second)
+	MinInterval: number, -- seconds; at most one play per about this time (melting hits many times a second)
+	Range: number?, -- studs: how far away it can be heard, when played at a place
+	Voices: number?, -- how many can sound at once
 }
+
+export type Loop = { Id: number, From: number, To: number, Volume: number, Pitch: number }
 
 export type Track = { Id: string, Volume: number }
 
 local SoundConfig = {}
 
+local ICE_CRACKS: { Clip } = {
+	{ Id = 9114858583, From = 0, To = 2 },
+	{ Id = 9114858583, From = 2.1, To = 3 },
+	{ Id = 9114858588, From = 0.15, To = 1.1 },
+	{ Id = 9114858588, From = 1.4, To = 2.9 },
+	{ Id = 9114858605, From = 0.15, To = 2.1 },
+}
+local ICE_BREAKS: { Clip } = {
+	{ Id = 9114857473, From = 0.35, To = 1.5 },
+	{ Id = 9114857307, From = 0.15, To = 1.1 },
+	{ Id = 9114857626, From = 0.55, To = 1.4 },
+	{ Id = 9114857470, From = 0.35, To = 1.4 },
+	{ Id = 9114857819, From = 0.15, To = 1.4 },
+	{ Id = 9114857058, From = 0.15, To = 1.2 },
+}
+local BIG_CRASHES: { Clip } = {
+	{ Id = 9113216700 },
+	{ Id = 9125366799 },
+}
+
 SoundConfig.Sfx = {
-	MeltHit = { Id = "", Volume = 0.35, PitchMin = 0.9, PitchMax = 1.15, MinInterval = 0.12 }, -- a block takes a hit nearby
-	BlockBreak = { Id = "", Volume = 0.6, PitchMin = 0.85, PitchMax = 1.1, MinInterval = 0.08 }, -- a block melts away nearby
-	Pickup = { Id = "", Volume = 0.45, PitchMin = 0.95, PitchMax = 1.3, MinInterval = 0.05 }, -- shards reach your backpack
-	Sell = { Id = "", Volume = 0.7, PitchMin = 1, PitchMax = 1, MinInterval = 0.2 }, -- sold at a deposit
-	UiClick = { Id = "", Volume = 0.4, PitchMin = 0.98, PitchMax = 1.02, MinInterval = 0.05 }, -- any button
-	Notice = { Id = "", Volume = 0.5, PitchMin = 1, PitchMax = 1, MinInterval = 0.3 }, -- banners and announcements
-	Hatch = { Id = "", Volume = 0.8, PitchMin = 1, PitchMax = 1, MinInterval = 0.5 }, -- a pet hatches
-	EventStart = { Id = "", Volume = 0.7, PitchMin = 1, PitchMax = 1, MinInterval = 1 },
-	Warning = { Id = "", Volume = 0.6, PitchMin = 1, PitchMax = 1, MinInterval = 0.8 }, -- icicle and hazard warnings
-	Blast = { Id = "", Volume = 0.8, PitchMin = 0.9, PitchMax = 1.1, MinInterval = 0.2 }, -- grenades
+	-- Ice
+	MeltHit = { -- the sizzle of ice you are melting
+		Clips = {
+			{ Id = 9119166424 },
+			{ Id = 9119166199 },
+			{ Id = 9119166195, From = 0.15 },
+			{ Id = 9119165933, To = 1.2 },
+			{ Id = 9119166217 },
+			{ Id = 9119166435 },
+		},
+		Volume = 0.22, PitchMin = 0.7, PitchMax = 1, MinInterval = 0.5, Range = 50,
+	},
+	Crack = { Clips = ICE_CRACKS, Volume = 0.3, PitchMin = 1, PitchMax = 1.35, MinInterval = 0.7, Range = 60 }, -- a crack runs over the ice
+	BlockBreak = { Clips = ICE_BREAKS, Volume = 0.6, PitchMin = 0.8, PitchMax = 1.1, MinInterval = 0.1, Range = 90, Voices = 6 }, -- a piece of ice breaks out
+	Shatter = { -- a window or a pillar of the castle bursts
+		Clips = {
+			{ Id = 9114614830, To = 1.6 },
+			{ Id = 9114615010, From = 0.15, To = 1.2 },
+			{ Id = 9114592245, From = 0.35, To = 1.4 },
+			{ Id = 9114592102, From = 0.55, To = 1.7 },
+		},
+		Volume = 0.7, PitchMin = 0.75, PitchMax = 0.95, MinInterval = 0.12, Range = 140,
+	},
+	Snap = { Clips = ICE_CRACKS, Volume = 0.8, PitchMin = 0.55, PitchMax = 0.7, MinInterval = 0.4, Range = 200 }, -- something big breaks loose
+	Crash = { Clips = BIG_CRASHES, Volume = 1.4, PitchMin = 0.7, PitchMax = 0.9, MinInterval = 0.3, Range = 280 }, -- and hits the ground
+	Rumble = { Clips = { { Id = 9113220683 } }, Volume = 1.5, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- the whole structure shakes
+	Wave = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 1, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- meltwater rolls over you
+	Warning = { Clips = ICE_CRACKS, Volume = 0.8, PitchMin = 1, PitchMax = 1.2, MinInterval = 0.8, Range = 110 }, -- an icicle is about to fall
+
+	-- Tools
+	LavaShot = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.9, PitchMin = 0.8, PitchMax = 0.95, MinInterval = 0.1, Range = 80 },
+	PlasmaBolt = { Clips = { { Id = 9117405979 }, { Id = 9117406165 } }, Volume = 0.7, PitchMin = 0.8, PitchMax = 1, MinInterval = 0.1, Range = 90 },
+	Blast = { -- lava and thermite
+		Clips = { { Id = 9117985933, From = 0.15, To = 1.4 }, { Id = 9117986652, From = 0.15 } },
+		Volume = 0.8, PitchMin = 0.7, PitchMax = 0.9, MinInterval = 0.15, Range = 160,
+	},
+
+	-- Rewards and messages
+	Pickup = { Clips = { { Id = 9126073001 } }, Volume = 0.8, PitchMin = 0.95, PitchMax = 1.3, MinInterval = 0.09, Voices = 4 }, -- shards reach your backpack
+	Sell = { Clips = { { Id = 9113728639, To = 1.4 } }, Volume = 0.45, PitchMin = 1, PitchMax = 1, MinInterval = 0.4 }, -- sold at a deposit
+	UiClick = { Clips = { { Id = 9119717529 } }, Volume = 0.25, PitchMin = 0.96, PitchMax = 1.04, MinInterval = 0.05 }, -- any button
+	Notice = { Clips = { { Id = 9126073318 } }, Volume = 1, PitchMin = 0.8, PitchMax = 0.8, MinInterval = 0.5 }, -- banners and announcements
+	Hatch = { Clips = { { Id = 9119447936, From = 0.35, To = 3 } }, Volume = 2.5, PitchMin = 1, PitchMax = 1, MinInterval = 0.5 }, -- a pet hatches
+	EventStart = { Clips = { { Id = 9119077201 } }, Volume = 0.35, PitchMin = 0.9, PitchMax = 0.9, MinInterval = 1 }, -- a ship's horn
 } :: { [string]: Sfx }
+
+-- What a tool sounds like while it is on, by tool id. The part From..To repeats. The Lava Cannon only has shots.
+SoundConfig.ToolLoops = {
+	Lighter = { Id = 9120192582, From = 1.8, To = 6, Volume = 2, Pitch = 1.1 },
+	Blowtorch = { Id = 9114199884, From = 2.7, To = 5.7, Volume = 1.8, Pitch = 1 },
+	Flamethrower = { Id = 9125934760, From = 1, To = 4.4, Volume = 1.8, Pitch = 1 },
+	SolarLens = { Id = 9114245635, From = 0.4, To = 7, Volume = 0.35, Pitch = 1.8 },
+	PlasmaDrill = { Id = 9116950996, From = 0.6, To = 6.8, Volume = 0.8, Pitch = 1.3 },
+} :: { [string]: Loop }
+
+SoundConfig.LoopFade = 12 -- how fast a tool's sound comes and goes (higher = quicker)
+SoundConfig.LoopRange = 60 -- studs: how far away other players' tools can be heard
+SoundConfig.NearRange = 10 -- studs: full volume up to here
+SoundConfig.IntervalJitter = 0.35 -- share by which MinInterval varies, so nothing sounds like a machine
 
 -- Zone music, by zone id. Missing or empty = silence in that zone.
 SoundConfig.Music = {

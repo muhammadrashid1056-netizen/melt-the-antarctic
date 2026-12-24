@@ -3,11 +3,12 @@
 -- (ToolController) and everyone else's (ToolPoseController). A helper module; it is not started by Main.client.
 -- Flame tools throw fire particles that die when they reach the target; the Flamethrower's spread out in a cone. The Solar
 -- Lens and Plasma Drill use a beam, which grows with the lens's heat. The Lava Cannon throws shots (ToolHitEffects) instead.
--- Low Performance: a plain thin beam and no particles or light.
+-- Its sound is ToolSound. Low Performance: a plain thin beam and no particles or light.
 
 local Players = game:GetService("Players")
 
 local ToolConfig = require(game:GetService("ReplicatedStorage").Shared.Config.ToolConfig)
+local ToolSound = require(script.Parent.ToolSound)
 
 local ToolFlame = {}
 ToolFlame.__index = ToolFlame
@@ -79,7 +80,7 @@ local function build()
 	light.Shadows = false
 	light.Parent = target
 
-	return setmetatable({ _source = source, _target = target, _upright = upright, _flame = flame, _pilot = pilot, _beam = beam, _light = light, _toolId = "" }, ToolFlame)
+	return setmetatable({ _source = source, _target = target, _upright = upright, _flame = flame, _pilot = pilot, _beam = beam, _light = light, _sound = ToolSound.new(source), _toolId = "" }, ToolFlame)
 end
 
 export type ToolFlame = typeof(build())
@@ -120,6 +121,7 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 	self._source.WorldCFrame = if distance > 0.2 then CFrame.lookAt(from, to) else CFrame.new(from)
 	self._target.WorldPosition = to - offset.Unit * math.min(0.4, distance / 2)
 	self._upright.WorldPosition = from
+	self._sound:Update(toolId, active, heat)
 	if active and not beamTool then
 		self._flame.Speed = NumberRange.new(FLAME_SPEED * 0.9, FLAME_SPEED * 1.1)
 		self._flame.Lifetime = NumberRange.new(distance / FLAME_SPEED * 0.85, distance / FLAME_SPEED)
@@ -143,6 +145,7 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 end
 
 function ToolFlame.Hide(self: ToolFlame)
+	self._sound:Stop()
 	self._flame.Enabled = false
 	self._pilot.Enabled = false
 	self._beam.Enabled = false

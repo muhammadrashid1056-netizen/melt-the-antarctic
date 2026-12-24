@@ -12,6 +12,7 @@ local CrackController = require(script.Parent.CrackController)
 local IceBreakController = require(script.Parent.IceBreakController)
 local LobEffects = require(script.Parent.LobEffects)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
+local SoundController = require(script.Parent.SoundController)
 
 local ToolHitEffects = {}
 
@@ -25,14 +26,17 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 	end
 	local lob = tool.Lob
 	if lob then
+		SoundController.Play("LavaShot", tip)
 		LobEffects.Throw(tip, point, ToolConfig.GetFlightSeconds(lob, eye, point), lob.Height, lob.Size, tool.FlameColor, function()
 			LobEffects.Blast(point, MeltConfig.GetBrush(toolId).Radius * 0.8, tool.FlameColor)
 			MeltEffectsController.Burst(point)
+			SoundController.Play("Blast", point)
 			CrackController.Hit(point, eye, true)
 		end)
 		return
 	end
 	CrackController.Hit(point, eye)
+	SoundController.Play("MeltHit", point)
 	if not terrain then
 		return
 	end
@@ -56,6 +60,7 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 	end
 	if brush.Length >= BOLT_LENGTH then
 		LobEffects.Bolt(tip, stroke.To, brush.Radius * 0.5, tool.FlameColor)
+		SoundController.Play("PlasmaBolt", tip)
 		IceBreakController.Chip(point, eye, 5)
 	end
 	MeltEffectsController.Bore(point, eye, ice, steam)

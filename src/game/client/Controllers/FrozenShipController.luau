@@ -47,7 +47,7 @@ local function watch(zoneId: number, spec: FinaleConfig.Ship, zoneFolder: Instan
 		end
 		local far = (workspace.CurrentCamera.CFrame.Position - middle).Magnitude
 		CameraController.Shake(1.6 * math.clamp(1.3 - far / 140, 0, 1), 0.9)
-		SoundController.Play("Blast")
+		SoundController.Play("Crash", middle)
 	end
 
 	local function fall(startedAt: number)

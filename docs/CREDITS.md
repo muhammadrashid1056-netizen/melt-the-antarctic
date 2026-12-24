@@ -29,5 +29,6 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Castle Tower | king9872 | 68316598 |
 | ventana gotica con marco | ArtoriasDev | 9284308968 |
 | ventana gotica fea | ArtoriasDev | 9426037192 |
+| All sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

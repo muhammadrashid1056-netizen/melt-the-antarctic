@@ -18,6 +18,7 @@ local NotificationController = require(script.Parent.NotificationController)
 local HudLayout = require(script.Parent.HudLayout)
 local LobEffects = require(script.Parent.LobEffects)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
+local SoundController = require(script.Parent.SoundController)
 
 local GrenadeController = {}
 
@@ -72,6 +73,7 @@ local function playThrow(position: Vector3, thrower: unknown)
 	LobEffects.Throw(start, position, GrenadeConfig.FlightSeconds, 14, 1.2, BALL_COLOR, function()
 		LobEffects.Blast(position, GrenadeConfig.BlastRadius, BLAST_COLOR)
 		MeltEffectsController.Burst(position)
+		SoundController.Play("Blast", position)
 	end)
 end
 

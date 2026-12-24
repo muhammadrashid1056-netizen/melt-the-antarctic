@@ -24,6 +24,7 @@ local CHUNKS_PER_MESSAGE = 24
 local FADE_TIME = 0.35 -- seconds at the end of a piece's life
 local CLEAR = 0.2 -- transparency of a piece
 local SHOW_RANGE = 260 -- studs from the camera
+local BIG_FALL = 12 -- cells that fall at once with a deep crack
 local AWAY = CFrame.new(0, -500, 0)
 
 type Piece = { Part: BasePart, Speed: Vector3, Place: Vector3, Turn: CFrame, Axis: Vector3, Spin: number, Until: number, Floor: number, Chunk: boolean, Kind: number, Resting: boolean }
@@ -113,6 +114,7 @@ local function onBroke(message: buffer)
 	end
 	local step = math.max(count / wanted, 1)
 	local bursts = 0
+	local heard: Vector3? = nil
 	local place = 0
 	while place < count do
 		local index = buffer.readu16(message, 2 + math.floor(place) * 2)
@@ -123,6 +125,7 @@ local function onBroke(message: buffer)
 		if (position - eye).Magnitude > SHOW_RANGE then
 			continue
 		end
+		heard = heard or position
 		local color = bands[math.clamp(math.floor(y / config.CellsY * #bands) + 1, 1, #bands)]:Lerp(Color3.new(1, 1, 1), 0.6)
 		if fell then
 			local size = IceShardModel.GetSize(random:NextNumber(4, 8), random:NextNumber(0.32, 0.5))
@@ -138,7 +141,12 @@ local function onBroke(message: buffer)
 			end
 		end
 	end
-	SoundController.Play("BlockBreak")
+	if heard then
+		SoundController.Play("BlockBreak", heard)
+		if fell and count > BIG_FALL then
+			SoundController.Play("Snap", heard)
+		end
+	end
 end
 
 local function step(dt: number)
@@ -183,6 +191,9 @@ local function step(dt: number)
 		end
 	end
 	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+	if landed[1] then
+		SoundController.Play(if #landed >= 3 then "Crash" else "BlockBreak", landed[1].Place, if #landed >= 3 then 0.6 else 1)
+	end
 	for number, piece in landed do
 		for _ = 1, 3 do
 			addShard(piece.Place, Vector3.new(piece.Speed.X, 0, piece.Speed.Z), piece.Part.Color, piece.Floor)
