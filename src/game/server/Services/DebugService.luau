@@ -47,7 +47,7 @@ local function nearestZone(player: Player): number
 	if root then
 		for zoneId, zone in ZoneConfig.Zones do
 			local offset = Vector3.new(root.Position.X - zone.Origin.X, 0, root.Position.Z - zone.Origin.Z)
-			if offset.Magnitude < bestDistance then
+			if offset.Magnitude < bestDistance and ZoneConfig.IsAtLevel(zoneId, root.Position.Y) then
 				best, bestDistance = zoneId, offset.Magnitude
 			end
 		end

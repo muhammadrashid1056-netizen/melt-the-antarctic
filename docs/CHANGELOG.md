@@ -6,6 +6,14 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.45 · 2026-12-24 · Milestone 8b: the geyser out of the cavern (I5a)
+- **The geyser:** about 15 seconds after the cavern is thawed the ground shakes, the big crystal cracks and bursts, and a geyser takes its place, with broken crystals around it. It erupts every 8 seconds, for the whole party and for players who join later. A Refreeze brings the crystal back.
+- **Launch, then glide:** the geyser carries you through the crevice to about 130 studs up, you hang there for half a second with the glacier in front of you, then float down and steer where you land. "Reduce motion" on the device switches off the turning and widening of the view.
+- **Zone 5 is open:** thawing the cavern unlocks it. A snow plain to land on, a snow slope back up to the crevice, and a slow fall back into the cavern if you jump in.
+- **Aurora night** over Zone 5 instead of the violet twilight, with the same painted sky you see from the cavern.
+- The game now knows whether you are in the cavern or above it (sky, music, events).
+- Water rings under your feet are about a third as wide, fainter and shorter.
+
 ## 0.8.44 · 2026-12-24 · Milestone 8b: glowing steps in the cavern, plan for the way to the glacier
 - **Added:** moss in the cavern lights up under every step, ice and snow glimmer faintly, and water answers with a glowing ring. You see it for other players too.
 - **Design:** a geyser under the big crystal launches players up to the glacier, under an aurora night sky (`PLAN_OVERHAUL.md`, I5).

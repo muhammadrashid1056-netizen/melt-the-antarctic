@@ -15,6 +15,7 @@ local FrozenShipController = require(Controllers:WaitForChild("FrozenShipControl
 local IcicleController = require(Controllers:WaitForChild("IcicleController"))
 local CastleController = require(Controllers:WaitForChild("CastleController"))
 local CavernFallsController = require(Controllers:WaitForChild("CavernFallsController"))
+local GeyserController = require(Controllers:WaitForChild("GeyserController"))
 local FootglowController = require(Controllers:WaitForChild("FootglowController"))
 local SnowController = require(Controllers:WaitForChild("SnowController"))
 local NotificationController = require(Controllers:WaitForChild("NotificationController"))
@@ -49,6 +50,7 @@ local FinaleController = require(Controllers:WaitForChild("FinaleController"))
 local FinaleMomentsController = require(Controllers:WaitForChild("FinaleMomentsController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 local PitClimbSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("PitClimbSimulation"))
+local GeyserSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("GeyserSimulation"))
 
 -- Effects show everyone's melting and drops, so they start straight away.
 NotificationController.Start()
@@ -62,12 +64,14 @@ ShardController.Start()
 FinaleController.Start()
 CavernFallsController.Start()
 FootglowController.Start()
+GeyserController.Start()
 FinaleMomentsController.Start()
 FrozenShipController.Start()
 IcicleController.Start()
 CastleController.Start()
 MoveSpeedSimulation.Start() -- predicts the Move Speed upgrade (Server Authority)
 PitClimbSimulation.Start() -- lifts you out of a mined pit, predicted the same way
+GeyserSimulation.Start() -- the geyser's launch and the glide down
 
 -- The tool needs the player's data (equipped and owned tools).
 local player = Players.LocalPlayer

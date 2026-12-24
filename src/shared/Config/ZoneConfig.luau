@@ -39,6 +39,9 @@ ZoneConfig.PartyEventTimeScale = 0.15
 ZoneConfig.SnowHpFactor = 0.1
 ZoneConfig.SnowShardFactor = 0.25
 
+-- Studs high: everything above ground is over this, also the floor of the dug-out lake.
+ZoneConfig.SurfaceAbove = -60
+
 ZoneConfig.Zones = {
 	[1] = {
 		Id = 1,
@@ -132,7 +135,7 @@ ZoneConfig.Zones = {
 		IceColor = Color3.fromRGB(205, 235, 240),
 		IceReflectance = 0.2,
 		ResetDelay = 10,
-		GatePrice = 0, -- thawing Zone 4 opens it (FinaleConfig.Walls), once there is a way up
+		GatePrice = 0, -- thawing Zone 4 opens it (FinaleConfig.Walls), by the geyser
 		SnowFraction = 0.1,
 	},
 } :: { [number]: Zone }
@@ -146,6 +149,11 @@ end
 -- A player counts as "in the zone" within this many studs of its origin (flat).
 function ZoneConfig.GetReach(zoneId: number): number
 	return ZoneConfig.Get(zoneId).Reach or 160
+end
+
+-- The cavern lies under the last zone, so flat distance is not enough: is a height in studs on this zone's level?
+function ZoneConfig.IsAtLevel(zoneId: number, height: number): boolean
+	return if ZoneConfig.Get(zoneId).Underground then height < 0 else height > ZoneConfig.SurfaceAbove
 end
 
 function ZoneConfig.GetEventSeconds(baseSeconds: number, partySize: number): number

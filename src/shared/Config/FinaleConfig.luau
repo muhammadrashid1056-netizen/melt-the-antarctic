@@ -29,15 +29,16 @@ FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 
 -- The ice wall across the way to the next zone, by the zone it closes. Low corner and size in studs, multiples of 4.
 -- Tunnel: it fills a tunnel, so the barrier is only as big as the wall.
--- Sealed: no way through for now, whatever is thawed. The map's own cliffs fill the gap, so no ice is drawn.
-export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Tunnel: boolean? }
+-- Sealed: no way through on foot, whatever is thawed. The map's own cliffs fill the gap, so no ice is drawn.
+-- Geyser: with Sealed, the way on is the geyser (GeyserConfig), so thawing the zone before still unlocks this one.
+export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Geyser: boolean?, Tunnel: boolean? }
 FinaleConfig.Walls = {
 	[2] = { Corner = Vector3.new(-48, 0, 164), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
 	[3] = { Corner = Vector3.new(-48, 0, 500), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
 	-- In the tunnel from the far end of the lake's floor down to the cavern.
 	[4] = { Corner = Vector3.new(-24, -44, 868), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
-	-- There is no way from the cavern up to the glacier yet (I5). Then give this the tunnel's place and remove Sealed.
-	[5] = { Corner = Vector3.new(-72, 0, 900), Size = Vector3.new(144, 72, 16), Height = 54, OpenSeconds = 6, Sealed = true },
+	-- Over the cavern's roof: the cliffs behind the lake. The glacier is reached by the geyser.
+	[5] = { Corner = Vector3.new(-72, 0, 900), Size = Vector3.new(144, 72, 16), Height = 54, OpenSeconds = 6, Sealed = true, Geyser = true },
 } :: { [number]: Wall }
 
 -- Penguins frozen in the zone (positions on the ground). The single one at the foot of the wave wakes when the ice around it is

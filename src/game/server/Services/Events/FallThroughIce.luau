@@ -43,7 +43,7 @@ local function playersInZone(zoneId: number): { Player }
 		local root = rootOf(player)
 		if player.Presence == Enum.PlayerPresence.Connected and DataService.IsReady(player) and root and ZoneAccessService.IsUnlocked(player, zoneId) then
 			local offset = Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z)
-			if offset.Magnitude <= ZoneConfig.GetReach(zoneId) then
+			if offset.Magnitude <= ZoneConfig.GetReach(zoneId) and ZoneConfig.IsAtLevel(zoneId, root.Position.Y) then
 				table.insert(list, player)
 			end
 		end

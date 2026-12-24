@@ -79,7 +79,7 @@ local function nearestZoneTo(position: Vector3): number
 	local best, bestDistance = 1, math.huge
 	for zoneId, zone in ZoneConfig.Zones do
 		local distance = (Vector3.new(zone.Origin.X, 0, zone.Origin.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude
-		if distance < bestDistance then
+		if distance < bestDistance and ZoneConfig.IsAtLevel(zoneId, position.Y) then
 			best, bestDistance = zoneId, distance
 		end
 	end

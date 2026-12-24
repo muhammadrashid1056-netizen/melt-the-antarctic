@@ -104,7 +104,7 @@ local AURORA_COLORS = {
 	{ Color3.fromRGB(40, 255, 120), Color3.fromRGB(90, 255, 200), Color3.fromRGB(70, 140, 255) },
 }
 
-local function startAurora()
+local function startAurora(ahead: boolean?)
 	local low = lowPerformance()
 	local camera = workspace.CurrentCamera
 	local ribbonCount = if low then 2 else 5
@@ -130,6 +130,7 @@ local function startAurora()
 			beam.TextureMode = Enum.TextureMode.Stretch
 			beam.LightEmission = 1
 			beam.LightInfluence = 0
+			beam.Brightness = if ahead then 1.7 else 1
 			beam.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, colors[1]), ColorSequenceKeypoint.new(0.5, colors[2]), ColorSequenceKeypoint.new(1, colors[3]) })
 			beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, brightness), NumberSequenceKeypoint.new(0.5, brightness - 0.12), NumberSequenceKeypoint.new(0.85, brightness), NumberSequenceKeypoint.new(1, 1) })
 			beam.Width0 = width
@@ -149,8 +150,8 @@ local function startAurora()
 			Core = core,
 			Anchor = anchor,
 			Phase = index * 1.7,
-			Direction = Vector3.new(math.sin(angle), 0, -math.cos(angle)),
-			Height = 230 + index * 30,
+			Direction = Vector3.new(math.sin(angle), 0, if ahead then math.cos(angle) else -math.cos(angle)),
+			Height = (if ahead then 360 else 230) + index * 30,
 			Span = 760,
 		})
 	end
@@ -184,7 +185,8 @@ end
 
 -- Public API ----------------------------------------------------------------
 
-function EventEffectsController.SetActive(eventId: string?)
+-- `ahead`: the aurora stands over the end of the map (+Z), where the glacier is, instead of behind you.
+function EventEffectsController.SetActive(eventId: string?, ahead: boolean?)
 	if eventId == active then
 		return
 	end
@@ -193,7 +195,7 @@ function EventEffectsController.SetActive(eventId: string?)
 	if eventId == "Blizzard" then
 		startBlizzard()
 	elseif eventId == "AuroraNight" then
-		startAurora()
+		startAurora(ahead)
 	end
 end
 

@@ -31,6 +31,8 @@ local hint: TextLabel
 local pulse = 0
 local shake = 0 -- studs, fades out
 local shakeFade = 1
+local widen, widenNow = 0, 0 -- degrees added to the field of view
+local turn: { From: number, FromPitch: number, To: number, Pitch: number, Started: number, Seconds: number, Last: Vector3 }? = nil
 
 local function usingMouse(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
@@ -65,7 +67,7 @@ local function refreshView()
 	end
 	local camera = workspace.CurrentCamera
 	if camera then
-		camera.FieldOfView = if firstPerson then ViewConfig.FieldOfView else 70
+		camera.FieldOfView = (if firstPerson then ViewConfig.FieldOfView else 70) + widenNow
 	end
 end
 
@@ -114,6 +116,39 @@ function CameraController.Shake(studs: number, seconds: number)
 		return
 	end
 	shake, shakeFade = studs, studs / math.max(seconds, 0.1)
+end
+
+-- Widens the view by some degrees, smoothly (0 = back to normal).
+function CameraController.Widen(degrees: number)
+	widen = degrees
+end
+
+-- Turns the view towards a flat `direction` and a `pitch` (radians up) over some seconds. Looking around yourself ends it.
+function CameraController.TurnTo(direction: Vector3, pitch: number, seconds: number)
+	local look = workspace.CurrentCamera.CFrame
+	local fromPitch, from = look:ToOrientation()
+	local _, to = CFrame.lookAlong(Vector3.zero, direction):ToOrientation()
+	-- The short way round.
+	to = from + (to - from + math.pi) % (math.pi * 2) - math.pi
+	turn = { From = from, FromPitch = fromPitch, To = to, Pitch = pitch, Started = os.clock(), Seconds = seconds, Last = look.LookVector }
+end
+
+local function stepTurn(camera: Camera)
+	local now = turn
+	if not now then
+		return
+	end
+	if now.Last:Dot(camera.CFrame.LookVector) < 0.99995 then
+		turn = nil -- the player looks somewhere themself
+		return
+	end
+	local way = math.clamp((os.clock() - now.Started) / now.Seconds, 0, 1)
+	local eased = way * way * (3 - 2 * way)
+	camera.CFrame = CFrame.new(camera.CFrame.Position) * CFrame.fromOrientation(now.FromPitch + (now.Pitch - now.FromPitch) * eased, now.From + (now.To - now.From) * eased, 0)
+	now.Last = camera.CFrame.LookVector
+	if way >= 1 then
+		turn = nil
+	end
 end
 
 local function buildGui()
@@ -262,8 +297,17 @@ function CameraController.Start()
 	end
 
 	-- Before the camera script runs: it reads the camera's direction and keeps it.
-	RunService:BindToRenderStep("MeltThumbLook", Enum.RenderPriority.Camera.Value - 1, function()
+	RunService:BindToRenderStep("MeltThumbLook", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		local camera = workspace.CurrentCamera
+		if math.abs(widen - widenNow) > 0.05 then
+			local before = widenNow
+			widenNow += (widen - widenNow) * math.min(dt * 2.5, 1)
+			camera.FieldOfView += widenNow - before
+		end
+		if pendingLook.Magnitude > 0 then
+			turn = nil
+		end
+		stepTurn(camera)
 		if faceSpawn > 0 then
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then

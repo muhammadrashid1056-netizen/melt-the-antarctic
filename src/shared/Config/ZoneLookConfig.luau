@@ -189,34 +189,37 @@ ZoneLookConfig.Looks = {
 		SunRaysIntensity = 0,
 		DofFar = 0,
 	},
-	-- Glacier Fields: violet twilight. Blue shadows, rose and lilac sky, bright snow that seems to glow.
+	-- Glacier Fields: a clear polar night under the painted sky you saw from the cavern, pale light on the snow, and the
+	-- aurora over the glacier (Auroras). The clock stands in the afternoon because the sky pictures go black at night; the
+	-- sun itself is hidden. It only comes back in the finale.
 	[5] = {
-		Sky = "Clear",
-		ClockTime = 17.7,
-		Brightness = 2.7,
-		Exposure = 0,
-		Ambient = Color3.fromRGB(145, 148, 188),
-		OutdoorAmbient = Color3.fromRGB(172, 170, 208),
-		ColorShiftTop = Color3.fromRGB(255, 190, 210),
-		ColorShiftBottom = Color3.fromRGB(150, 155, 225),
-		ShadowSoftness = 0.55,
-		StarCount = 4500,
-		AtmosphereColor = Color3.fromRGB(190, 188, 238),
-		AtmosphereDecay = Color3.fromRGB(235, 150, 190),
-		AtmosphereDensity = 0.32,
-		AtmosphereHaze = 2.4,
-		AtmosphereGlare = 0.3,
-		AtmosphereOffset = 0.3,
-		CloudCover = 0.6,
-		CloudDensity = 0.6,
-		CloudColor = Color3.fromRGB(255, 195, 225),
-		Tint = Color3.fromRGB(252, 244, 255),
-		Saturation = 0.1,
-		Contrast = 0.14,
-		BloomIntensity = 0.9,
-		BloomThreshold = 1.0,
-		SunRaysIntensity = 0.06,
-		DofFar = 0.1,
+		Sky = "CavernNight",
+		ClockTime = 14.6,
+		Latitude = -35,
+		Brightness = 1,
+		Exposure = -0.22,
+		Ambient = Color3.fromRGB(44, 60, 112),
+		OutdoorAmbient = Color3.fromRGB(58, 82, 146),
+		ColorShiftTop = Color3.fromRGB(150, 190, 255),
+		ColorShiftBottom = Color3.fromRGB(70, 226, 190),
+		ShadowSoftness = 0.6,
+		StarCount = 0,
+		AtmosphereColor = Color3.fromRGB(70, 96, 170),
+		AtmosphereDecay = Color3.fromRGB(60, 90, 160),
+		AtmosphereDensity = 0.16,
+		AtmosphereHaze = 0,
+		AtmosphereGlare = 0,
+		AtmosphereOffset = 0,
+		CloudCover = 0,
+		CloudDensity = 0,
+		CloudColor = Color3.fromRGB(70, 95, 160),
+		Tint = Color3.fromRGB(222, 244, 246),
+		Saturation = 0.2,
+		Contrast = 0.16,
+		BloomIntensity = 0.7,
+		BloomThreshold = 1.3,
+		SunRaysIntensity = 0,
+		DofFar = 0.02,
 	},
 } :: { [number]: Look }
 
@@ -269,6 +272,11 @@ ZoneLookConfig.ThawedLooks = {
 
 -- Where each zone's look begins, in studs along Z: at the wall or gate in front of it.
 ZoneLookConfig.StartsAt = { 0, 172, 508, 858, 1190 }
+ZoneLookConfig.OverCavern = 960 -- from here on, above ground is Zone 5 and under it the cavern
+ZoneLookConfig.SurfaceBlendSeconds = 1.8 -- between the cavern and above ground: the geyser is quick
+
+-- Zones with an aurora in the sky all the time.
+ZoneLookConfig.Auroras = { [5] = true } :: { [number]: boolean }
 
 -- Soft snowfall around the camera while a zone is still frozen (SnowController): flakes per second.
 ZoneLookConfig.Snowfall = { [2] = 70 } :: { [number]: number }

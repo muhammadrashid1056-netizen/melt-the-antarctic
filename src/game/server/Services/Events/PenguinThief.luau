@@ -44,7 +44,7 @@ local function playersInZone(zoneId: number): { Player }
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if player.Presence == Enum.PlayerPresence.Connected and DataService.IsReady(player) and root then
-			if (flat(root.Position) - origin).Magnitude <= ZoneConfig.GetReach(zoneId) then
+			if (flat(root.Position) - origin).Magnitude <= ZoneConfig.GetReach(zoneId) and ZoneConfig.IsAtLevel(zoneId, root.Position.Y) then
 				table.insert(list, player)
 			end
 		end

@@ -106,7 +106,7 @@ local function preloadSkies()
 	end
 end
 
-local function applyLook(zoneId: number, instant: boolean)
+local function applyLook(zoneId: number, instant: boolean, blend: number?)
 	player:SetAttribute("LookZone", zoneId) -- for SnowController; only on this client
 	local look = ZoneLookConfig.Resolve(zoneId, currentEvent, isThawed(zoneId))
 	local atmosphere = findOrCreate("Atmosphere", "Atmosphere") :: Atmosphere
@@ -117,7 +117,7 @@ local function applyLook(zoneId: number, instant: boolean)
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds", workspace.Terrain)
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	local low = lowPerformance()
-	local seconds = if instant then 0 else (if currentEvent then ZoneLookConfig.EventBlendSeconds else ZoneLookConfig.BlendSeconds)
+	local seconds = if instant then 0 else (if currentEvent then ZoneLookConfig.EventBlendSeconds else blend or ZoneLookConfig.BlendSeconds)
 	local tweenInfo = TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
 	TweenService:Create(Lighting, tweenInfo, {
@@ -193,6 +193,10 @@ local function zoneHere(): number
 			here = zoneId
 		end
 	end
+	if here >= 4 then
+		-- The cavern lies under the last zone.
+		here = if root.Position.Y < 0 then 4 elseif root.Position.Z >= ZoneLookConfig.OverCavern then 5 else 3
+	end
 	return here
 end
 
@@ -225,6 +229,12 @@ local function measureFrameRate(warmup: boolean)
 	end
 end
 
+-- The particles and ribbons for the running event, or the zone's own aurora.
+local function showEffects()
+	local own = ZoneLookConfig.Auroras[currentZone] == true
+	EventEffectsController.SetActive(currentEvent or (if own then "AuroraNight" else nil), own)
+end
+
 -- The event whose look applies here: running, in the zone the player is in, and it has a look.
 local function eventForHere(): string?
 	local state = eventState
@@ -235,6 +245,9 @@ local function eventForHere(): string?
 	if type(eventId) ~= "string" or not ZoneLookConfig.EventLooks[eventId] then
 		return nil
 	end
+	if eventId == "AuroraNight" and ZoneLookConfig.Auroras[currentZone] then
+		return nil -- it already looks like that
+	end
 	return if state:GetAttribute("ZoneId") == currentZone then eventId else nil
 end
 
@@ -242,7 +255,7 @@ local function refreshEvent()
 	local eventId = eventForHere()
 	if eventId ~= currentEvent then
 		currentEvent = eventId
-		EventEffectsController.SetActive(eventId)
+		showEffects()
 		applyLook(currentZone, false)
 	end
 end
@@ -280,10 +293,11 @@ function AtmosphereController.Start()
 		while true do
 			local zoneId = zoneHere()
 			if zoneId ~= currentZone then
+				local surfacing = math.min(zoneId, currentZone) == 4 and math.max(zoneId, currentZone) == 5
 				currentZone = zoneId
 				currentEvent = eventForHere()
-				EventEffectsController.SetActive(currentEvent)
-				applyLook(zoneId, false)
+				showEffects()
+				applyLook(zoneId, false, if surfacing then ZoneLookConfig.SurfaceBlendSeconds else nil)
 			end
 			task.wait(ZoneLookConfig.CheckInterval)
 		end

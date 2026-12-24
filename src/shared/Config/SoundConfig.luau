@@ -70,6 +70,7 @@ SoundConfig.Sfx = {
 	Crash = { Clips = BIG_CRASHES, Volume = 1.4, PitchMin = 0.7, PitchMax = 0.9, MinInterval = 0.3, Range = 280 }, -- and hits the ground
 	Rumble = { Clips = { { Id = 9113220683 } }, Volume = 1.5, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- the whole structure shakes
 	Wave = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 1, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- meltwater rolls over you
+	Geyser = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 0.6, PitchMin = 1, PitchMax = 1.2, MinInterval = 3, Range = 110 }, -- it erupts
 	Warning = { Clips = ICE_CRACKS, Volume = 0.8, PitchMin = 1, PitchMax = 1.2, MinInterval = 0.8, Range = 110 }, -- an icicle is about to fall
 
 	-- Tools

@@ -73,7 +73,7 @@ EffectsConfig.Footglow = {
 	Points = 16, -- steps that can glow at once; the oldest is used again
 	ShowRange = 90, -- studs from the camera
 	Moss = { Texture = "rbxassetid://115817147205755", Color = Color3.fromRGB(110, 236, 190), FromSize = 1.4, ToSize = 4.4, Seconds = 2.6, Clear = 0.25 } :: FootglowLook,
-	Water = { Texture = "rbxassetid://84068295801647", Color = Color3.fromRGB(150, 236, 255), FromSize = 0.8, ToSize = 6, Seconds = 1.9, Clear = 0.35 } :: FootglowLook,
+	Water = { Texture = "rbxassetid://84068295801647", Color = Color3.fromRGB(150, 236, 255), FromSize = 0.4, ToSize = 2.1, Seconds = 1.3, Clear = 0.76 } :: FootglowLook,
 	Ice = { Texture = "rbxassetid://115817147205755", Color = Color3.fromRGB(176, 156, 255), FromSize = 1, ToSize = 3.2, Seconds = 1.9, Clear = 0.45 } :: FootglowLook, -- fainter
 	IceMaterials = { [Enum.Material.Glacier] = true, [Enum.Material.Ice] = true, [Enum.Material.Snow] = true } :: { [Enum.Material]: boolean }, -- snow glimmers like ice
 	Dust = 3, -- specks that rise from the moss
