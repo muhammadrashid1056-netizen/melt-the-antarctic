@@ -219,6 +219,18 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 - [x] **I4b. The crystal cavern (new Zone 4, "zone 3.5"):** a dark cave under the ice behind the lake, with a pool under a crevice to the night sky, a waterfall, ice pillars and glowing crystals. The glacier becomes Zone 5. (built 2026-12-24; the user still has to play it and approve the look)
 - [ ] **I5. The glacier mountain (Zone 5), and the way up to it from the cavern:** old deep-blue layers, snowy crust, rock inside, glowing core.
 
+#### I5 plan: the geyser and the final glacier (draft, 2026-12-24)
+Chosen by the owner: a geyser under the crystal, **launch then glide**, **aurora night** (sunrise as the reward for winning). **Open: the glacier's shape** (offered: frozen eruption, gate of the north, twisted horn, split mountain with a giant inside; earlier: sleeping mammoth, ice crown, shattered peak). All numbers are start values.
+
+1. **I5a. The geyser.** The cavern's finale ends at the island: the ground shakes, the big crystal cracks, bursts, and a geyser stands in its place. It erupts about every 8 seconds, for good, so late players and a whole party can use it. Step in and it carries you up through the crevice (the opening is about 120 studs long and 40 wide) to about 200 studs above the ground. Time slows for about a second at the top, facing the glacier; then you glide down about 10 seconds and steer. Landing area: a snow plain in front of the glacier. The way back is a slide into the crevice pool.
+   - The server starts the launch; the movement is predicted like `PitClimbSimulation`. Off the edge of the landing area you are set down safely. Reduced camera movement for players who switch it on.
+   - Ends the closed way: replaces the Zone 5 wall (`FinaleConfig.Walls[5].Sealed`).
+2. **I5b. The view.** The glacier's shape, aurora sky, snow plain, moved mountains round it; no ice to break yet. The owner approves the look here, from the top of the geyser. Only existing free models and terrain.
+3. **I5c. The ice to break.** Glacier field, HP and prices for about 15 to 20 minutes, a way to reach the high parts, rock core, falling pieces, 25/50/75% moments.
+4. **I5d. The big finale:** the heart opens, meltwater runs down through every zone to the sea, sunrise, result card.
+
+Risks: the view from 200 studs up shows the edges of the map and the most scenery at once (phone test after I5b); streaming must have the glacier loaded before the launch; ice cells (the cavern has about 5,800) limit how big the breakable part can be, so the outer mass is scenery.
+
 ### Stage C: the other systems (3 sessions)
 - [x] **C1. All tools and Thermite** with their own shapes. (done 2026-12-24)
 - [ ] **C2. Pets, all vehicles and hazards.**

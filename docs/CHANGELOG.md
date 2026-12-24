@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.44 · 2026-12-24 · Milestone 8b: glowing steps in the cavern, plan for the way to the glacier
+- **Added:** moss in the cavern lights up under every step, ice and snow glimmer faintly, and water answers with a glowing ring. You see it for other players too.
+- **Design:** a geyser under the big crystal launches players up to the glacier, under an aurora night sky (`PLAN_OVERHAUL.md`, I5).
+
 ## 0.8.43 · 2026-12-24 · Milestone 8b: smoother water, a real night sky and softer light in the cavern
 - **Changed:** the small falls over the steps are curved sheets of water that hang from the real edge and split around the rocks. They look right from every side. White foam and a low, thin mist where they land replace the big puffs.
 - **Changed:** the waterfall is one full curtain in two drops with ragged sides, fine streaks, spray and foam. After the thaw it runs fuller instead of wider.

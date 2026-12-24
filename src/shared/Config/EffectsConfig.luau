@@ -1,5 +1,6 @@
 --!strict
 -- How melting looks: cracks that spread from where you aim (CrackController) and steam (MeltEffectsController).
+-- Also the glowing steps in the cavern (FootglowController).
 -- The crack stages of the ice itself are material variants: MeltConfig (Look.Cracks), CastleConfig.Cracks and BlockCracks.
 
 export type SteamKind = {
@@ -11,6 +12,15 @@ export type SteamKind = {
 	Rise: number, -- studs per second squared
 	Drag: number,
 	Clear: number, -- transparency at its thickest
+}
+
+export type FootglowLook = {
+	Texture: string, -- our own pictures
+	Color: Color3,
+	FromSize: number, -- studs across
+	ToSize: number,
+	Seconds: number,
+	Clear: number, -- transparency at its brightest
 }
 
 local EffectsConfig = {}
@@ -50,5 +60,27 @@ EffectsConfig.SteamForward = 1.8 -- studs a puff starts in front of the ice
 EffectsConfig.SteamLean = 22 -- degrees a puff may lean over
 EffectsConfig.HissChance = 0.07 -- per hit: a jet of steam shoots out
 EffectsConfig.SteamByTool = { Lighter = 0.7, Blowtorch = 0.9, SolarLens = 1, Flamethrower = 0.8, PlasmaDrill = 1.3 } :: { [string]: number }
+
+-- Steps that glow in the cavern (FootglowController).
+EffectsConfig.Footglow = {
+	FromZ = 925, -- the cavern: this far along the map ...
+	ToZ = 1200,
+	BelowY = -40, -- ... and this deep
+	Stride = 2.6, -- studs between two steps
+	FootApart = 0.55, -- studs to the left and right
+	MaxAbove = 4.6, -- studs from the ground to the middle of the body; more is a jump
+	Lift = 0.12, -- studs above the ground
+	Points = 16, -- steps that can glow at once; the oldest is used again
+	ShowRange = 90, -- studs from the camera
+	Moss = { Texture = "rbxassetid://115817147205755", Color = Color3.fromRGB(110, 236, 190), FromSize = 1.4, ToSize = 4.4, Seconds = 2.6, Clear = 0.25 } :: FootglowLook,
+	Water = { Texture = "rbxassetid://84068295801647", Color = Color3.fromRGB(150, 236, 255), FromSize = 0.8, ToSize = 6, Seconds = 1.9, Clear = 0.35 } :: FootglowLook,
+	Ice = { Texture = "rbxassetid://115817147205755", Color = Color3.fromRGB(176, 156, 255), FromSize = 1, ToSize = 3.2, Seconds = 1.9, Clear = 0.45 } :: FootglowLook, -- fainter
+	IceMaterials = { [Enum.Material.Glacier] = true, [Enum.Material.Ice] = true, [Enum.Material.Snow] = true } :: { [Enum.Material]: boolean }, -- snow glimmers like ice
+	Dust = 3, -- specks that rise from the moss
+	DustColor = Color3.fromRGB(190, 255, 225),
+	LightRange = 9,
+	LightBrightness = 0.55,
+	LightSeconds = 1.8,
+}
 
 return EffectsConfig
