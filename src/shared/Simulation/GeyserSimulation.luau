@@ -47,9 +47,13 @@ end
 local function steer(current: Vector3, wanted: Vector3, position: Vector3, dt: number): Vector3
 	local flat = current * FLAT
 	flat += (wanted - flat) * math.min(dt * GeyserConfig.GlideTurn, 1)
-	local low, high = GeyserConfig.GlideLow, GeyserConfig.GlideHigh
-	local x = if (position.X < low.X and flat.X < 0) or (position.X > high.X and flat.X > 0) then 0 else flat.X
-	local z = if (position.Z < low.Z and flat.Z < 0) or (position.Z > high.Z and flat.Z > 0) then 0 else flat.Z
+	local middle, half = GeyserConfig.GetGlideLane(position.Z)
+	local off = position.X - middle
+	-- Outside the lane (it narrows and bends): drift back into it.
+	local x = if off < -half then math.max(flat.X, math.min(-half - off, 1) * GeyserConfig.GlideSteer)
+		elseif off > half then math.min(flat.X, -math.min(off - half, 1) * GeyserConfig.GlideSteer)
+		else flat.X
+	local z = if (position.Z < GeyserConfig.GlideFrom and flat.Z < 0) or (position.Z > GeyserConfig.GlideTo and flat.Z > 0) then 0 else flat.Z
 	return Vector3.new(x, 0, z)
 end
 

@@ -61,11 +61,20 @@ EffectsConfig.SteamLean = 22 -- degrees a puff may lean over
 EffectsConfig.HissChance = 0.07 -- per hit: a jet of steam shoots out
 EffectsConfig.SteamByTool = { Lighter = 0.7, Blowtorch = 0.9, SolarLens = 1, Flamethrower = 0.8, PlasmaDrill = 1.3 } :: { [string]: number }
 
+-- The mirror lake's light movement (MirrorLakeController). How strong the ripples are is set in the place, on the lake's pictures.
+EffectsConfig.MirrorLake = {
+	Range = 420, -- studs from the camera to the lake
+	Drift = { Vector2.new(0.9, 1.5), Vector2.new(-1.3, 0.7) }, -- studs per second across the water, per ripple picture
+	SwayDegrees = 0.35, -- how far the reflection bends
+	SwaySpeed = 0.8,
+}
+
 -- Steps that glow in the cavern (FootglowController).
 EffectsConfig.Footglow = {
 	FromZ = 925, -- the cavern: this far along the map ...
 	ToZ = 1200,
 	BelowY = -40, -- ... and this deep
+	Lake = { FromZ = 1536, ToZ = 1690, BelowY = 14 }, -- the mirror lake in front of the glacier: rings on its water
 	Stride = 2.6, -- studs between two steps
 	FootApart = 0.55, -- studs to the left and right
 	MaxAbove = 4.6, -- studs from the ground to the middle of the body; more is a jump

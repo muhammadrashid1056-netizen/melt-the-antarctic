@@ -1,6 +1,6 @@
 --!strict
 -- FootglowController: in the cavern (Zone 4) the moss lights up softly under every step, ice glimmers faintly and shallow
--- water answers with a glowing ring; then it fades again. You see it for every player near you. Low Performance: only under your own feet, without
+-- water answers with a glowing ring; then it fades again. The mirror lake in front of the glacier (Zone 5) rings too. You see it for every player near you. Low Performance: only under your own feet, without
 -- dust and light. Effects only, on this client. Numbers: EffectsConfig.Footglow.
 
 local Players = game:GetService("Players")
@@ -26,6 +26,21 @@ local onGround = RaycastParams.new()
 onGround.FilterType = Enum.RaycastFilterType.Include
 onGround.FilterDescendantsInstances = { workspace.Terrain }
 onGround.IgnoreWater = false
+
+-- The mirror lake is a part, not terrain. It streams in, so look for it until it is there.
+local lake: BasePart? = nil
+local function findLake()
+	if lake and lake.Parent then
+		return
+	end
+	local scenery = workspace:FindFirstChild("Scenery")
+	local model = scenery and scenery:FindFirstChild("MirrorLake")
+	local water = model and model:FindFirstChild("Water")
+	if water and water:IsA("BasePart") then
+		lake = water
+		onGround.FilterDescendantsInstances = { workspace.Terrain, water }
+	end
+end
 
 -- A picture that lies flat on the ground: it faces the way it moves, and it hardly moves.
 local function flat(name: string, look: EffectsConfig.FootglowLook, point: Attachment): ParticleEmitter
@@ -124,14 +139,23 @@ local function inCavern(at: Vector3): boolean
 	return at.Y < config.BelowY and at.Z > config.FromZ and at.Z < config.ToZ
 end
 
+local function onLake(at: Vector3): boolean
+	return at.Y > 0 and at.Y < config.Lake.BelowY and at.Z > config.Lake.FromZ and at.Z < config.Lake.ToZ
+end
+
 local function follow(who: Player)
 	local character = who.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") or not inCavern(root.Position) then
+	if not root or not root:IsA("BasePart") then
 		walkers[who] = nil
 		return
 	end
 	local here = root.Position
+	local byLake = onLake(here)
+	if not byLake and not inCavern(here) then
+		walkers[who] = nil
+		return
+	end
 	local walker = walkers[who]
 	if not walker then
 		walkers[who] = { Last = here, Side = 1 }
@@ -146,12 +170,18 @@ local function follow(who: Player)
 	if moved.Magnitude > config.Stride * 6 or (here - workspace.CurrentCamera.CFrame.Position).Magnitude > config.ShowRange then
 		return -- moved by a teleport, or too far away to see
 	end
+	if byLake then
+		findLake()
+	end
 	local foot = here + moved.Unit:Cross(Vector3.yAxis) * (config.FootApart * walker.Side)
 	local hit = workspace:Raycast(foot + Vector3.new(0, 3, 0), Vector3.new(0, -10, 0), onGround)
 	if not hit or here.Y - hit.Position.Y > config.MaxAbove then
 		return -- in the air
 	end
-	if hit.Material == Enum.Material.Water then
+	if byLake and hit.Instance ~= lake then
+		return -- on the snow round the lake
+	end
+	if hit.Material == Enum.Material.Water or hit.Instance == lake then
 		takeStep(hit.Position, Vector3.yAxis, "Water", who == player)
 	elseif hit.Material == Enum.Material.LeafyGrass then
 		takeStep(hit.Position, hit.Normal, "Moss", who == player)

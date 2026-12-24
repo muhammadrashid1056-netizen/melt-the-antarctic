@@ -146,18 +146,6 @@ local function removeDeposit(deposit: Deposit)
 	end
 end
 
--- The zone whose ice field is closest to a point.
-local function nearestZoneId(position: Vector3): number
-	local best, bestDistance = 1, math.huge
-	for zoneId, zone in ZoneConfig.Zones do
-		local distance = (zone.Origin - position).Magnitude
-		if distance < bestDistance then
-			best, bestDistance = zoneId, distance
-		end
-	end
-	return best
-end
-
 local function placeCooldownOk(player: Player): boolean
 	local now = os.clock()
 	local last = lastPlaceAt[player]
@@ -200,7 +188,7 @@ local function onPlaceDeposit(player: Player): (boolean, string?)
 	end
 	local position = hit.Position
 
-	local zoneId = nearestZoneId(position)
+	local zoneId = ZoneConfig.Nearest(position)
 	local min, max = ZoneService.GetFieldBounds(zoneId)
 	local margin = EconomyConfig.PlaceFieldMargin
 	local field = ZoneService.GetField(zoneId)
@@ -209,7 +197,7 @@ local function onPlaceDeposit(player: Player): (boolean, string?)
 		if #field:FindNearest(position, EconomyConfig.DepositRadius + margin, 1) > 0 then
 			return false, "Too close to the ice"
 		end
-	elseif position.X > min.X - margin and position.X < max.X + margin and position.Z > min.Z - margin and position.Z < max.Z + margin then
+	elseif not ZoneConfig.Get(zoneId).Open and position.X > min.X - margin and position.X < max.X + margin and position.Z > min.Z - margin and position.Z < max.Z + margin then
 		return false, "Too close to the ice"
 	end
 	for _, deposit in deposits do

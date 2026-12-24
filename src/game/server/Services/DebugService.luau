@@ -43,16 +43,7 @@ end
 -- The zone whose field centre is closest (flat) to the player.
 local function nearestZone(player: Player): number
 	local root = rootOf(player)
-	local best, bestDistance = 1, math.huge
-	if root then
-		for zoneId, zone in ZoneConfig.Zones do
-			local offset = Vector3.new(root.Position.X - zone.Origin.X, 0, root.Position.Z - zone.Origin.Z)
-			if offset.Magnitude < bestDistance and ZoneConfig.IsAtLevel(zoneId, root.Position.Y) then
-				best, bestDistance = zoneId, offset.Magnitude
-			end
-		end
-	end
-	return best
+	return if root then ZoneConfig.Nearest(root.Position) else 1
 end
 
 local function teleportTo(player: Player, position: Vector3)

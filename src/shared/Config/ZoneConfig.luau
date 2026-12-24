@@ -20,6 +20,8 @@ export type Zone = {
 	GatePrice: number, -- Meltwater to unlock the zone (0 = open from the start); zones unlock in order
 	Reach: number?, -- studs from Origin (flat) that count as being in the zone; 160 if left out
 	SnowFraction: number?, -- share of the zone's blocks that are soft snow (0 to 1): vehicles plow them, tools melt them fast
+	Open: Vector2?, -- open ground without any ice yet, studs across (X) and deep (Z) round Origin: no blocks are built
+	From: number?, -- everything above ground from this Z on belongs to the zone, however far from Origin
 	Underground: boolean?, -- a cave: no random events there (they need the sky and open ground)
 	GatePosition: Vector3?, -- centre of the gate on the ground, on the way to the zone (nil when open)
 }
@@ -41,6 +43,9 @@ ZoneConfig.SnowShardFactor = 0.25
 
 -- Studs high: everything above ground is over this, also the floor of the dug-out lake.
 ZoneConfig.SurfaceAbove = -60
+
+-- Open zones: events keep this far (studs) inside the open ground, so what they put around "the field" still fits.
+ZoneConfig.OpenMargin = 12
 
 ZoneConfig.Zones = {
 	[1] = {
@@ -81,7 +86,7 @@ ZoneConfig.Zones = {
 	},
 	-- Each zone is about 9x the HP and about 9x the Meltwater per HP of the last, in 8 bigger shards a block
 	-- (so a block fits a backpack). Zone 3 is one frozen lake (MeltConfig.Fields): AncientIce (10) x 36 = 360 per shard,
-	-- docs/balance/lake.py. Zone 5 still has its old grid and prices until its glacier is built (I5).
+	-- docs/balance/lake.py. Zone 5 has no ice until I5c, only its old prices.
 	[3] = {
 		Id = 3,
 		Name = "Ice Lakes",
@@ -131,7 +136,10 @@ ZoneConfig.Zones = {
 		GridSize = Vector2.new(12, 12),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(0, 0, 1290),
+		Origin = Vector3.new(0, 2.5, 1440), -- the level part of the canyon
+		Open = Vector2.new(60, 100), -- its ice comes with I5c
+		From = 960, -- from the crevice on the hill to the foot of the mountain
+		Reach = 480,
 		IceColor = Color3.fromRGB(205, 235, 240),
 		IceReflectance = 0.2,
 		ResetDelay = 10,
@@ -154,6 +162,21 @@ end
 -- The cavern lies under the last zone, so flat distance is not enough: is a height in studs on this zone's level?
 function ZoneConfig.IsAtLevel(zoneId: number, height: number): boolean
 	return if ZoneConfig.Get(zoneId).Underground then height < 0 else height > ZoneConfig.SurfaceAbove
+end
+
+-- The zone a spot belongs to: the nearest one on its level.
+function ZoneConfig.Nearest(position: Vector3): number
+	local best, bestDistance = 1, math.huge
+	for zoneId, zone in ZoneConfig.Zones do
+		if zone.From and position.Z >= zone.From and position.Y > 0 then
+			return zoneId
+		end
+		local distance = Vector3.new(zone.Origin.X - position.X, 0, zone.Origin.Z - position.Z).Magnitude
+		if distance < bestDistance and ZoneConfig.IsAtLevel(zoneId, position.Y) then
+			best, bestDistance = zoneId, distance
+		end
+	end
+	return best
 end
 
 function ZoneConfig.GetEventSeconds(baseSeconds: number, partySize: number): number

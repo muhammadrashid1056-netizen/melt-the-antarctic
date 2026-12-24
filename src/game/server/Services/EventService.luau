@@ -76,14 +76,7 @@ local function rootOf(player: Player): BasePart?
 end
 
 local function nearestZoneTo(position: Vector3): number
-	local best, bestDistance = 1, math.huge
-	for zoneId, zone in ZoneConfig.Zones do
-		local distance = (Vector3.new(zone.Origin.X, 0, zone.Origin.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude
-		if distance < bestDistance and ZoneConfig.IsAtLevel(zoneId, position.Y) then
-			best, bestDistance = zoneId, distance
-		end
-	end
-	return best
+	return ZoneConfig.Nearest(position)
 end
 
 -- The zone with the most players (ties go to the lower zone), or nil when nobody is in the world.

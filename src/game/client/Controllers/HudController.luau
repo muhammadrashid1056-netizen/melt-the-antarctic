@@ -196,7 +196,8 @@ function HudController.Start()
 		local thawed = zoneFolder ~= nil and zoneFolder:GetAttribute("Thawed") == true
 		local finishing = zoneFolder ~= nil and zoneFolder:GetAttribute("FinaleAt") ~= nil
 		local state = if thawed then "thawed!" elseif finishing then "thawing..." else `{Format.Percent(value)} melted`
-		meltText.Text = `{if zone then zone.Name else "Zone"}  ·  {state}`
+		local name = if zone then zone.Name else "Zone"
+		meltText.Text = if zone and zone.Open then name else `{name}  ·  {state}`
 		finaleMark.Visible = MeltConfig.Fields[currentZone] ~= nil and not thawed and not finishing
 		TweenService:Create(meltFill, BAR_TWEEN, { Size = UDim2.fromScale(math.clamp(value / 100, 0, 1), 1) }):Play()
 	end
@@ -208,21 +209,14 @@ function HudController.Start()
 	updateBackpack()
 	updateMelt()
 
-	-- The melt bar shows the zone whose field is nearest to the player.
+	-- The melt bar shows the zone the player is in.
 	local function nearestZone(): number
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not root or not root:IsA("BasePart") then
 			return currentZone
 		end
-		local best, bestDistance = currentZone, math.huge
-		for zoneId, zone in ZoneConfig.Zones do
-			local distance = (zone.Origin - root.Position).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = zoneId, distance
-			end
-		end
-		return best
+		return ZoneConfig.Nearest(root.Position)
 	end
 
 	local function bindZone(zoneId: number)

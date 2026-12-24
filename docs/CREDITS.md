@@ -31,6 +31,9 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | LOW POLY FERN | Mellon_Itsme | 7843174691 |
 | ดอกบัวobby (lotus) | Paxumet | 11493806041 |
 | Glowing Mushroom | Miyszie | 155254871 |
+| Mountain1 (glacier peaks, canyon) | Xvixityy | 85053394844739 |
+| Mountain (glacier foot, canyon) | AwesomeGamer3894 | 5175299362 |
+| Meshes/mountain (canyon) | MrBridenFool | 16767318246 |
 | All sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

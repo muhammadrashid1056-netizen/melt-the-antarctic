@@ -55,11 +55,11 @@ ZoneLookConfig.Skies = {
 	},
 	-- Our own painting, seen through the crevice in the cavern's roof. The moon and the big star are up ahead (+Z).
 	CavernNight = {
-		Bk = "rbxassetid://81101913185031",
-		Dn = "rbxassetid://137514782195944", -- never seen
-		Ft = "rbxassetid://116393985857267",
-		Lf = "rbxassetid://75044574326186",
-		Rt = "rbxassetid://137514782195944",
+		Bk = "rbxassetid://72031086362053",
+		Dn = "rbxassetid://96858801472946", -- the lower half is the upper one upside down: the lake in front of the glacier shows it
+		Ft = "rbxassetid://100889482616975",
+		Lf = "rbxassetid://100089480666490",
+		Rt = "rbxassetid://96870816778734",
 		Up = "rbxassetid://123995266504210",
 	},
 } :: { [string]: SkyPictures }

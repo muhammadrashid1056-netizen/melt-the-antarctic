@@ -9,6 +9,8 @@
 -- The grid is generated from config so it stays in Git and is easy to retune. Scenery around the
 -- field is built in Studio. IceService applies damage and updates BlocksLeft/MeltPercent.
 --
+-- A zone with Open set has no ice yet: an empty Ice folder and nothing to melt.
+--
 -- A zone in MeltConfig.Fields has no blocks: it is a MeltField (one ice structure of terrain, see GetField) with the same
 -- folder attributes, where BlocksTotal and BlocksLeft are the structure's size in block equivalents.
 --   IceBroke(buffer)  server -> client: which cells just broke or fell (MeltField.TakeBreaks), for effects
@@ -51,6 +53,9 @@ local function buildTemplate(zone: ZoneConfig.Zone): Folder
 	local ice = Instance.new("Folder")
 	ice.Name = "Ice"
 
+	if zone.Open then
+		return ice
+	end
 	local step = zone.BlockSize + zone.BlockGap
 	local countX, countZ = zone.GridSize.X, zone.GridSize.Y
 	-- Offset so the grid is centred on Origin.
@@ -181,6 +186,10 @@ function ZoneService.GetFieldBounds(zoneId: number): (Vector3, Vector3)
 		return field.Low, field.High
 	end
 	local zone = ZoneConfig.Get(zoneId)
+	if zone.Open then
+		local half = Vector3.new(zone.Open.X / 2 - ZoneConfig.OpenMargin, 0, zone.Open.Y / 2 - ZoneConfig.OpenMargin)
+		return zone.Origin - half, zone.Origin + half
+	end
 	local step = zone.BlockSize + zone.BlockGap
 	local halfX = ((zone.GridSize.X - 1) * step + zone.BlockSize) / 2
 	local halfZ = ((zone.GridSize.Y - 1) * step + zone.BlockSize) / 2
@@ -203,8 +212,14 @@ function ZoneService.GetSurfaceHeight(zoneId: number, position: Vector3): number
 	return max.Y
 end
 
--- A spot next to a field, moved towards the middle if the walls around a basin would be in the way.
+-- A spot next to a field, moved towards the middle if the walls around a basin or a canyon would be in the way.
 function ZoneService.KeepOpen(zoneId: number, position: Vector3): Vector3
+	local zone = ZoneConfig.Get(zoneId)
+	if zone.Open then
+		local x = math.clamp(position.X, zone.Origin.X - zone.Open.X / 2, zone.Origin.X + zone.Open.X / 2)
+		local z = math.clamp(position.Z, zone.Origin.Z - zone.Open.Y / 2, zone.Origin.Z + zone.Open.Y / 2)
+		return Vector3.new(x, position.Y, z)
+	end
 	local field = fields[zoneId]
 	local basin = field and field.Config.Basin
 	if not field or not basin then

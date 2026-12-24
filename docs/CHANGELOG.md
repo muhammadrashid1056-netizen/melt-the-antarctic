@@ -6,6 +6,20 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.47 · 2026-12-24 · Milestone 8b: a longer, closed canyon to the glacier (I5b, on the owner's feedback)
+- **Changed:** the canyon now starts at the crevice on top of the cavern. Cliffs close it at the back and on both sides, and a long gentle slope leads down to the old canyon floor.
+- **Added:** slim peaks and clusters of glowing ice crystals lean in over both sides of the path. Free models only.
+- **Added:** very light ripples drift over the mirror lake, and the reflection sways a little. Both stand still in Low Performance mode.
+- **Changed:** the place to sell shards and the Thaw Station of the Glacier Fields are now at the foot of the mountain, behind the lake.
+- **Changed:** the glide from the geyser stays inside the canyon.
+- **Removed:** the old ice blocks of the Glacier Fields, so there is nothing to melt there until the glacier's own ice comes (I5c). Its crevasses, which sat around the blocks, are gone too.
+
+## 0.8.46 · 2026-12-24 · Milestone 8b: the glacier, its canyon and the mirror lake (I5b)
+- **Added:** the glacier, a mountain with three sharp peaks of dark blue rock and snow. A glowing stream runs down the cleft and falls over four icy terraces. It replaces the old mountain in the background and can be seen from the first beach. Free models only.
+- **Added:** a snowy canyon between dark cliffs leads from the landing plain to the glacier.
+- **Added:** a small mirror lake in front of it shows the peaks, the stream, the moon and the stars upside down. You can walk on it, and every step makes a glowing ring.
+- **Changed:** the night sky's lower half is now a mirror image of the upper half, for the lake.
+
 ## 0.8.45 · 2026-12-24 · Milestone 8b: the geyser out of the cavern (I5a)
 - **The geyser:** about 15 seconds after the cavern is thawed the ground shakes, the big crystal cracks and bursts, and a geyser takes its place, with broken crystals around it. It erupts every 8 seconds, for the whole party and for players who join later. A Refreeze brings the crystal back.
 - **Launch, then glide:** the geyser carries you through the crevice to about 130 studs up, you hang there for half a second with the glacier in front of you, then float down and steer where you land. "Reduce motion" on the device switches off the turning and widening of the view.

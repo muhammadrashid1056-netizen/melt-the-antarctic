@@ -34,6 +34,9 @@ CreditsConfig.Credits = {
 	{ Asset = "LOW POLY FERN", Creator = "Mellon_Itsme", AssetId = 7843174691 },
 	{ Asset = "Lotus", Creator = "Paxumet", AssetId = 11493806041 },
 	{ Asset = "Glowing Mushroom", Creator = "Miyszie", AssetId = 155254871 },
+	{ Asset = "Mountain1", Creator = "Xvixityy", AssetId = 85053394844739 },
+	{ Asset = "Mountain", Creator = "AwesomeGamer3894", AssetId = 5175299362 },
+	{ Asset = "Meshes/mountain", Creator = "MrBridenFool", AssetId = 16767318246 },
 	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
 } :: { Credit }
 
