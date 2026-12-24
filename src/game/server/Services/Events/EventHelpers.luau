@@ -14,7 +14,6 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local EventHelpers = {}
 
-local ZONE_REACH = 160 -- a player counts as "in the zone" within this many studs of its origin (flat)
 
 function EventHelpers.RootOf(player: Player): BasePart?
 	local character = player.Character
@@ -30,7 +29,7 @@ function EventHelpers.PlayersInZone(zoneId: number): { Player }
 		local root = EventHelpers.RootOf(player)
 		if player.Presence == Enum.PlayerPresence.Connected and DataService.IsReady(player) and root and ZoneAccessService.IsUnlocked(player, zoneId) then
 			local offset = Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z)
-			if offset.Magnitude <= ZONE_REACH then
+			if offset.Magnitude <= ZoneConfig.GetReach(zoneId) then
 				table.insert(list, player)
 			end
 		end

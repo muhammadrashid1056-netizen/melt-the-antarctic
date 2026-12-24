@@ -81,10 +81,11 @@ local function distanceToBlock(point: Vector3, block: BasePart): number
 end
 
 -- True for a spot on an ice structure, false for the ground (which is terrain too, at the field's lowest height).
-local function isMeltable(position: Vector3): boolean
+local function isMeltable(position: Vector3, material: Enum.Material): boolean
 	for _, field in MeltConfig.Fields do
 		local at = position - field.Corner
-		if at.Y > MeltConfig.BareHeight and at.X >= 0 and at.X <= field.CellsX * MeltConfig.Cell and at.Z >= 0 and at.Z <= field.CellsZ * MeltConfig.Cell then
+		-- The floor of a basin is higher in places: there the material tells ice from ground.
+		if at.Y > MeltConfig.BareHeight and (not field.Basin or material == field.Look.Base) and at.X >= 0 and at.X <= field.CellsX * MeltConfig.Cell and at.Z >= 0 and at.Z <= field.CellsZ * MeltConfig.Cell then
 			return true
 		end
 	end
@@ -117,9 +118,9 @@ local function findAim(root: BasePart, toolRange: number, keep: boolean): Aim
 		return { Ice = false, FlameEnd = reachEnd, TooFar = true }
 	end
 	if ToolConfig.GetReach(root.Position, position) > range then
-		return { Ice = false, FlameEnd = reachEnd, TooFar = isMeltable(position) }
+		return { Ice = false, FlameEnd = reachEnd, TooFar = isMeltable(position, result.Material) }
 	end
-	if isMeltable(position) then
+	if isMeltable(position, result.Material) then
 		return { Point = position, Ice = true, FlameEnd = position }
 	end
 	return { Ice = false, FlameEnd = position }

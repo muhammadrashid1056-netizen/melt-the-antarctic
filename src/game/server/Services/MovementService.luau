@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared.Simulation.MoveSpeedSimulation)
+local PitClimbSimulation = require(ReplicatedStorage.Shared.Simulation.PitClimbSimulation)
 local UpgradeService = require(script.Parent.UpgradeService)
 local DataService = require(script.Parent.DataService)
 
@@ -61,6 +62,7 @@ end
 
 function MovementService.Start()
 	MoveSpeedSimulation.Start()
+	PitClimbSimulation.Start()
 
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
 		vehicleMultiplier[player] = nil

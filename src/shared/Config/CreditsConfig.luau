@@ -8,9 +8,6 @@ local CreditsConfig = {}
 
 CreditsConfig.Credits = {
 	{ Asset = "Arctic Snowy Pine", Creator = "SpartanXGeneral", AssetId = 126924817990568 },
-	{ Asset = "Ice Pillar", Creator = "cube3D", AssetId = 83645994499767 },
-	{ Asset = "Ice Platform", Creator = "cube3D", AssetId = 137509621384173 },
-	{ Asset = "Ice Cave Entrance", Creator = "cube3D", AssetId = 108938727946471 },
 	{ Asset = "Jagged Ice Rock", Creator = "DevCrispy", AssetId = 139945743433812 },
 	{ Asset = "Ice Rocks Icebergs", Creator = "Festivereinhard2", AssetId = 81944483550561 },
 	{ Asset = "Tree Dead Snow Winter", Creator = "blutzer", AssetId = 12796081586 },

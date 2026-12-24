@@ -46,6 +46,7 @@ local ToolController = require(Controllers:WaitForChild("ToolController"))
 local FinaleController = require(Controllers:WaitForChild("FinaleController"))
 local FinaleMomentsController = require(Controllers:WaitForChild("FinaleMomentsController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
+local PitClimbSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("PitClimbSimulation"))
 
 -- Effects show everyone's melting and drops, so they start straight away.
 NotificationController.Start()
@@ -62,6 +63,7 @@ FrozenShipController.Start()
 IcicleController.Start()
 CastleController.Start()
 MoveSpeedSimulation.Start() -- predicts the Move Speed upgrade (Server Authority)
+PitClimbSimulation.Start() -- lifts you out of a mined pit, predicted the same way
 
 -- The tool needs the player's data (equipped and owned tools).
 local player = Players.LocalPlayer

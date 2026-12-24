@@ -64,7 +64,7 @@ EggOdds.Eggs = {
 		Id = "LakeEgg",
 		DisplayName = "Lake Egg",
 		Zone = 3,
-		Price = 3300000,
+		Price = 50000,
 		FindChance = 0.01,
 		Outcomes = {
 			{ Species = "SealPup", Rarity = 2, Weight = 55 },
@@ -116,7 +116,7 @@ EggOdds.StationPositions = {
 	[1] = Vector3.new(-45, 0, 5),
 	[2] = Vector3.new(-45, 0, 230),
 	[3] = Vector3.new(-45, 0, 546),
-	[4] = Vector3.new(-45, 0, 746),
+	[4] = Vector3.new(-45, 0, 986),
 } :: { [number]: Vector3 }
 
 function EggOdds.Get(eggId: string): Egg?

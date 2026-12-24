@@ -9,6 +9,7 @@ export type Look = {
 	Sky: string, -- the picture behind it all: a key of ZoneLookConfig.Skies, or "Clear" for the place's own sky
 	-- Sun, sky and light
 	ClockTime: number, -- hours: sun and sky colour. 24 = midnight (blends through dusk)
+	Latitude: number?, -- turns the sun's path: at 0 (the default) it passes behind you on the way in, above about 30 ahead of you
 	Brightness: number,
 	Exposure: number,
 	Ambient: Color3,
@@ -116,34 +117,36 @@ ZoneLookConfig.Looks = {
 		SunRaysIntensity = 0.06,
 		DofFar = 0.06,
 	},
-	-- Ice Lakes: high noon, glittering and cyan. Strong sparkle, turquoise bounce light from the ice.
+	-- Ice Lakes: a cloudy sunset. The low sun stands ahead of you under a broken grey ceiling lit from below; gold and rose
+	-- glint on the ice, blue shade lies behind the walls and spikes.
 	[3] = {
 		Sky = "Clear",
-		ClockTime = 12.2,
-		Brightness = 2.8,
-		Exposure = -0.3,
-		Ambient = Color3.fromRGB(100, 140, 175),
-		OutdoorAmbient = Color3.fromRGB(120, 165, 200),
-		ColorShiftTop = Color3.fromRGB(232, 250, 255),
-		ColorShiftBottom = Color3.fromRGB(95, 205, 255),
+		ClockTime = 16.35,
+		Latitude = 56,
+		Brightness = 4.4,
+		Exposure = 0,
+		Ambient = Color3.fromRGB(72, 98, 144),
+		OutdoorAmbient = Color3.fromRGB(92, 122, 172),
+		ColorShiftTop = Color3.fromRGB(255, 160, 84),
+		ColorShiftBottom = Color3.fromRGB(70, 165, 230),
 		ShadowSoftness = 0.3,
-		StarCount = 3000,
-		AtmosphereColor = Color3.fromRGB(165, 222, 248),
-		AtmosphereDecay = Color3.fromRGB(80, 170, 220),
-		AtmosphereDensity = 0.24,
-		AtmosphereHaze = 0.9,
-		AtmosphereGlare = 0.2,
-		AtmosphereOffset = 0.2,
-		CloudCover = 0.3,
-		CloudDensity = 0.4,
-		CloudColor = Color3.fromRGB(240, 252, 255),
-		Tint = Color3.fromRGB(240, 252, 255),
-		Saturation = 0.15,
-		Contrast = 0.2,
-		BloomIntensity = 0.45,
-		BloomThreshold = 1.25,
-		SunRaysIntensity = 0.04,
-		DofFar = 0.1,
+		StarCount = 0,
+		AtmosphereColor = Color3.fromRGB(214, 186, 202),
+		AtmosphereDecay = Color3.fromRGB(255, 136, 78),
+		AtmosphereDensity = 0.27,
+		AtmosphereHaze = 1.8,
+		AtmosphereGlare = 0.8,
+		AtmosphereOffset = 0.1,
+		CloudCover = 0.86,
+		CloudDensity = 0.85,
+		CloudColor = Color3.fromRGB(226, 164, 156),
+		Tint = Color3.fromRGB(255, 246, 240),
+		Saturation = 0.16,
+		Contrast = 0.14,
+		BloomIntensity = 0.6,
+		BloomThreshold = 1.4,
+		SunRaysIntensity = 0.16,
+		DofFar = 0.06,
 	},
 	-- Glacier Fields: violet twilight. Blue shadows, rose and lilac sky, bright snow that seems to glow.
 	[4] = {
@@ -206,10 +209,19 @@ ZoneLookConfig.ThawedLooks = {
 		CloudColor = Color3.fromRGB(255, 230, 208),
 		SunRaysIntensity = 0.16,
 	},
+	-- Ice Lakes: the clouds have opened. The same evening, clearer and warmer, over open water.
+	[3] = {
+		ClockTime = 16.2,
+		Brightness = 3.6,
+		AtmosphereDensity = 0.26,
+		AtmosphereHaze = 1.3,
+		CloudCover = 0.66,
+		CloudDensity = 0.5,
+	},
 } :: { [number]: { [string]: any } }
 
 -- Where each zone's look begins, in studs along Z: at the wall or gate in front of it.
-ZoneLookConfig.StartsAt = { 0, 172, 508, 716 }
+ZoneLookConfig.StartsAt = { 0, 172, 508, 936 }
 
 -- Soft snowfall around the camera while a zone is still frozen (SnowController): flakes per second.
 ZoneLookConfig.Snowfall = { [2] = 70 } :: { [number]: number }

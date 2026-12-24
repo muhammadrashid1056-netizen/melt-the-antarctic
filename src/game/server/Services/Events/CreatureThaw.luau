@@ -157,8 +157,8 @@ function CreatureThaw.Start(ctx: EventTypes.Context)
 		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		-- Outside the field: scale to the rectangle's edge, then out by the ring offset.
 		local edge = 1 / math.max(math.abs(direction.X) / halfX, math.abs(direction.Z) / halfZ)
-		local home = centre + direction * (edge + 12)
-		local spawn = centre + direction * (edge + EventConfig.CreatureRingOffset)
+		local home = ZoneService.KeepOpen(ctx.ZoneId, centre + direction * (edge + 12))
+		local spawn = ZoneService.KeepOpen(ctx.ZoneId, centre + direction * (edge + EventConfig.CreatureRingOffset))
 		local part = buildCreature(look, spawn, hp, ctx.ZoneId, folder)
 		local creature: Creature = { Part = part, Home = home, Fleeing = false }
 		table.insert(creatures, creature)

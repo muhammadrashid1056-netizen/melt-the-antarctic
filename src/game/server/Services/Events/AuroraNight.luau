@@ -64,7 +64,7 @@ local function crystalSpot(zoneId: number, index: number, random: Random): Vecto
 	else
 		x = minB.X - offset
 	end
-	return Vector3.new(x, 4, z)
+	return ZoneService.KeepOpen(zoneId, Vector3.new(x, 4, z))
 end
 
 local function buildCrystal(position: Vector3, hp: number, zoneId: number, hue: number, folder: Folder): Part

@@ -213,14 +213,16 @@ local function plowTick()
 							and position.X <= max.X + margin
 							and position.Z >= min.Z - margin
 							and position.Z <= max.Z + margin
-						if near and vehicle.IceMeltPerSecond and ZoneService.GetField(zoneId) then
+						local field = ZoneService.GetField(zoneId)
+						if near and vehicle.IceMeltPerSecond and field then
 							-- An ice structure: a heated vehicle grinds a way through it.
 							local share = vehicle.IceMeltPerSecond * VehicleConfig.PlowTick
+							local lowest = if field.Config.Basin then -3 else -8 -- on a lake it must not dig up the ice it drives on
 							IceService.RemoveFieldShare(player, zoneId, position, margin, function(spot: Vector3): number
 								local offset = spot - position
 								local ahead = offset.X * forward.X + offset.Z * forward.Z
 								local side = math.abs(offset.X * right.X + offset.Z * right.Z)
-								local inLane = math.abs(offset.Y) <= 8 and ahead > -2 and ahead < vehicle.PlowReach + 2 and side < vehicle.PlowWidth / 2 + 1
+								local inLane = offset.Y >= lowest and offset.Y <= 8 and ahead > -2 and ahead < vehicle.PlowReach + 2 and side < vehicle.PlowWidth / 2 + 1
 								return if inLane then share else 0
 							end)
 						end

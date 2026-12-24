@@ -13,6 +13,7 @@ export type Shape = {
 	IsSolid: (Vector3) -> boolean,
 	GetBand: (Vector3) -> number,
 	IsHidden: ((Vector3) -> boolean)?, -- ice that is not drawn, because a model shows it
+	GetGround: ((Vector3) -> number)?, -- height of the hollow's floor, for a shape in a basin (to build it in Studio)
 	GetToughness: ((Vector3) -> number)?, -- HP per cell compared with the rest of the structure (1 if left out)
 }
 
@@ -161,6 +162,64 @@ IceShapes.Castle = {
 			end
 		end
 		return 1
+	end,
+} :: Shape
+
+-- Zone 3: a frozen lake in a hollow. An oval with bays and headlands, broken up by pressure ridges. Heights are fills: the
+-- terrain's surface shows LAKE_LIFT studs higher.
+local LAKE_LIFT = 2
+local LAKE_SHORE = 32 - LAKE_LIFT -- the ground around it, at y = 0 in the world
+local LAKE_MIDDLE = Vector3.new(216, 0, 144)
+local LAKE_HALF = Vector3.new(196, 0, 125)
+
+-- How far out a spot is: 0 in the middle, 1 at the shore.
+local function lakeReach(x: number, z: number): number
+	local dx, dz = (x - LAKE_MIDDLE.X) / LAKE_HALF.X, (z - LAKE_MIDDLE.Z) / LAKE_HALF.Z
+	local angle = math.atan2(dz, dx)
+	local edge = 0.98 + 0.05 * math.sin(2 * angle + 0.7) + 0.07 * math.sin(3 * angle + 1.9) + 0.035 * math.sin(5 * angle + 0.4) + math.noise(x / 19, z / 19, 5.5) * 0.07
+	return math.sqrt(dx * dx + dz * dz) / edge
+end
+
+local function lakeFloor(x: number, z: number): number
+	local reach = lakeReach(x, z)
+	local up = math.clamp((reach - 0.6) / 0.41, 0, 1)
+	local deep = 0.5 + math.noise(x / 23, z / 23, 1.7) * 1.3
+	return math.max(deep, 0) + (LAKE_SHORE - math.max(deep, 0)) * up * up * (3 - 2 * up)
+end
+
+-- Where the sheet was pushed together, 0 to 1.
+local function lakeRidge(x: number, z: number): number
+	local line = 1 - math.abs(math.noise(x / 46, z / 46, 3.3)) * 9
+	local calm = math.clamp((0.93 - lakeReach(x, z)) / 0.12, 0, 1)
+	return math.max(line, 0) * calm
+end
+
+local function lakeTop(x: number, z: number): number
+	local ridge = lakeRidge(x, z)
+	return LAKE_SHORE - 0.8 + math.noise(x / 14, z / 14, 8.1) * 0.7 + ridge * (6 + math.noise(x / 9, z / 9, 2.6) * 11)
+end
+
+IceShapes.Lake = {
+	IsSolid = function(at: Vector3): boolean
+		return at.Y >= lakeFloor(at.X, at.Z) and at.Y <= lakeTop(at.X, at.Z) and lakeReach(at.X, at.Z) < 1
+	end,
+	GetGround = function(at: Vector3): number
+		return lakeFloor(at.X, at.Z)
+	end,
+	GetBand = function(at: Vector3): number
+		local under = lakeTop(at.X, at.Z) - at.Y
+		if under < 3.4 then
+			-- The top: frost on the ridges, along the shore and in drifts; dark clear ice in between.
+			local frost = math.noise(at.X / 30, at.Z / 30, 6.2) + math.noise(at.X / 11, at.Z / 11, 4.4) * 0.45
+			if frost > 0.2 or lakeRidge(at.X, at.Z) > 0.25 or lakeReach(at.X, at.Z) > 0.94 then
+				return 0.9
+			end
+			return if frost > -0.1 then 0.3 else 0.1
+		end
+		return math.clamp(0.76 - under / 30 * 0.72 + math.noise(at.X / 13, at.Y / 7, at.Z / 13) * 0.3, 0, 0.79)
+	end,
+	GetToughness = function(at: Vector3): number
+		return if at.Y < 4 then 0.6 else 1 -- the last layer goes faster
 	end,
 } :: Shape
 

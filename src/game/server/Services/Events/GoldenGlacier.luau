@@ -84,7 +84,7 @@ function GoldenGlacier.Start(ctx: EventTypes.Context)
 	local minBound, maxBound = ZoneService.GetFieldBounds(ctx.ZoneId)
 	local random = Random.new()
 	local x = random:NextNumber(minBound.X + size, maxBound.X - size)
-	local position = Vector3.new(x, size / 2, maxBound.Z + EventConfig.GoldenEdgeOffset)
+	local position = ZoneService.KeepOpen(ctx.ZoneId, Vector3.new(x, size / 2, maxBound.Z + EventConfig.GoldenEdgeOffset))
 
 	local part = Instance.new("Part")
 	part.Name = "GoldenGlacier"

@@ -122,6 +122,7 @@ local function applyLook(zoneId: number, instant: boolean)
 
 	TweenService:Create(Lighting, tweenInfo, {
 		ClockTime = look.ClockTime,
+		GeographicLatitude = look.Latitude or 0,
 		Brightness = look.Brightness,
 		ExposureCompensation = look.Exposure,
 		Ambient = look.Ambient,

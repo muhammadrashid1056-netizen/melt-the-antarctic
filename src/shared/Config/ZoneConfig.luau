@@ -18,6 +18,7 @@ export type Zone = {
 	IceReflectance: number, -- 0 to 1: how much of the sky the ice blocks mirror (lakes shine most)
 	ResetDelay: number, -- seconds between 100% melted and the zone refreezing
 	GatePrice: number, -- Meltwater to unlock the zone (0 = open from the start); zones unlock in order
+	Reach: number?, -- studs from Origin (flat) that count as being in the zone; 160 if left out
 	SnowFraction: number?, -- share of the zone's blocks that are soft snow (0 to 1): vehicles plow them, tools melt them fast
 	GatePosition: Vector3?, -- centre of the gate on the ground, on the way to the zone (nil when open)
 }
@@ -75,19 +76,20 @@ ZoneConfig.Zones = {
 		SnowFraction = 0.3,
 	},
 	-- Each zone is about 9x the HP and about 9x the Meltwater per HP of the last, in 8 bigger shards a block
-	-- (so a block fits a backpack). Zone 3, Ice Lakes: AncientIce (10) x 300 = 3,000 per shard, 24,000 per block.
-	-- Placeholder grids; the real zones are built from Creator Store models later in this milestone.
+	-- (so a block fits a backpack). Zone 3 is one frozen lake (MeltConfig.Fields): AncientIce (10) x 36 = 360 per shard,
+	-- docs/balance/lake.py. Zone 4 still has its old grid and prices until its glacier is built (I5).
 	[3] = {
 		Id = 3,
 		Name = "Ice Lakes",
 		BlockHp = 800,
 		ShardsPerHp = 0.01,
 		DropShard = "AncientIce",
-		SellMultiplier = 300,
+		SellMultiplier = 36,
 		GridSize = Vector2.new(14, 14),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(0, 0, 626),
+		Origin = Vector3.new(0, 0, 716),
+		Reach = 255,
 		IceColor = Color3.fromRGB(110, 170, 230),
 		IceReflectance = 0.28,
 		ResetDelay = 10,
@@ -105,13 +107,12 @@ ZoneConfig.Zones = {
 		GridSize = Vector2.new(12, 12),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(0, 0, 836),
+		Origin = Vector3.new(0, 0, 1076),
 		IceColor = Color3.fromRGB(205, 235, 240),
 		IceReflectance = 0.2,
 		ResetDelay = 10,
-		GatePrice = 200000000,
+		GatePrice = 0, -- thawing Zone 3 opens it (FinaleConfig.Walls)
 		SnowFraction = 0.1,
-		GatePosition = Vector3.new(0, 0, 716),
 	},
 } :: { [number]: Zone }
 
@@ -119,6 +120,11 @@ function ZoneConfig.Get(zoneId: number): Zone
 	local zone = ZoneConfig.Zones[zoneId]
 	assert(zone, `ZoneConfig: no zone {zoneId}`)
 	return zone
+end
+
+-- A player counts as "in the zone" within this many studs of its origin (flat).
+function ZoneConfig.GetReach(zoneId: number): number
+	return ZoneConfig.Get(zoneId).Reach or 160
 end
 
 function ZoneConfig.GetEventSeconds(baseSeconds: number, partySize: number): number

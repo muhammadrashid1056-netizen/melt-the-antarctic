@@ -216,7 +216,7 @@ function YetiAbduction.Start(ctx: EventTypes.Context)
 
 	local minB, maxB = ZoneService.GetFieldBounds(ctx.ZoneId)
 	local origin = ZoneConfig.Get(ctx.ZoneId).Origin
-	local lair = Vector3.new(origin.X, 0, maxB.Z + EventConfig.YetiLairOffset)
+	local lair = ZoneService.KeepOpen(ctx.ZoneId, Vector3.new(origin.X, 0, maxB.Z + EventConfig.YetiLairOffset))
 
 	yeti = buildYeti(lair + Vector3.new(0, 0, 9))
 	yeti.Parent = workspace

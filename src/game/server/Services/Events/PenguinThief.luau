@@ -21,7 +21,6 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 
 local PenguinThief = {}
 
-local ZONE_REACH = 160 -- a player counts as "in the zone" within this many studs of its origin (flat)
 
 local penguin: Part? = nil
 local loop: RBXScriptConnection? = nil
@@ -45,7 +44,7 @@ local function playersInZone(zoneId: number): { Player }
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if player.Presence == Enum.PlayerPresence.Connected and DataService.IsReady(player) and root then
-			if (flat(root.Position) - origin).Magnitude <= ZONE_REACH then
+			if (flat(root.Position) - origin).Magnitude <= ZoneConfig.GetReach(zoneId) then
 				table.insert(list, player)
 			end
 		end
@@ -86,7 +85,7 @@ local function returnShards(player: Player, shards: { [string]: number }, multip
 end
 
 -- Ring around the field (a rectangle), parameterised by distance t along its perimeter.
-local function ringPoint(t: number, minB: Vector3, maxB: Vector3, offset: number): Vector3
+local function boxPoint(t: number, minB: Vector3, maxB: Vector3, offset: number): Vector3
 	local x0, x1 = minB.X - offset, maxB.X + offset
 	local z0, z1 = minB.Z - offset, maxB.Z + offset
 	local w, h = x1 - x0, z1 - z0
@@ -100,6 +99,11 @@ local function ringPoint(t: number, minB: Vector3, maxB: Vector3, offset: number
 		return Vector3.new(x1 - (t - w - h), 0, z1)
 	end
 	return Vector3.new(x0, 0, z1 - (t - 2 * w - h))
+end
+
+-- The same, kept clear of the walls around a basin.
+local function ringPoint(zoneId: number, t: number, minB: Vector3, maxB: Vector3, offset: number): Vector3
+	return ZoneService.KeepOpen(zoneId, boxPoint(t, minB, maxB, offset))
 end
 
 local function stopLoop()
@@ -179,7 +183,7 @@ function PenguinThief.Start(ctx: EventTypes.Context)
 	local startT, bestDistance = 0, math.huge
 	for step = 0, 63 do
 		local t = perimeter * step / 64
-		local point = ringPoint(t, minB, maxB, offset)
+		local point = ringPoint(ctx.ZoneId, t, minB, maxB, offset)
 		local distance = if victimRoot then math.abs((flat(victimRoot.Position) - point).Magnitude - EventConfig.ThiefStartDistance) else 0
 		if distance < bestDistance then
 			startT, bestDistance = t, distance
@@ -190,7 +194,7 @@ function PenguinThief.Start(ctx: EventTypes.Context)
 	local groundY = 2.2
 	local t = startT
 	local direction = 1
-	body.CFrame = CFrame.new(ringPoint(t, minB, maxB, offset) + Vector3.new(0, groundY, 0))
+	body.CFrame = CFrame.new(ringPoint(ctx.ZoneId, t, minB, maxB, offset) + Vector3.new(0, groundY, 0))
 	body.Parent = workspace
 	penguin = body
 
@@ -233,7 +237,7 @@ function PenguinThief.Start(ctx: EventTypes.Context)
 			local root = rootOf(nearest)
 			if root then
 				local away = here - flat(root.Position)
-				local ahead = ringPoint(t + 1, minB, maxB, offset) - ringPoint(t, minB, maxB, offset)
+				local ahead = ringPoint(ctx.ZoneId, t + 1, minB, maxB, offset) - ringPoint(ctx.ZoneId, t, minB, maxB, offset)
 				local wanted = if away:Dot(ahead) >= 0 then 1 else -1
 				-- Only turn round when the player is close, so it does not jitter on the far side of the ring.
 				if wanted ~= direction and nearestDistance < 40 then
@@ -242,8 +246,8 @@ function PenguinThief.Start(ctx: EventTypes.Context)
 			end
 		end
 		t += direction * EventConfig.ThiefSpeed * dt
-		local position = ringPoint(t, minB, maxB, offset)
-		local look = ringPoint(t + direction, minB, maxB, offset) - position
+		local position = ringPoint(ctx.ZoneId, t, minB, maxB, offset)
+		local look = ringPoint(ctx.ZoneId, t + direction, minB, maxB, offset) - position
 		part.CFrame = CFrame.lookAt(position + Vector3.new(0, groundY, 0), position + Vector3.new(0, groundY, 0) + look)
 
 		sinceSpot += dt

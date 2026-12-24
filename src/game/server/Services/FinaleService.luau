@@ -167,7 +167,7 @@ local function updateHints(zoneId: number, field: MeltField.MeltField, state: St
 			if near and ZoneAccessService.IsUnlocked(player, zoneId) and InventoryService.GetSpace(player) > 0 then
 				hint = hints[player]
 				-- Stays put until its ice is gone, so it doesn't hop around while you walk to it.
-				if not hint or field:GetHeight(hint) <= field.Low.Y + MeltConfig.BareHeight then
+				if not hint or not field:HasIce(hint) then
 					hint = findHint(field, state, p)
 				end
 			end
@@ -276,6 +276,20 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 
 	ZoneService.SetThawed(zoneId)
 	ZoneAccessService.OnZoneThawed(zoneId)
+	local basin = field.Config.Basin
+	if basin then
+		-- The melt water gathers on the floor. A Refreeze in the meantime wins.
+		task.spawn(function()
+			local steps = math.ceil(basin.FillSeconds / FinaleConfig.Tick)
+			for step = 1, steps do
+				if not ZoneService.IsThawed(zoneId) then
+					return
+				end
+				field:SetWater(basin.WaterDepth * step / steps)
+				task.wait(FinaleConfig.Tick)
+			end
+		end)
+	end
 	local total, helpers = 0, 0
 	for player, share in shares do
 		total += share

@@ -6,6 +6,16 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.38 · 2026-12-24 · Milestone 8b: the ice lake (I4)
+- **Added:** Zone 3 is one big frozen lake you mine down and destroy, 30 studs deep: dark clear ice with white cracks, frosted ridges, and turquoise where you cut into it.
+- **Added:** ice walls about as high as the trees stand around the lake, with a small gap to walk in through. Five huge ice spikes, thick at the wall and sharp at the tip, curve in over the lake.
+- **Added:** Zone 3 has a cloudy sunset: a low sun ahead of you that glints on the ice under a glowing overcast sky. After the thaw the clouds open a little.
+- **Added:** walk against the wall of a pit and you climb out of it.
+- **Added:** when the lake is thawed, shallow melt water gathers on its floor, and the way to Zone 4 opens. No price any more.
+- **Changed:** Zone 3 prices fit the new zone: Lake Egg 50K, Snowplow 350K, Thermite 90K.
+- **Changed:** Zone 4 lies further back, and so does the glacier on the horizon.
+- **Removed:** the last AI-generated ice models on the map.
+
 ## 0.8.37 · 2026-12-24 · Milestone 8b: sounds
 - **Added:** ice sounds: it sizzles while you melt it, cracks as the cracks grow, and breaks. Castle windows shatter; a tower snaps loose with a deep crack and lands with a crash. You hear them from where they happen.
 - **Added:** each tool has its own sound while it is on. The Lava Cannon and Plasma Drill also have shots. You hear other players' tools too.

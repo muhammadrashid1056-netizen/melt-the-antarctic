@@ -38,7 +38,7 @@ local function pickSpot(zoneId: number, size: number): Vector3
 	else
 		x = minBound.X - offset
 	end
-	return Vector3.new(x, size / 2, z)
+	return ZoneService.KeepOpen(zoneId, Vector3.new(x, size / 2, z))
 end
 
 local function destroyCrate()

@@ -131,7 +131,8 @@ function Blizzard.Start(ctx: EventTypes.Context)
 			end
 		end
 		if apart then
-			table.insert(beacons, buildBeacon(position, folder))
+			local ground = ZoneService.GetGroundHeight(ctx.ZoneId, position)
+			table.insert(beacons, buildBeacon(position + Vector3.new(0, ground, 0), folder))
 		end
 	end
 	if #beacons > 0 then

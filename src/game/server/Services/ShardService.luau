@@ -129,13 +129,14 @@ local function dropChunk(zoneId: number, shardId: string, look: string, centre: 
 	nextId += 1
 	local angle = random:NextNumber() * math.pi * 2
 	local distance = random:NextNumber() * MeltConfig.ChunkScatter
+	local spot = centre + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
 	local drop: Drop = {
 		Id = nextId,
 		ZoneId = zoneId,
 		ShardId = shardId,
 		Amount = amount,
 		-- On the ground: each client rests it on what it sees there.
-		Position = Vector3.new(centre.X + math.cos(angle) * distance, ZoneConfig.Get(zoneId).Origin.Y + 0.5, centre.Z + math.sin(angle) * distance),
+		Position = Vector3.new(spot.X, ZoneService.GetGroundHeight(zoneId, spot) + 0.5, spot.Z),
 		From = centre,
 		CollectableAt = now + ShardConfig.PickupDelay,
 		ExpiresAt = now + ShardConfig.DespawnTime,

@@ -62,7 +62,7 @@ end
 -- The top of the snow at a chunk's spot, or its own ground position when bare.
 -- `rise`: how far its middle lies above the ground.
 local function restingPlace(position: Vector3, groundY: number, rise: number): Vector3
-	local hit = workspace:Raycast(Vector3.new(position.X, groundY + 5, position.Z), Vector3.new(0, -8, 0), terrainOnly)
+	local hit = workspace:Raycast(Vector3.new(position.X, groundY + 5, position.Z), Vector3.new(0, -52, 0), terrainOnly)
 	return Vector3.new(position.X, if hit then hit.Position.Y + rise else groundY, position.Z)
 end
 

@@ -203,6 +203,28 @@ function ZoneService.GetSurfaceHeight(zoneId: number, position: Vector3): number
 	return max.Y
 end
 
+-- A spot next to a field, moved towards the middle if the walls around a basin would be in the way.
+function ZoneService.KeepOpen(zoneId: number, position: Vector3): Vector3
+	local field = fields[zoneId]
+	local basin = field and field.Config.Basin
+	if not field or not basin then
+		return position
+	end
+	local middle = (field.Low + field.High) / 2
+	local x, z = (position.X - middle.X) / basin.OpenHalf.X, (position.Z - middle.Z) / basin.OpenHalf.Y
+	local out = (math.abs(x) ^ 2.6 + math.abs(z) ^ 2.6) ^ (1 / 2.6)
+	if out <= 1 then
+		return position
+	end
+	return Vector3.new(middle.X + x / out * basin.OpenHalf.X, position.Y, middle.Z + z / out * basin.OpenHalf.Y)
+end
+
+-- World Y of the ground at a spot: 0 for most zones; in a basin, the ice or the floor there.
+function ZoneService.GetGroundHeight(zoneId: number, position: Vector3): number
+	local field = fields[zoneId]
+	return if field and field.Config.Basin then field:GetHeight(position) else ZoneConfig.Get(zoneId).Origin.Y
+end
+
 -- A terrain zone that was finished (FinaleService) stays thawed until Reset. Replicated as the attribute Thawed.
 function ZoneService.SetThawed(zoneId: number)
 	local folder = ZoneService.GetZoneFolder(zoneId)

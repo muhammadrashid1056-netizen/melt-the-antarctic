@@ -5,9 +5,6 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Asset | Creator | Asset ID |
 |---|---|---|
 | Arctic Snowy Pine | SpartanXGeneral | 126924817990568 |
-| Ice Pillar | cube3D | 83645994499767 |
-| Ice Platform | cube3D | 137509621384173 |
-| Ice Cave Entrance | cube3D | 108938727946471 |
 | Jagged Ice Rock | DevCrispy | 139945743433812 |
 | Ice Rocks Icebergs | Festivereinhard2 | 81944483550561 |
 | Tree Dead Snow Winter | blutzer | 12796081586 |

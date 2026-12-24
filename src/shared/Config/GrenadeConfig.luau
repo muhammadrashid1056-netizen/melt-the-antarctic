@@ -6,7 +6,7 @@ local GrenadeConfig = {}
 
 GrenadeConfig.Id = "Thermite"
 GrenadeConfig.DisplayName = "Thermite"
-GrenadeConfig.Price = 400000 -- Meltwater, bought once
+GrenadeConfig.Price = 90000 -- Meltwater, bought once
 GrenadeConfig.UnlockZone = 3
 GrenadeConfig.Cooldown = 8 -- seconds between throws
 GrenadeConfig.BlastRadius = 14 -- studs, flat, from the landing point to a block's centre

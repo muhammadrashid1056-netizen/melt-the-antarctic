@@ -43,11 +43,14 @@ local function build(config: MeltConfig.Field)
 		_band = buffer.create(cells), -- colour band
 		_tough = buffer.create(cells * 4), -- HP of the cell compared with the others
 		_support = buffer.create(cells), -- the support cost each cell starts with
+		_groundSlot = buffer.create(if config.Basin then cells else 0), -- the hollow the ice lies in: material and fill of each cell
+		_groundFill = buffer.create(if config.Basin then cells * 4 else 0),
 		_cells = {} :: { number }, -- all cells that start with ice
 		_fills = 0, -- all starting fills together, tough ones counted for more
 		_hpPerFill = 0,
 		_broken = {} :: { number }, -- not told to the clients yet
 		_fallen = {} :: { number },
+		_wet = false, -- there is water in the hollow
 		_dirty = {} :: { [number]: Dirty }, -- by chunk
 	}, MeltField)
 end
@@ -96,10 +99,11 @@ local function setUpLook(look: MeltConfig.Look)
 	for _, name in look.Cracks do
 		table.insert(variants, getVariant(name))
 	end
+	local top = if look.TopVariant then getVariant(look.TopVariant) else variants[1]
 	for band, color in look.Bands do
 		for crack = 0, MeltConfig.CrackSteps - 1 do
 			local shade = color:Lerp(look.Cracked, crack / MeltConfig.CrackSteps * 0.8)
-			workspace.Terrain:SetMaterialSlot(MeltConfig.GetSlot(look, band, crack), look.Base, variants[crack + 1] or "", shade)
+			workspace.Terrain:SetMaterialSlot(MeltConfig.GetSlot(look, band, crack), look.Base, if crack == 0 and band == #look.Bands then top else variants[crack + 1] or "", shade)
 		end
 	end
 end
@@ -116,6 +120,14 @@ local function findSupport(self: MeltField, costs: buffer)
 	for z = 0, depth - 1 do
 		for x = 0, width - 1 do
 			local index = z * layer + x
+			if config.Basin then
+				-- The lowest ice of a column lies on the floor of the hollow.
+				local y = 0
+				while y < height - 1 and buffer.readf32(self._start, index * 4) <= 0 do
+					y += 1
+					index += width
+				end
+			end
 			if buffer.readf32(left, index * 4) > 0 then
 				buffer.writeu8(costs, index, 0)
 				table.insert(current, index)
@@ -160,6 +172,22 @@ local function findSupport(self: MeltField, costs: buffer)
 	end
 end
 
+-- Remembers the ground inside the field's box, so it can be drawn around and under the ice.
+local function readGround(self: MeltField)
+	local config = self.Config
+	local ground = workspace.Terrain:ReadVoxelChannels(Region3.new(self.Low, self.High), CELL, { "SolidMaterialIndex", "SolidOccupancy" }) :: any
+	for x = 0, config.CellsX - 1 do
+		for y = 0, config.CellsY - 1 do
+			local slots, fills = ground.SolidMaterialIndex[x + 1][y + 1], ground.SolidOccupancy[x + 1][y + 1]
+			for z = 0, config.CellsZ - 1 do
+				local index = cellAt(config, x, y, z)
+				buffer.writeu8(self._groundSlot, index, slots[z + 1])
+				buffer.writef32(self._groundFill, index * 4, fills[z + 1])
+			end
+		end
+	end
+end
+
 -- The untouched structure, always the same for a zone.
 function MeltField.new(config: MeltConfig.Field): MeltField
 	setUpLook(config.Look)
@@ -167,6 +195,9 @@ function MeltField.new(config: MeltConfig.Field): MeltField
 	local shape = IceShapes.Get(config.Shape)
 	local bands = #config.Look.Bands
 	local samples = 3
+	if config.Basin then
+		readGround(self)
+	end
 	for z = 0, config.CellsZ - 1 do
 		for y = 0, config.CellsY - 1 do
 			for x = 0, config.CellsX - 1 do
@@ -211,6 +242,7 @@ end
 
 -- Makes the structure whole again. hpScale is 1 for a solo player, more for a party.
 function MeltField.Refill(self: MeltField, hpScale: number)
+	self:SetWater(0)
 	buffer.copy(self._left, 0, self._start)
 	buffer.fill(self._shock, 0, 0)
 	self.HpTotal = self.Config.Hp * hpScale
@@ -228,6 +260,7 @@ end
 -- Draws what changed.
 function MeltField.Flush(self: MeltField)
 	local config = self.Config
+	local basin = config.Basin ~= nil
 	for key, dirty in self._dirty do
 		self._dirty[key] = nil
 		local slots, fills = {}, {}
@@ -238,15 +271,16 @@ function MeltField.Flush(self: MeltField)
 				for z = dirty.Z0, dirty.Z1 do
 					local index = cellAt(config, x, y, z)
 					local left = buffer.readf32(self._left, index * 4)
+					local ground = if basin then buffer.readf32(self._groundFill, index * 4) else 0
 					if left > 0 and buffer.readu8(self._hidden, index) == 0 then
 						local start = buffer.readf32(self._start, index * 4)
 						local crack = crackOf(left / start)
 						local shown = math.max(crack, buffer.readu8(self._shock, index))
 						table.insert(slotsY, MeltConfig.GetSlot(config.Look, buffer.readu8(self._band, index), shown))
-						table.insert(fillsY, start * MeltConfig.CrackFill[crack + 1])
+						table.insert(fillsY, math.min(ground + start * MeltConfig.CrackFill[crack + 1], 1))
 					else
-						table.insert(slotsY, 0)
-						table.insert(fillsY, 0)
+						table.insert(slotsY, if basin then buffer.readu8(self._groundSlot, index) else 0)
+						table.insert(fillsY, ground)
 					end
 				end
 				table.insert(slotsX, slotsY)
@@ -259,6 +293,31 @@ function MeltField.Flush(self: MeltField)
 		local high = self.Low + Vector3.new(dirty.X1 + 1, config.CellsY, dirty.Z1 + 1) * CELL
 		workspace.Terrain:WriteVoxelChannels(Region3.new(low, high), CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills } :: any)
 	end
+end
+
+-- Water on the floor of an empty hollow, `depth` studs deep (at most one cell). Call it only when no ice is left, or with 0.
+function MeltField.SetWater(self: MeltField, depth: number)
+	local config = self.Config
+	if not config.Basin or (depth <= 0 and not self._wet) then
+		return
+	end
+	self._wet = depth > 0
+	local slots, fills, water = {}, {}, {}
+	for x = 0, config.CellsX - 1 do
+		local slotsZ, fillsZ, waterZ = {}, {}, {}
+		for z = 0, config.CellsZ - 1 do
+			local index = cellAt(config, x, 0, z)
+			local ground = buffer.readf32(self._groundFill, index * 4)
+			table.insert(slotsZ, buffer.readu8(self._groundSlot, index))
+			table.insert(fillsZ, ground)
+			table.insert(waterZ, if ground < 1 then math.clamp(depth / CELL, 0, 1) else 0)
+		end
+		table.insert(slots, { slotsZ })
+		table.insert(fills, { fillsZ })
+		table.insert(water, { waterZ })
+	end
+	local high = Vector3.new(self.High.X, self.Low.Y + CELL, self.High.Z)
+	workspace.Terrain:WriteVoxelChannels(Region3.new(self.Low, high), CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills, LiquidOccupancy = water } :: any)
 end
 
 -- The cells that broke since the last call, for the clients' effects: zone (1 byte), kind (1: 0 broken by a hit, 1 fallen),
@@ -533,11 +592,16 @@ function MeltField.GetPatches(self: MeltField): { { number } }
 	return patches
 end
 
--- A spot on the ice of a column (by number, see GetPatches), as low as possible so players can reach it. Nil when bare.
+-- A spot on the ice of a column (by number, see GetPatches), as low as possible so players can reach it. In a basin
+-- players stand on the ice: there it is the top. Nil when bare.
 function MeltField.GetSurface(self: MeltField, index: number): Vector3?
 	local config = self.Config
 	local x, z = index % config.CellsX, index // config.CellsX
-	for y = 0, config.CellsY - 1 do
+	local first, last, step = 0, config.CellsY - 1, 1
+	if config.Basin then
+		first, last, step = last, first, -1
+	end
+	for y = first, last, step do
 		if buffer.readf32(self._left, cellAt(config, x, y, z) * 4) > 0 then
 			return self.Low + Vector3.new(x + 0.5, y + 0.8, z + 0.5) * CELL
 		end
@@ -605,9 +669,19 @@ function MeltField.GetHeight(self: MeltField, position: Vector3): number
 			if buffer.readf32(self._left, index * 4) > 0 then
 				return self.Low.Y + (y + buffer.readf32(self._start, index * 4)) * CELL
 			end
+			if config.Basin and buffer.readf32(self._groundFill, index * 4) > 0 then
+				return self.Low.Y + (y + buffer.readf32(self._groundFill, index * 4) + 0.5) * CELL -- terrain shows half a cell higher
+			end
 		end
 	end
 	return self.Low.Y
+end
+
+-- True while there is ice in the column at a position.
+function MeltField.HasIce(self: MeltField, position: Vector3): boolean
+	local at = (position - self.Low) / CELL
+	local x, z = math.floor(at.X), math.floor(at.Z)
+	return x >= 0 and x < self.Config.CellsX and z >= 0 and z < self.Config.CellsZ and self:GetSurface(z * self.Config.CellsX + x) ~= nil
 end
 
 -- Share (0 to 1) of the ice that is left in a box, counted in cells. 0 for a box that never had any.

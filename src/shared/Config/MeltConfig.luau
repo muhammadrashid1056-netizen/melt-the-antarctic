@@ -15,6 +15,7 @@ export type Field = {
 	Look: Look,
 	Icicles: Icicles?,
 	ShellReach: number?, -- for ice with models around it: a hit that finds no ice goes to the nearest within this many studs
+	Basin: Basin?, -- the ice lies in a hollow in the ground (saved with the place) instead of standing on flat ground
 	SupportSlack: number?, -- instead of MeltConfig.SupportSlack: higher holds longer
 	Hp: number, -- of the whole structure for a solo player (parties: ZoneConfig.PartyHpScale)
 	Shards: number, -- paid for the whole structure at Mining Yield 1
@@ -25,7 +26,14 @@ export type Field = {
 -- free; 2 to 22 are Roblox's defaults), so no two structures may overlap. Variant (whole ice) and Cracks (one
 -- for each crack step, more and more cracked) are MaterialVariants in MaterialService, saved with the place; without them the plain material shows. Terrain can't be
 -- see-through: ClearIce glows a little from inside instead, like ice with light behind it.
-export type Look = { Slot: number, Base: Enum.Material, Variant: string, Cracks: { string }, Bands: { Color3 }, Cracked: Color3 }
+-- Slots: a list instead of Slot, for a structure that uses default materials the map has no need for.
+-- TopVariant: another texture for the last band.
+export type Look = { Slot: number, Slots: { number }?, Base: Enum.Material, Variant: string, TopVariant: string?, Cracks: { string }, Bands: { Color3 }, Cracked: Color3 }
+
+-- Once the ice is gone, water fills the hollow up to WaterDepth (studs above the field's corner, at most one cell).
+-- ClimbTo: studs above the field's corner up to which walking against a wall lifts you up it (PitClimb).
+-- OpenHalf: half the size of the open ground between the walls around it (an oval): events stay inside.
+export type Basin = { WaterDepth: number, FillSeconds: number, OpenHalf: Vector2, ClimbTo: number }
 
 -- See-through icicles that hang from the ice between Low and High (IcicleController).
 export type Icicles = { Count: number, Low: Vector3, High: Vector3 }
@@ -45,6 +53,9 @@ export type Stroke = { From: Vector3, To: Vector3, FromRadius: number, ToRadius:
 local MeltConfig = {}
 
 MeltConfig.Cell = 4 -- studs: Roblox's fixed terrain cell size
+
+-- Getting out of a mined pit: walk against a wall steeper than SteepNormal, within Reach studs, and rise at Speed studs/s.
+MeltConfig.PitClimb = { Speed = 16, Reach = 2.8, SteepNormal = 0.6 }
 
 MeltConfig.UpdatesPerSecond = 10 -- broken ice is drawn and sent this often
 MeltConfig.ChunkCells = 8
@@ -122,6 +133,35 @@ MeltConfig.Fields = {
 		Shards = 2300,
 		Blocks = 600,
 	},
+	-- The frozen lake: a thick sheet of ice in a hollow in the ground, mined down from the top. Dark and clear with a
+	-- frosted top; fresh cuts are turquoise.
+	[3] = {
+		Corner = Vector3.new(-216, -32, 572),
+		CellsX = 108,
+		CellsY = 11,
+		CellsZ = 72,
+		Shape = "Lake",
+		Look = {
+			Slot = 0,
+			Slots = { 2, 3, 4, 5, 7, 11, 12, 13, 15, 16, 17 }, -- grass, slate, brick...: the map uses none of them
+			Base = Enum.Material.Glacier,
+			Variant = "LakeIce", -- its colour is in the texture, so the cracks stay white: bands only shade it
+			TopVariant = "LakeFrost",
+			Cracks = { "LakeCracked1", "LakeCracked2" },
+			Bands = {
+				Color3.fromRGB(150, 196, 214),
+				Color3.fromRGB(172, 214, 226),
+				Color3.fromRGB(196, 232, 238),
+				Color3.fromRGB(222, 246, 248),
+				Color3.fromRGB(226, 244, 252),
+			},
+			Cracked = Color3.fromRGB(236, 252, 255),
+		},
+		Basin = { WaterDepth = 4, FillSeconds = 5, OpenHalf = Vector2.new(196, 130), ClimbTo = 37.5 },
+		Hp = 850000, -- docs/balance/lake.py
+		Shards = 2500,
+		Blocks = 600,
+	},
 } :: { [number]: Field }
 
 -- Every tool has its own shape (docs/PLAN_OVERHAUL.md section 3).
@@ -150,10 +190,8 @@ end
 
 -- The terrain slot of a colour band (1 to #Bands) at a crack step (0 = whole). Two bands share their cracked slots.
 function MeltConfig.GetSlot(look: Look, band: number, crack: number): number
-	if crack == 0 then
-		return look.Slot + band - 1
-	end
-	return look.Slot + #look.Bands + (band - 1) // 2 * (MeltConfig.CrackSteps - 1) + crack - 1
+	local place = if crack == 0 then band else #look.Bands + (band - 1) // 2 * (MeltConfig.CrackSteps - 1) + crack
+	return if look.Slots then look.Slots[place] else look.Slot + place - 1
 end
 
 function MeltConfig.GetSlotCount(look: Look): number
