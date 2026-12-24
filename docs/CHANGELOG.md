@@ -6,6 +6,18 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.49 · 2026-12-25 · Milestone 8b: the ice mountain, and you can bore through it (I5c, on the owner's feedback)
+- **Changed:** the big mountain of the Glacier Fields is now made of ice: one broad, rugged massif with sharp summits, long ridges, snow on the ridges and a glowing stream down the cleft, as in the owner's reference picture. It is about 400 studs wide and 380 tall, with soft ledges, some crags and crystal clusters. Vivid but not glaring colors from deep blue over turquoise to white. Free models only. The side mountains look as they were, but stand further out and are a bit taller.
+- **Added:** the mountain is real ice all the way through. Every tool carves holes into it, and you can bore tunnels deep into it. It is solid, with big glowing crystals frozen in its middle. It has messages at 25, 50 and 75%, a finale, and thaws for good.
+- **Changed:** cutting the foot no longer brings the mountain down at once. Only ice that has really lost its hold falls: a little falls bit by bit, a lot falls faster. With the whole base gone, or only thin stumps left, the mountain comes down in about 9 seconds.
+- **Added (debug menu):** "Cut the ice's base away".
+- **Changed:** the Plasma Drill fires a shot that flies in an arc, bores through the ice on its way and falls back down (range 130 studs). The Lava Cannon reaches 45 studs and its crater is 26 studs instead of 14. This holds in every zone.
+- **Added:** a flat snowy space all the way round the mountain, closed off by the same peaks as the valley. The icy terraces are gone.
+- **Changed:** the lake reflects the new mountain with real models, so the reflection breaks together with it.
+- **Changed (balance, start values):** the mountain has 20 million HP, about 20 minutes for a solo player by the model in `docs/balance/glacier.py`, less with the ice that falls by itself. The Lava Cannon costs 250 million instead of 10 billion and does 2,400 damage instead of 1,050. Event rewards in Zone 5 follow the new income.
+- **Changed:** Low Performance mode leaves out the reflection of the ice mountain, the frost layer on the cliffs, and the stream's light.
+- **Fixed:** the server builds the crystal cavern faster at the start (2.4 instead of 8.5 seconds).
+
 ## 0.8.48 · 2026-12-24 · Milestone 8b: a shorter, rising valley and better rock and snow (I5b, on the owner's feedback)
 - **Changed:** the mountain stands 280 studs closer to the crevice, so the walk from the crevice to its foot is about half as long.
 - **Changed:** the mountain, the lake, the shard pad and the Thaw Station are 60 studs higher. The valley climbs from the crevice up to the lake at the mountain's foot.

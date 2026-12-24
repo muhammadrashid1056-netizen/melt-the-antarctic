@@ -17,7 +17,12 @@ local IceShapes = require(script.Parent.IceShapes)
 local CELL = MeltConfig.Cell
 local NEVER = 255 -- the support cost of a cell that hangs in the air
 
-type Dirty = { X0: number, X1: number, Z0: number, Z1: number } -- the columns of a chunk to draw again
+type Dirty = { X0: number, X1: number, Y0: number, Y1: number, Z0: number, Z1: number } -- the part of a chunk to draw again
+
+-- A big structure is worked on in slices of this many seconds, so no frame stalls.
+local SLICE = 0.004
+local DRAW_SLICE = 0.01
+local REST = 8 -- after looking for support, wait this many times as long as it took
 
 export type Removed = { Hp: number, Position: Vector3 } -- Position: the middle of what went
 
@@ -52,6 +57,10 @@ local function build(config: MeltConfig.Field)
 		_fallen = {} :: { number },
 		_wet = false, -- there is water in the hollow
 		_dirty = {} :: { [number]: Dirty }, -- by chunk
+		_loose = {} :: { number }, -- cells without support that still have to come down, the next one last
+		_wave = 0, -- how many of them go at a time
+		_round = 0, -- goes up with every Refill
+		_searchAt = 0, -- os.clock: not before this
 	}, MeltField)
 end
 
@@ -72,15 +81,16 @@ local function middleOf(self: MeltField, index: number): Vector3
 end
 
 local function markDirty(self: MeltField, index: number)
-	local x, _, z = placeOf(self.Config, index)
+	local x, y, z = placeOf(self.Config, index)
 	local size = MeltConfig.ChunkCells
 	local key = (z // size) * 1000 + x // size
 	local dirty = self._dirty[key]
 	if dirty then
 		dirty.X0, dirty.X1 = math.min(dirty.X0, x), math.max(dirty.X1, x)
+		dirty.Y0, dirty.Y1 = math.min(dirty.Y0, y), math.max(dirty.Y1, y)
 		dirty.Z0, dirty.Z1 = math.min(dirty.Z0, z), math.max(dirty.Z1, z)
 	else
-		self._dirty[key] = { X0 = x, X1 = x, Z0 = z, Z1 = z }
+		self._dirty[key] = { X0 = x, X1 = x, Y0 = y, Y1 = y, Z0 = z, Z1 = z }
 	end
 end
 
@@ -90,7 +100,7 @@ local function crackOf(share: number): number
 end
 
 -- Each colour band of a structure, whole and cracked, is one of the terrain's own material slots.
-local function setUpLook(look: MeltConfig.Look)
+function MeltField.ApplyLook(look: MeltConfig.Look)
 	local function getVariant(name: string): string
 		local variant = MaterialService:FindFirstChild(name, true)
 		return if variant and variant:IsA("MaterialVariant") and variant.BaseMaterial == look.Base then name else ""
@@ -109,12 +119,15 @@ local function setUpLook(look: MeltConfig.Look)
 end
 
 -- Support: ice resting on ice or ground stands for free. Every cell further out sideways, or hanging down, costs one more.
--- Fills `costs` with the cheapest cost of every cell.
+-- Fills `costs` with the cheapest cost of every cell. Takes several frames for a big structure.
 local function findSupport(self: MeltField, costs: buffer)
 	local config = self.Config
 	local width, height, depth = config.CellsX, config.CellsY, config.CellsZ
 	local layer = width * height -- one step in z
 	local left = self._left
+	local sliceEnd = os.clock() + SLICE
+	local count = 0
+	local spent = 0
 	buffer.fill(costs, 0, NEVER)
 	local current: { number } = {}
 	for z = 0, depth - 1 do
@@ -151,6 +164,12 @@ local function findSupport(self: MeltField, costs: buffer)
 		end
 		while #current > 0 do
 			local index = table.remove(current) :: number
+			count += 1
+			if count % 512 == 0 and os.clock() > sliceEnd then
+				spent += SLICE
+				task.wait()
+				sliceEnd = os.clock() + SLICE
+			end
 			if buffer.readu8(costs, index) == cost then
 				local x, y, z = placeOf(config, index)
 				if y < height - 1 then
@@ -176,6 +195,7 @@ local function findSupport(self: MeltField, costs: buffer)
 		current = nextOnes
 		cost += 1
 	end
+	self._searchAt = os.clock() + spent * REST
 end
 
 -- Remembers the ground inside the field's box, so it can be drawn around and under the ice.
@@ -196,19 +216,35 @@ end
 
 -- The untouched structure, always the same for a zone.
 function MeltField.new(config: MeltConfig.Field): MeltField
-	setUpLook(config.Look)
 	local self = build(config)
 	local shape = IceShapes.Get(config.Shape)
 	local bands = #config.Look.Bands
 	local samples = 3
+	local tops: { [number]: number } = {} -- by x, for this row
+	local empty: { [number]: number }, sureLow: { [number]: number }, sureHigh: { [number]: number } = {}, {}, {}
 	if config.Basin then
 		readGround(self)
 	end
 	for z = 0, config.CellsZ - 1 do
+		if shape.GetTop then
+			if z % 2 == 0 then
+				task.wait() -- a tall box: not all at once
+			end
+			for x = 0, config.CellsX - 1 do
+				tops[x] = shape.GetTop((x + 0.5) * CELL, (z + 0.5) * CELL)
+				if shape.GetSure then
+					empty[x], sureLow[x], sureHigh[x] = shape.GetSure((x + 0.5) * CELL, (z + 0.5) * CELL)
+				end
+			end
+		end
 		for y = 0, config.CellsY - 1 do
 			for x = 0, config.CellsX - 1 do
-				local count = 0
-				for sample = 0, samples ^ 3 - 1 do
+				if y * CELL >= (tops[x] or math.huge) or (y + 1) * CELL <= (empty[x] or 0) then
+					continue
+				end
+				local sure = sureHigh[x] ~= nil and y * CELL >= sureLow[x] and (y + 1) * CELL <= sureHigh[x]
+				local count = if sure then samples ^ 3 else 0
+				for sample = 0, if sure then -1 else samples ^ 3 - 1 do
 					local spot = Vector3.new(x + (sample % samples + 0.5) / samples, y + (sample // samples % samples + 0.5) / samples, z + (sample // samples ^ 2 + 0.5) / samples)
 					if shape.IsSolid(spot * CELL) then
 						count += 1
@@ -249,6 +285,8 @@ end
 -- Makes the structure whole again. hpScale is 1 for a solo player, more for a party.
 function MeltField.Refill(self: MeltField, hpScale: number)
 	self:SetWater(0)
+	self._round += 1
+	table.clear(self._loose)
 	buffer.copy(self._left, 0, self._start)
 	buffer.fill(self._shock, 0, 0)
 	self.HpTotal = self.Config.Hp * hpScale
@@ -263,16 +301,20 @@ function MeltField.Refill(self: MeltField, hpScale: number)
 	end
 end
 
--- Draws what changed.
+-- Draws what changed. A lot at once is spread over several calls.
 function MeltField.Flush(self: MeltField)
 	local config = self.Config
 	local basin = config.Basin ~= nil
+	local sliceEnd = os.clock() + DRAW_SLICE
 	for key, dirty in self._dirty do
+		if os.clock() > sliceEnd then
+			return
+		end
 		self._dirty[key] = nil
 		local slots, fills = {}, {}
 		for x = dirty.X0, dirty.X1 do
-			local slotsX, fillsX = table.create(config.CellsY), table.create(config.CellsY)
-			for y = 0, config.CellsY - 1 do
+			local slotsX, fillsX = {}, {}
+			for y = dirty.Y0, dirty.Y1 do
 				local slotsY, fillsY = {}, {}
 				for z = dirty.Z0, dirty.Z1 do
 					local index = cellAt(config, x, y, z)
@@ -295,8 +337,8 @@ function MeltField.Flush(self: MeltField)
 			table.insert(slots, slotsX)
 			table.insert(fills, fillsX)
 		end
-		local low = self.Low + Vector3.new(dirty.X0, 0, dirty.Z0) * CELL
-		local high = self.Low + Vector3.new(dirty.X1 + 1, config.CellsY, dirty.Z1 + 1) * CELL
+		local low = self.Low + Vector3.new(dirty.X0, dirty.Y0, dirty.Z0) * CELL
+		local high = self.Low + Vector3.new(dirty.X1 + 1, dirty.Y1 + 1, dirty.Z1 + 1) * CELL
 		workspace.Terrain:WriteVoxelChannels(Region3.new(low, high), CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills } :: any)
 	end
 end
@@ -327,17 +369,17 @@ function MeltField.SetWater(self: MeltField, depth: number)
 end
 
 -- The cells that broke since the last call, for the clients' effects: zone (1 byte), kind (1: 0 broken by a hit, 1 fallen),
--- then each cell's number (2 bytes). A long list is thinned out.
+-- then each cell's number (4 bytes). A long list is thinned out.
 function MeltField.TakeBreaks(self: MeltField, zoneId: number): { buffer }
 	local messages = {}
 	for kind, list in { [0] = self._broken, [1] = self._fallen } do
 		if #list > 0 then
 			local step = math.max(math.ceil(#list / MeltConfig.MaxBreaksSent), 1)
-			local message = buffer.create(2 + #list // step * 2)
+			local message = buffer.create(2 + #list // step * 4)
 			buffer.writeu8(message, 0, zoneId)
 			buffer.writeu8(message, 1, kind)
 			for place = 1, #list // step do
-				buffer.writeu16(message, place * 2, list[place * step])
+				buffer.writeu32(message, place * 4 - 2, list[place * step])
 			end
 			table.insert(messages, message)
 			table.clear(list)
@@ -422,8 +464,8 @@ end
 
 -- One tool or pet hit: spends `damage` HP on the cells in the stroke, one after the other, nearest to the start and the
 -- middle first. So a weak tool breaks out one chunk at a time, and a strong one the whole shape at once. Every cell has its
--- own small head start, so holes get ragged edges.
-function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: number): Removed
+-- own small head start, so holes get ragged edges. `only`: nothing outside the stroke (see ShellReach).
+function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: number, only: boolean?): Removed
 	local config = self.Config
 	local from, to = (stroke.From - self.Low) / CELL, (stroke.To - self.Low) / CELL
 	local fromRadius, toRadius = stroke.FromRadius / CELL, stroke.ToRadius / CELL
@@ -451,9 +493,11 @@ function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: numbe
 		end
 	end
 	-- The ice right here is gone already, but a model around it still stands: the hit goes to the nearest ice that holds it.
-	local shellReach = config.ShellReach
-	if #targets == 0 and shellReach then
-		local far = shellReach / CELL
+	-- Looks close by first and then wider, so only a hit far from any ice searches a big space.
+	local shellReach = if only then 0 else config.ShellReach or 0
+	local wide = math.min(16, shellReach)
+	while #targets == 0 and wide > 0 do
+		local far = wide / CELL
 		local fx0, fx1 = cellRange(from.X - far, from.X + far, config.CellsX)
 		local fy0, fy1 = cellRange(from.Y - far, from.Y + far, config.CellsY)
 		local fz0, fz1 = cellRange(from.Z - far, from.Z + far, config.CellsZ)
@@ -461,13 +505,16 @@ function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: numbe
 			for y = fy0, fy1 do
 				for x = fx0, fx1 do
 					local index = cellAt(config, x, y, z)
-					local away = (Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from).Magnitude
-					if away <= far and buffer.readf32(self._left, index * 4) > 0 then
-						table.insert(targets, { Index = index, Order = away })
+					if buffer.readf32(self._left, index * 4) > 0 then
+						local away = (Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from).Magnitude
+						if away <= far then
+							table.insert(targets, { Index = index, Order = away })
+						end
 					end
 				end
 			end
 		end
+		wide = if wide < shellReach then math.min(wide * 2, shellReach) else 0
 	end
 	table.sort(targets, function(a, b)
 		return a.Order < b.Order
@@ -486,16 +533,122 @@ function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: numbe
 	return finish(self, tally, stroke.From)
 end
 
--- Drops everything that lost its support. Call it a few times a second while Unsettled: a big collapse comes down in
--- waves. Returns what fell, in groups that lie apart.
-function MeltField.Settle(self: MeltField): { Removed }
-	self.Unsettled = false
+-- The lowest layer of which too little still stands to carry what is above it (Field.LeastBase), or nil.
+local function findWeakLayer(self: MeltField, costs: buffer): number?
+	local config = self.Config
+	local least = config.LeastBase
+	if not least then
+		return nil
+	end
+	local layer = config.CellsX * config.CellsY
+	for y = 0, math.min(MeltConfig.BaseLayers, config.CellsY) - 1 do
+		local first, now = 0, 0
+		for z = 0, config.CellsZ - 1 do
+			for index = z * layer + y * config.CellsX, z * layer + y * config.CellsX + config.CellsX - 1 do
+				if buffer.readf32(self._start, index * 4) > 0 then
+					first += 1
+					if buffer.readf32(self._left, index * 4) > 0 and buffer.readu8(costs, index) < NEVER then
+						now += 1
+					end
+				end
+			end
+		end
+		if now < first * least then
+			return y
+		end
+	end
+	return nil
+end
+
+-- Fills _loose with the cells that lost their support, the next one to fall last, and sets how many go in each wave.
+-- Takes several frames for a big structure.
+local function findLoose(self: MeltField)
+	local config = self.Config
+	local loose = self._loose
+	local round = self._round
 	local costs = buffer.create(buffer.len(self._support))
 	findSupport(self, costs)
-	local slack = self.Config.SupportSlack or MeltConfig.SupportSlack
+	if round ~= self._round then
+		return -- it froze again meanwhile
+	end
+	local width, height = config.CellsX, config.CellsY
+	local slack = config.SupportSlack or MeltConfig.SupportSlack
+	local weak = findWeakLayer(self, costs) or height
+	local held = 0 -- loose cells that still hang on to something
+	local crumbles = config.CrumbleCells ~= nil
+	local buckets: { [number]: { number } } = {} -- by when they fall
+	local highest = 0
+	local sliceEnd = os.clock() + SLICE
+	for count, index in self._cells do
+		if count % 512 == 0 and os.clock() > sliceEnd then
+			task.wait()
+			if round ~= self._round then
+				return
+			end
+			sliceEnd = os.clock() + SLICE
+		end
+		if buffer.readf32(self._left, index * 4) <= 0 then
+			continue
+		end
+		local cost = buffer.readu8(costs, index)
+		local y = index // width % height
+		local free = cost == NEVER or y > weak
+		if not free and cost <= buffer.readu8(self._support, index) + slack then
+			continue
+		end
+		if not free then
+			held += 1
+		end
+		if crumbles then
+			-- From below, but uneven, so it breaks off in lumps and not in flat layers.
+			local x, z = index % width, index // (width * height)
+			local turn = math.max(math.floor((y + math.noise(x / 5, z / 5, y / 9) * 16 + index * 7919 % 97 / 97) * 2) + 40, 0)
+			local bucket = buckets[turn]
+			if not bucket then
+				bucket = {}
+				buckets[turn] = bucket
+			end
+			table.insert(bucket, index)
+			highest = math.max(highest, turn)
+		else
+			table.insert(loose, index)
+		end
+	end
+	for turn = highest, 0, -1 do
+		local bucket = buckets[turn]
+		if bucket then
+			table.move(bucket, 1, #bucket, #loose + 1, loose)
+		end
+	end
+	local seconds = (if held * 2 > #loose then config.CrumbleSeconds else config.CollapseSeconds) or math.huge
+	self._wave = if config.CrumbleCells then math.max(config.CrumbleCells, math.ceil(#loose * MeltConfig.SettleSeconds / seconds)) else #loose
+end
+
+-- Drops what lost its support: all of it, or with CrumbleCells a wave at a time from below, bigger the more there is to
+-- fall. Call it a few times a second while Unsettled. Returns what fell, in groups that lie apart. Takes several frames for
+-- a big structure.
+function MeltField.Settle(self: MeltField): { Removed }
+	local loose = self._loose
+	if #loose == 0 then
+		if os.clock() < self._searchAt then
+			return {}
+		end
+		self.Unsettled = false
+		findLoose(self)
+	end
+	local round = self._round
+	local sliceEnd = os.clock() + SLICE
 	local groups: { [number]: { Hp: number, Sum: Vector3 } } = {}
-	for _, index in self._cells do
-		if buffer.readf32(self._left, index * 4) > 0 and buffer.readu8(costs, index) > buffer.readu8(self._support, index) + slack then
+	for count = 1, math.min(self._wave, #loose) do
+		if count % 64 == 0 and self.Config.CrumbleCells and os.clock() > sliceEnd then
+			task.wait()
+			if round ~= self._round then
+				return {}
+			end
+			sliceEnd = os.clock() + SLICE
+		end
+		local index = table.remove(loose) :: number
+		if buffer.readf32(self._left, index * 4) > 0 then
 			local gone = take(self, index, math.huge, true)
 			local place = middleOf(self, index)
 			local key = place.X // 20
@@ -550,6 +703,15 @@ function MeltField.GetCells(self: MeltField, low: Vector3, high: Vector3): { num
 		if place.X >= low.X and place.X <= high.X and place.Y >= low.Y and place.Y <= high.Y and place.Z >= low.Z and place.Z <= high.Z then
 			table.insert(result, index)
 		end
+	end
+	return result
+end
+
+-- The middle of every cell that starts with ice (world), by cell number.
+function MeltField.GetPlaces(self: MeltField): { [number]: Vector3 }
+	local result = {}
+	for _, index in self._cells do
+		result[index] = middleOf(self, index)
 	end
 	return result
 end

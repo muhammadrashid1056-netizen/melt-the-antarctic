@@ -27,6 +27,7 @@ local SECTIONS = {
 		{ "All tools + Thermite (again: undo)", "AllTools", nil },
 		{ "Fill backpack", "FillBackpack", nil },
 		{ "Almost melt this zone", "AlmostMelt", nil },
+		{ "Cut the ice's base away", "CutBase", nil },
 		{ "Replay the shore (locks forest)", "ReplayShore", nil },
 		{ "Refreeze this zone", "Refreeze", nil },
 		{ "Grant all passes (test)", "GrantPasses", nil },

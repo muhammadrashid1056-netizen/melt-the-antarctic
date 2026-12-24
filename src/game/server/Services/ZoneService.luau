@@ -9,7 +9,7 @@
 -- The grid is generated from config so it stays in Git and is easy to retune. Scenery around the
 -- field is built in Studio. IceService applies damage and updates BlocksLeft/MeltPercent.
 --
--- A zone with Open set has no ice yet: an empty Ice folder and nothing to melt.
+-- A zone with Open set has open ground where its events happen (GetEventBounds), away from its ice.
 --
 -- A zone in MeltConfig.Fields has no blocks: it is a MeltField (one ice structure of terrain, see GetField) with the same
 -- folder attributes, where BlocksTotal and BlocksLeft are the structure's size in block equivalents.
@@ -23,6 +23,7 @@ local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local CastleShell = require(script.Parent.Parent.CastleShell)
 local MeltField = require(script.Parent.Parent.MeltField)
+local MountainShell = require(script.Parent.Parent.MountainShell)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local ZoneService = {}
@@ -31,7 +32,8 @@ local partySize = 1 -- set from the party's size once the lobby sends parties (m
 local zonesFolder: Folder
 local templatesFolder: Folder
 local fields: { [number]: MeltField.MeltField } = {}
-local shells: { [number]: CastleShell.CastleShell } = {} -- models around a field's ice
+type Shell = { Restore: (any) -> (), TakeLoose: (any) -> { MeltField.Removed } }
+local shells: { [number]: Shell } = {} -- models around a field's ice
 
 local function getOrCreateFolder(parent: Instance, name: string): Folder
 	local existing = parent:FindFirstChild(name)
@@ -159,8 +161,8 @@ function ZoneService.GetField(zoneId: number): MeltField.MeltField?
 	return fields[zoneId]
 end
 
--- The models around the zone's field, if it has any (Zone 2's palace).
-function ZoneService.GetShell(zoneId: number): CastleShell.CastleShell?
+-- The models around the zone's field, if it has any (Zone 2's palace, Zone 5's peaks).
+function ZoneService.GetShell(zoneId: number): Shell?
 	return shells[zoneId]
 end
 
@@ -186,16 +188,22 @@ function ZoneService.GetFieldBounds(zoneId: number): (Vector3, Vector3)
 		return field.Low, field.High
 	end
 	local zone = ZoneConfig.Get(zoneId)
-	if zone.Open then
-		local half = Vector3.new(zone.Open.X / 2 - ZoneConfig.OpenMargin, 0, zone.Open.Y / 2 - ZoneConfig.OpenMargin)
-		return zone.Origin - half, zone.Origin + half
-	end
 	local step = zone.BlockSize + zone.BlockGap
 	local halfX = ((zone.GridSize.X - 1) * step + zone.BlockSize) / 2
 	local halfZ = ((zone.GridSize.Y - 1) * step + zone.BlockSize) / 2
 	local min = Vector3.new(zone.Origin.X - halfX, zone.Origin.Y, zone.Origin.Z - halfZ)
 	local max = Vector3.new(zone.Origin.X + halfX, zone.Origin.Y + zone.BlockSize, zone.Origin.Z + halfZ)
 	return min, max
+end
+
+-- Where the zone's events happen: around the ice, or on the open ground of a zone that has some.
+function ZoneService.GetEventBounds(zoneId: number): (Vector3, Vector3)
+	local zone = ZoneConfig.Get(zoneId)
+	if zone.Open then
+		local half = Vector3.new(zone.Open.X / 2 - ZoneConfig.OpenMargin, 0, zone.Open.Y / 2 - ZoneConfig.OpenMargin)
+		return zone.Origin - half, zone.Origin + half
+	end
+	return ZoneService.GetFieldBounds(zoneId)
 end
 
 function ZoneService.GetPartySize(): number
@@ -344,6 +352,31 @@ function ZoneService.Reset(zoneId: number)
 	print(`[ZoneService] {zoneName(zoneId)} reset`)
 end
 
+-- A structure whose look borrows another one's terrain slots (MeltConfig.Borrows) gets them while someone can see it.
+local function watchLooks()
+	local taken: { [number]: boolean } = {}
+	while true do
+		for zoneId, config in MeltConfig.Fields do
+			local borrows = config.Borrows
+			if not borrows then
+				continue
+			end
+			local wanted = ZoneService.IsThawed(borrows.Thawed)
+			for _, player in Players:GetPlayers() do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if root and root:IsA("BasePart") and root.Position.Z > borrows.FromZ then
+					wanted = true
+				end
+			end
+			if wanted ~= (taken[zoneId] or false) then
+				taken[zoneId] = wanted
+				MeltField.ApplyLook(if wanted then config.Look else MeltConfig.Fields[borrows.Zone].Look)
+			end
+		end
+		task.wait(0.5)
+	end
+end
+
 function ZoneService.Start()
 	zonesFolder = getOrCreateFolder(workspace, "Zones")
 	templatesFolder = getOrCreateFolder(ServerStorage, "ZoneTemplates")
@@ -351,10 +384,15 @@ function ZoneService.Start()
 	for zoneId, zone in ZoneConfig.Zones do
 		local fieldConfig = MeltConfig.Fields[zoneId]
 		if fieldConfig then
+			if not fieldConfig.Borrows then
+				MeltField.ApplyLook(fieldConfig.Look)
+			end
 			local field = MeltField.new(fieldConfig)
 			fields[zoneId] = field
 			if fieldConfig.Shape == "Castle" then
-				shells[zoneId] = CastleShell.new(field, getOrCreateFolder(zonesFolder, zoneName(zoneId)))
+				shells[zoneId] = CastleShell.new(field, getOrCreateFolder(zonesFolder, zoneName(zoneId))) :: any
+			elseif fieldConfig.Shape == "Mountain" then
+				shells[zoneId] = MountainShell.new(field, getOrCreateFolder(zonesFolder, zoneName(zoneId))) :: any
 			end
 			spawnField(zoneId)
 			print(`[ZoneService] Built {zone.Name}: {fieldConfig.Shape}, {field.CellsLeft} cells, {field.HpTotal} HP`)
@@ -367,6 +405,7 @@ function ZoneService.Start()
 		print(`[ZoneService] Built {zone.Name}: {#template:GetChildren()} blocks`)
 	end
 
+	task.spawn(watchLooks)
 	local broke = Remotes.Event("IceBroke")
 	task.spawn(function()
 		while true do

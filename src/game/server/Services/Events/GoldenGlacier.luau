@@ -81,7 +81,7 @@ function GoldenGlacier.Start(ctx: EventTypes.Context)
 	local maxHp = math.max(totalDps, 1) * EventConfig.GoldenFightSeconds
 
 	local size = EventConfig.GoldenSize
-	local minBound, maxBound = ZoneService.GetFieldBounds(ctx.ZoneId)
+	local minBound, maxBound = ZoneService.GetEventBounds(ctx.ZoneId)
 	local random = Random.new()
 	local x = random:NextNumber(minBound.X + size, maxBound.X - size)
 	local position = ZoneService.KeepOpen(ctx.ZoneId, Vector3.new(x, size / 2, maxBound.Z + EventConfig.GoldenEdgeOffset))

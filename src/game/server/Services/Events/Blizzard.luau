@@ -116,7 +116,7 @@ function Blizzard.Start(ctx: EventTypes.Context)
 	end
 
 	-- Beacons on random cells of the field, kept apart from each other.
-	local minB, maxB = ZoneService.GetFieldBounds(ctx.ZoneId)
+	local minB, maxB = ZoneService.GetEventBounds(ctx.ZoneId)
 	local random = Random.new()
 	local folder = zoneFolder or workspace
 	local attempts = 0

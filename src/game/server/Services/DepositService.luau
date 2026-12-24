@@ -197,7 +197,7 @@ local function onPlaceDeposit(player: Player): (boolean, string?)
 		if #field:FindNearest(position, EconomyConfig.DepositRadius + margin, 1) > 0 then
 			return false, "Too close to the ice"
 		end
-	elseif not ZoneConfig.Get(zoneId).Open and position.X > min.X - margin and position.X < max.X + margin and position.Z > min.Z - margin and position.Z < max.Z + margin then
+	elseif position.X > min.X - margin and position.X < max.X + margin and position.Z > min.Z - margin and position.Z < max.Z + margin then
 		return false, "Too close to the ice"
 	end
 	for _, deposit in deposits do

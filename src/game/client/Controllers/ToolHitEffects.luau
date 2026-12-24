@@ -1,6 +1,6 @@
 --!strict
 -- ToolHitEffects: what one hit of a tool looks like on an ice structure, following the tool's shape (MeltConfig.Brushes):
--- chips and steam, frost along a cone, a bolt of plasma straight through, a flying shot for the Lava Cannon. Used for your
+-- chips and steam, frost along a cone, shots that fly in an arc for the Plasma Drill and Lava Cannon. Used for your
 -- own hits (ToolController) and for everyone else's (ToolPoseController). Only looks; the server breaks the ice.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,10 +16,8 @@ local SoundController = require(script.Parent.SoundController)
 
 local ToolHitEffects = {}
 
-local BOLT_LENGTH = 40 -- studs: a tunnel at least this long is shot as a bolt
-
--- `eye`: where the player looks from. `tip`: the tool's tip. `terrain`: false on an ice block, which puffs by itself.
-function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: Vector3, ice: boolean, terrain: boolean)
+-- `owner`: whose tool it is. `eye`: where the player looks from. `tip`: the tool's tip. `terrain`: false on an ice block, which puffs by itself.
+function ToolHitEffects.Show(owner: Player, toolId: string, eye: Vector3, tip: Vector3, point: Vector3, ice: boolean, terrain: boolean)
 	local tool = ToolConfig.Tools[toolId]
 	if not tool then
 		return
@@ -32,6 +30,21 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 			MeltEffectsController.Burst(point)
 			SoundController.Play("Blast", point)
 			CrackController.Hit(point, eye, true)
+		end)
+		return
+	end
+	local shot = tool.Shot
+	if shot then
+		SoundController.Play("PlasmaBolt", tip)
+		LobEffects.Shoot(owner, shot, eye, tip, point, tool.FlameColor, function(place: Vector3, from: Vector3)
+			-- Into the ice, or out of it on the other side.
+			MeltEffectsController.Burst(place)
+			IceBreakController.Chip(place, from, 6)
+			CrackController.Hit(place, from, true)
+			SoundController.Play("MeltHit", place)
+		end, function(place: Vector3)
+			LobEffects.Blast(place, MeltConfig.GetBrush(toolId).Radius, tool.FlameColor)
+			MeltEffectsController.Burst(place)
 		end)
 		return
 	end
@@ -57,11 +70,6 @@ function ToolHitEffects.Show(toolId: string, eye: Vector3, tip: Vector3, point: 
 			MeltEffectsController.Melt(stroke.From + way * along + Vector3.new(math.random() - 0.5, math.random() * 0.6, math.random() - 0.5) * radius, true, steam)
 		end
 		return
-	end
-	if brush.Length >= BOLT_LENGTH then
-		LobEffects.Bolt(tip, stroke.To, brush.Radius * 0.5, tool.FlameColor)
-		SoundController.Play("PlasmaBolt", tip)
-		IceBreakController.Chip(point, eye, 5)
 	end
 	MeltEffectsController.Bore(point, eye, ice, steam)
 end

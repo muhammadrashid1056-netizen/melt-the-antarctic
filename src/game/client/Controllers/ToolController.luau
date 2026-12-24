@@ -80,18 +80,6 @@ local function distanceToBlock(point: Vector3, block: BasePart): number
 	return (localPoint - clamped).Magnitude
 end
 
--- True for a spot on an ice structure, false for the ground (which is terrain too, at the field's lowest height).
-local function isMeltable(position: Vector3, material: Enum.Material): boolean
-	for _, field in MeltConfig.Fields do
-		local at = position - field.Corner
-		-- The floor of a basin is higher in places: there the material tells ice from ground.
-		if at.Y > MeltConfig.BareHeight and (not field.Basin or material == field.Look.Base) and at.X >= 0 and at.X <= field.CellsX * MeltConfig.Cell and at.Z >= 0 and at.Z <= field.CellsZ * MeltConfig.Cell then
-			return true
-		end
-	end
-	return false
-end
-
 local function usingMouse(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
@@ -118,9 +106,9 @@ local function findAim(root: BasePart, toolRange: number, keep: boolean): Aim
 		return { Ice = false, FlameEnd = reachEnd, TooFar = true }
 	end
 	if ToolConfig.GetReach(root.Position, position) > range then
-		return { Ice = false, FlameEnd = reachEnd, TooFar = isMeltable(position, result.Material) }
+		return { Ice = false, FlameEnd = reachEnd, TooFar = MeltConfig.IsIce(position, result.Material) }
 	end
-	if isMeltable(position, result.Material) then
+	if MeltConfig.IsIce(position, result.Material) then
 		return { Point = position, Ice = true, FlameEnd = position }
 	end
 	return { Ice = false, FlameEnd = position }
@@ -189,13 +177,13 @@ local function step(dt: number)
 	if aim.Block then
 		meltRemote:FireServer(aim.Block)
 		ToolHeat.Hit(heatState, toolId :: string, aim.Block.Position, now)
-		ToolHitEffects.Show(toolId :: string, eye, tip, aim.FlameEnd, true, false)
+		ToolHitEffects.Show(player, toolId :: string, eye, tip, aim.FlameEnd, true, false)
 	else
 		local point = aim.Point :: Vector3
 		meltPointRemote:FireServer(point)
 		ToolHeat.Hit(heatState, toolId :: string, point, now)
 		-- Shown at once, before the server's answer, which hides the network delay.
-		ToolHitEffects.Show(toolId :: string, eye, tip, point, aim.Ice, true)
+		ToolHitEffects.Show(player, toolId :: string, eye, tip, point, aim.Ice, true)
 	end
 end
 

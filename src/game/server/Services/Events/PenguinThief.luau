@@ -174,7 +174,7 @@ function PenguinThief.Start(ctx: EventTypes.Context)
 		count += amount
 	end
 
-	local minB, maxB = ZoneService.GetFieldBounds(ctx.ZoneId)
+	local minB, maxB = ZoneService.GetEventBounds(ctx.ZoneId)
 	local offset = EventConfig.ThiefRingOffset
 	local perimeter = 2 * ((maxB.X - minB.X + 2 * offset) + (maxB.Z - minB.Z + 2 * offset))
 

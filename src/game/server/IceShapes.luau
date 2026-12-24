@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 local CastleLayout = require(script.Parent.CastleLayout)
+local MountainHeights = require(script.Parent.MountainHeights)
 
 export type Shape = {
 	IsSolid: (Vector3) -> boolean,
@@ -16,6 +17,8 @@ export type Shape = {
 	GetGround: ((Vector3) -> number)?, -- height of the hollow's floor, for a shape in a basin (to build it in Studio)
 	GetOpen: ((Vector3) -> number)?, -- for a cave: studs of open air around a spot, negative in the rock (to build it in Studio)
 	GetWater: ((Vector3) -> number?)?, -- the height of the water that stands there
+	GetTop: ((x: number, z: number) -> number)?, -- no ice above this height in the 4-stud column here (saves time building it)
+	GetSure: ((x: number, z: number) -> (number, number, number))?, -- by column: no ice below the first height, ice everywhere from the second to the third (saves time)
 	GetHanging: ((Vector3) -> number)?, -- how long the icicle on the roof is there
 	GetToughness: ((Vector3) -> number)?, -- HP per cell compared with the rest of the structure (1 if left out)
 }
@@ -494,10 +497,10 @@ end
 
 IceShapes.Cavern = {
 	IsSolid = function(at: Vector3): boolean
-		if at.Y < caveFloor(at.X, at.Z) - 0.5 or caveOpen(at.X, at.Y, at.Z) < -2 then
-			return false
+		if not (inBlossom(at) or inPillars(at) or inCascades(at)) then
+			return false -- first, because it is quick and true for most spots
 		end
-		return inBlossom(at) or inPillars(at) or inCascades(at)
+		return at.Y >= caveFloor(at.X, at.Z) - 0.5 and caveOpen(at.X, at.Y, at.Z) >= -2
 	end,
 	GetGround = function(at: Vector3): number
 		return caveFloor(at.X, at.Z)
@@ -519,6 +522,95 @@ IceShapes.Cavern = {
 	end,
 	GetToughness = function(at: Vector3): number
 		return if at.Y < 12 then 3.6 elseif at.Y < 28 then 2 else 1 -- the feet hold everything up
+	end,
+} :: Shape
+
+-- Zone 5: the ice mountain. MountainHeights gives its big shape; soft ledges and lumps are added here. Solid
+-- ice all the way through.
+local LEDGE = 30 -- studs from one ledge to the next
+local ROUGH_MOST = 6 -- the most roughAt gives, for each (0.5 + steepness)
+local CORE_FROM = 9 -- studs behind the surface: from here on the bright ice inside shows in a hole
+local MOUNTAIN_BANDS = 8 -- 1, 2 navy; 3, 4 blue; 5, 6 the bright ice inside; 7 pale; 8 snow
+local heightRows = MountainHeights
+local mountainWide = #heightRows[1] // 2
+
+local function mountainHeight(x: number, z: number): number
+	local row = heightRows[z + 1]
+	if not row or x < 0 or x >= mountainWide then
+		return 0
+	end
+	local high, low = string.byte(row, x * 2 + 1, x * 2 + 2)
+	return (high - 35) * 50 + low - 35
+end
+
+-- The height between the middles of the four columns around a spot, and how steep it is there (studs up per stud).
+local function mountainAt(atX: number, atZ: number): (number, number)
+	local fx, fz = atX / 4 - 0.5, atZ / 4 - 0.5
+	local x, z = math.floor(fx), math.floor(fz)
+	local tx, tz = fx - x, fz - z
+	local a, b, c, d = mountainHeight(x, z), mountainHeight(x + 1, z), mountainHeight(x, z + 1), mountainHeight(x + 1, z + 1)
+	local slopeX, slopeZ = (b + d - a - c) / 8, (c + d - a - b) / 8
+	return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz, math.min(math.sqrt(slopeX * slopeX + slopeZ * slopeZ), 4)
+end
+
+-- 0 to 1 from the foot of a ledge to its top. The ledges lean and wave.
+local function ledgeAt(at: Vector3): number
+	return ((at.Y + at.X * 0.22 + math.noise(at.X / 46, 3.7, at.Z / 46) * 40) / LEDGE) % 1
+end
+
+-- How far the ledges and lumps push the surface out here, in studs of height.
+local function roughAt(at: Vector3, height: number, steep: number): number
+	local strength = math.min(height / 30, 1) * (0.5 + steep)
+	return strength * ((ledgeAt(at) - 0.5) * 6.5 + math.noise(at.X / 17, at.Y / 32, at.Z / 17) * 3.5)
+end
+
+IceShapes.Mountain = {
+	IsSolid = function(at: Vector3): boolean
+		local height, steep = mountainAt(at.X, at.Z)
+		local most = (0.5 + steep) * ROUGH_MOST
+		if height < 2 or at.Y > height + most then
+			return false
+		end
+		return at.Y < height - most or at.Y < height + roughAt(at, height, steep)
+	end,
+	GetTop = function(x: number, z: number): number
+		local top = 0
+		for dz = -1, 1 do
+			for dx = -1, 1 do
+				top = math.max(top, mountainHeight(x // 4 + dx, z // 4 + dz))
+			end
+		end
+		return if top < 2 then 0 else top + 40
+	end,
+	GetSure = function(x: number, z: number): (number, number, number)
+		local low, steepest = math.huge, 0
+		for dz = -2, 2, 4 do
+			for dx = -2, 2, 4 do
+				local height, steep = mountainAt(x + dx, z + dz)
+				low, steepest = math.min(low, height), math.max(steepest, steep)
+			end
+		end
+		return 0, 0, low - (0.5 + steepest) * ROUGH_MOST
+	end,
+	GetBand = function(at: Vector3): number
+		local height, steep = mountainAt(at.X, at.Z)
+		local band: number
+		local lumps = math.noise(at.X / 34, at.Y / 34, at.Z / 34)
+		if (height - at.Y) / (1 + steep) > CORE_FROM then
+			band = if (at.Y / 13 + lumps * 1.6) % 2 < 1 then 5 else 6 -- layers
+		else
+			-- Ridges stick out over the ice around them and carry snow; clefts are dark.
+			local x, z = at.X // 4, at.Z // 4
+			local around = mountainHeight(x - 4, z) + mountainHeight(x + 4, z) + mountainHeight(x, z - 4) + mountainHeight(x, z + 4)
+			local out = (height - around / 4) / (4 + steep * 7)
+			local snow = out * 1.1 + (ledgeAt(at) - 0.5) * 0.45 + lumps * 0.5 + (1.9 - steep) * 0.35 + at.Y / 1000
+			band = if snow > 0.72 then 8 elseif snow > 0.52 then 7 elseif snow > 0.22 then 4 elseif snow > -0.1 then 3 elseif snow > -0.55 then 2 else 1
+		end
+		return (band - 0.5) / MOUNTAIN_BANDS
+	end,
+	GetToughness = function(at: Vector3): number
+		local height, steep = mountainAt(at.X, at.Z)
+		return if (height - at.Y) / (1 + steep) > CORE_FROM then 0.6 else 1.2 -- soft inside, so a hole goes deep
 	end,
 } :: Shape
 

@@ -17,10 +17,18 @@ export type Field = {
 	ShellReach: number?, -- for ice with models around it: a hit that finds no ice goes to the nearest within this many studs
 	Basin: Basin?, -- the ice lies in a hollow in the ground (saved with the place) instead of standing on flat ground
 	SupportSlack: number?, -- instead of MeltConfig.SupportSlack: higher holds longer
+	CrumbleCells: number?, -- ice that lost its support comes down at least this many cells at a time, from below; all at once if left out
+	CrumbleSeconds: number?, -- with CrumbleCells: the longest it takes until all of an overhang is down ...
+	CollapseSeconds: number?, -- ... and until all of a part is down that nothing holds any more
+	LeastBase: number?, -- share of a low layer that must stand; with less, all above it comes down
+	Borrows: Borrows?, -- its Look uses another structure's slots
 	Hp: number, -- of the whole structure for a solo player (parties: ZoneConfig.PartyHpScale)
 	Shards: number, -- paid for the whole structure at Mining Yield 1
 	Blocks: number, -- the whole structure counts as this many blocks for stats, quests, eggs and the tutorial
 }
+
+-- The look moves into the slots once zone Thawed is thawed or a player is past FromZ, where the other one is out of sight.
+export type Borrows = { Zone: number, Thawed: number, FromZ: number }
 
 -- Colours, from the foot to the top. Takes GetSlotCount of the terrain's own material slots, from Slot on (23 to 63 are
 -- free; 2 to 22 are Roblox's defaults), so no two structures may overlap. Variant (whole ice) and Cracks (one
@@ -70,6 +78,7 @@ MeltConfig.BareHeight = 0.3 -- studs above the field's corner: terrain lower tha
 -- Collapsing. Ice may reach this many cells further out, sideways or hanging, than it did in the untouched structure.
 -- A tunnel up to about 4 cells (16 studs) wide holds; a wider hole caves in.
 MeltConfig.SupportSlack = 2
+MeltConfig.BaseLayers = 12 -- the lowest layers of cells that LeastBase looks at
 MeltConfig.SettleSeconds = 0.18 -- between the waves of a collapse
 MeltConfig.MaxBreaksSent = 90 -- cells per message; only for effects
 
@@ -193,6 +202,42 @@ MeltConfig.Fields = {
 		Shards = 2500,
 		Blocks = 600,
 	},
+	-- The ice mountain, solid ice you can bore through (IceShapes.Mountain). MountainConfig has the
+	-- crystals on it.
+	[5] = {
+		Corner = Vector3.new(-200, 64, 1456),
+		CellsX = 100,
+		CellsY = 102,
+		CellsZ = 84,
+		Shape = "Mountain",
+		Look = { -- the wave's own slots, because all 63 are in use: see Borrows
+			Slot = 23,
+			Base = Enum.Material.Glacier,
+			Variant = "ClearIce",
+			Cracks = { "WaveCracked1", "WaveCracked2" },
+			Bands = {
+				Color3.fromRGB(14, 34, 104), -- clefts
+				Color3.fromRGB(20, 68, 168),
+				Color3.fromRGB(28, 114, 206),
+				Color3.fromRGB(66, 166, 220),
+				Color3.fromRGB(22, 178, 196), -- inside
+				Color3.fromRGB(98, 210, 212),
+				Color3.fromRGB(156, 204, 230),
+				Color3.fromRGB(222, 232, 242), -- snow
+			},
+			Cracked = Color3.fromRGB(180, 216, 234),
+		},
+		Borrows = { Zone = 1, Thawed = 4, FromZ = 1125 },
+		SupportSlack = 16, -- you can dig far into its foot before anything comes down, and a little comes down bit by bit
+		CrumbleCells = 26,
+		CrumbleSeconds = 14,
+		CollapseSeconds = 9, -- its whole foot gone
+		LeastBase = 0.12, -- a few thin stumps don't carry a mountain
+		ShellReach = 34, -- a hit on a crag finds the ice that holds it
+		Hp = 20000000, -- docs/balance/glacier.py
+		Shards = 2500,
+		Blocks = 600,
+	},
 } :: { [number]: Field }
 
 -- Every tool has its own shape (docs/PLAN_OVERHAUL.md section 3).
@@ -201,8 +246,8 @@ MeltConfig.Brushes = {
 	Blowtorch = { Radius = 4.5, Length = 6, Power = 0.42 },
 	SolarLens = { Radius = 7, Power = 0.65 }, -- times its heat (ToolConfig)
 	Flamethrower = { Radius = 4, EndRadius = 11, Length = 16, Power = 3.5 },
-	PlasmaDrill = { Radius = 6, Length = 100, Power = 2.5 }, -- straight through anything
-	LavaCannon = { Radius = 14, Power = 8 },
+	PlasmaDrill = { Radius = 6, Power = 2.5 }, -- all along the way of its shot (ToolConfig.Shot), until the power is used up
+	LavaCannon = { Radius = 26, Power = 8 },
 } :: { [string]: Brush }
 MeltConfig.PetBrush = { Radius = 5, Power = 1 } :: Brush
 
@@ -214,6 +259,18 @@ MeltConfig.ChunkScatter = 4 -- studs from the melted spot
 MeltConfig.ChunkMergeRadius = 5 -- a new chunk joins one of the same kind this close
 MeltConfig.MaxChunksPerZone = 60 -- above this, new chunks always join the nearest one
 MeltConfig.ChunkPickupHeight = 20 -- studs: chunks are collected by flat distance, up to this far above or below
+
+-- True for a spot on an ice structure, false for the ground (which is terrain too, at the field's lowest height).
+function MeltConfig.IsIce(position: Vector3, material: Enum.Material): boolean
+	for _, field in MeltConfig.Fields do
+		local at = position - field.Corner
+		-- The floor of a basin is higher in places: there the material tells ice from ground.
+		if at.Y > MeltConfig.BareHeight and (not field.Basin or material == field.Look.Base) and at.X >= 0 and at.X <= field.CellsX * MeltConfig.Cell and at.Z >= 0 and at.Z <= field.CellsZ * MeltConfig.Cell then
+			return true
+		end
+	end
+	return false
+end
 
 function MeltConfig.GetBrush(toolId: string): Brush
 	return MeltConfig.Brushes[toolId] or MeltConfig.Brushes.Lighter

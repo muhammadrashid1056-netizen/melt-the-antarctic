@@ -25,6 +25,7 @@ local FADE_TIME = 0.35 -- seconds at the end of a piece's life
 local CLEAR = 0.2 -- transparency of a piece
 local SHOW_RANGE = 260 -- studs from the camera
 local BIG_FALL = 12 -- cells that fall at once with a deep crack
+local HUGE_FALL = 60 -- cells told at once from where the pieces are bigger: a mountain comes down
 local AWAY = CFrame.new(0, -500, 0)
 
 type Piece = { Part: BasePart, Speed: Vector3, Place: Vector3, Turn: CFrame, Axis: Vector3, Spin: number, Until: number, Floor: number, Chunk: boolean, Kind: number, Resting: boolean }
@@ -104,7 +105,7 @@ local function onBroke(message: buffer)
 		return
 	end
 	local fell = buffer.readu8(message, 1) == 1
-	local count = (buffer.len(message) - 2) // 2
+	local count = (buffer.len(message) - 2) // 4
 	local bands = config.Look.Bands
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local low = isLow()
@@ -117,7 +118,7 @@ local function onBroke(message: buffer)
 	local heard: Vector3? = nil
 	local place = 0
 	while place < count do
-		local index = buffer.readu16(message, 2 + math.floor(place) * 2)
+		local index = buffer.readu32(message, 2 + math.floor(place) * 4)
 		place += step
 		local x, rest = index % config.CellsX, index // config.CellsX
 		local y, z = rest % config.CellsY, rest // config.CellsY
@@ -128,7 +129,8 @@ local function onBroke(message: buffer)
 		heard = heard or position
 		local color = bands[math.clamp(math.floor(y / config.CellsY * #bands) + 1, 1, #bands)]:Lerp(Color3.new(1, 1, 1), 0.6)
 		if fell then
-			local size = IceShardModel.GetSize(random:NextNumber(4, 8), random:NextNumber(0.32, 0.5))
+			local big = if count > HUGE_FALL and not low then 2.2 else 1
+			local size = IceShardModel.GetSize(random:NextNumber(4, 8) * big, random:NextNumber(0.32, 0.5))
 			add(true, position, Vector3.new(random:NextNumber(-2, 2), 0, random:NextNumber(-5, 1)), size, color, config.Corner.Y, 4)
 		else
 			local shards = if low then 1 elseif count <= 3 then 6 elseif count <= 10 then 3 else 1

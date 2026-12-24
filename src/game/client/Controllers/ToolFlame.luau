@@ -2,7 +2,7 @@
 -- ToolFlame: the flame or beam between a tool's tip and the spot it melts. One object per player shown: your own tool
 -- (ToolController) and everyone else's (ToolPoseController). A helper module; it is not started by Main.client.
 -- Flame tools throw fire particles that die when they reach the target; the Flamethrower's spread out in a cone. The Solar
--- Lens and Plasma Drill use a beam, which grows with the lens's heat. The Lava Cannon throws shots (ToolHitEffects) instead.
+-- Lens uses a beam, which grows with its heat. The Plasma Drill and Lava Cannon fire shots (ToolHitEffects) instead.
 -- Its sound is ToolSound. Low Performance: a plain thin beam and no particles or light.
 
 local Players = game:GetService("Players")
@@ -113,7 +113,9 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 	setTool(self, toolId)
 	local simple = Players.LocalPlayer:GetAttribute("LowPerformance") == true
 	local beamTool = BEAM_TOOLS[toolId] == true
-	if ToolConfig.Tools[toolId] and ToolConfig.Tools[toolId].Lob then
+	local firing = active
+	local config = ToolConfig.Tools[toolId]
+	if config and (config.Lob or config.Shot) then
 		active = false -- the shot itself is the effect
 	end
 	local offset = to - from
@@ -121,7 +123,7 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 	self._source.WorldCFrame = if distance > 0.2 then CFrame.lookAt(from, to) else CFrame.new(from)
 	self._target.WorldPosition = to - offset.Unit * math.min(0.4, distance / 2)
 	self._upright.WorldPosition = from
-	self._sound:Update(toolId, active, heat)
+	self._sound:Update(toolId, firing, heat)
 	if active and not beamTool then
 		self._flame.Speed = NumberRange.new(FLAME_SPEED * 0.9, FLAME_SPEED * 1.1)
 		self._flame.Lifetime = NumberRange.new(distance / FLAME_SPEED * 0.85, distance / FLAME_SPEED)

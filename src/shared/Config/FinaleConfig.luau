@@ -89,6 +89,11 @@ FinaleConfig.Moments = {
 		{ Percent = 50, Text = "Halfway! The pillars are coming down." },
 		{ Percent = 75, Text = "Almost there. The cavern is waking up!" },
 	},
+	[5] = {
+		{ Percent = 25, Text = "The mountain groans..." },
+		{ Percent = 50, Text = "Halfway! The peaks are coming down." },
+		{ Percent = 75, Text = "Almost there. The mountain is falling!" },
+	},
 } :: { [number]: { Moment } }
 FinaleConfig.MomentShards = 9 -- places along the crest where crystals rain down
 

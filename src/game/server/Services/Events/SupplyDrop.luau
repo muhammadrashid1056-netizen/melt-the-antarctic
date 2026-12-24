@@ -24,7 +24,7 @@ local opener: Player? = nil
 
 -- A random spot on the ground just outside one of the four sides of the zone's field.
 local function pickSpot(zoneId: number, size: number): Vector3
-	local minBound, maxBound = ZoneService.GetFieldBounds(zoneId)
+	local minBound, maxBound = ZoneService.GetEventBounds(zoneId)
 	local offset = EventConfig.SupplyEdgeOffset
 	local side = random:NextInteger(1, 4)
 	local x = random:NextNumber(minBound.X, maxBound.X)

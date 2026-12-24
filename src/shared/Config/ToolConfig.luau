@@ -22,10 +22,14 @@ export type Tool = {
 	Feel: string, -- one short line for the shop. The shape on an ice structure is MeltConfig.Brushes
 	Heat: Heat?, -- grows stronger while held on one spot (Util/ToolHeat)
 	Lob: Lob?, -- throws a shot that lands a moment later
+	Shot: Shot?, -- fires a shot that flies on through the ice in an arc
 }
 
 export type Heat = { Seconds: number, HoldRadius: number, Low: number, High: number } -- damage x Low when cold, x High when hot
 export type Lob = { Speed: number, Height: number, Size: number } -- studs per second, studs of arc, studs across
+
+-- Leaves through the spot you aim at and falls more and more; the hole follows its way.
+export type Shot = { Speed: number, Gravity: number, Seconds: number, Size: number } -- studs per second (squared), longest flight, studs across
 
 local ToolConfig = {}
 
@@ -104,40 +108,41 @@ ToolConfig.Tools = {
 		SplashRadius = 9,
 		SplashFactor = 0.5,
 	},
-	-- Tier 5: bores through a line of blocks. Zone 4 tool. 1,664 x 1.25 = 2,080 HP/s on the target and 75% on every block
-	-- in the 14 studs behind it, in a line from the character.
+	-- Tier 5: its shot bores a tunnel and falls in an arc (Shot, MeltConfig.Brushes). Zone 4 tool. On blocks: 1,664 x 1.25 =
+	-- 2,080 HP/s on the target and 75% on every block in the 14 studs behind it, in a line from the character.
 	PlasmaDrill = {
 		Id = "PlasmaDrill",
 		DisplayName = "Plasma Drill",
 		Tier = 5,
 		Damage = 1664,
 		HitsPerSecond = 1.25,
-		Range = 18,
+		Range = 130, -- of the spot you aim at, so you can go on boring deep in a hole; the shot flies on
 		Price = 1200000, -- docs/balance/cavern.py
 		UnlockZone = 4,
 		Order = 5,
 		FlameColor = Color3.fromRGB(190, 90, 255),
 		BeamWidth = 1.2,
-		Feel = "One shot bores straight through.",
+		Feel = "Its shot bores through the ice and falls in an arc.",
+		Shot = { Speed = 120, Gravity = 62, Seconds = 1.9, Size = 2.6 },
 		PierceLength = 14,
 		PierceFactor = 0.75,
 	},
-	-- Tier 6: slow, huge blast. Zone 5 tool. One shot a second: 1,050 HP/s on the target and 60% on every block within
+	-- Tier 6: slow, huge blast. Zone 5 tool. One shot a second: 2,400 HP/s on the target and 60% on every block within
 	-- 16 studs of it.
 	LavaCannon = {
 		Id = "LavaCannon",
 		DisplayName = "Lava Cannon",
 		Tier = 6,
-		Damage = 1050,
+		Damage = 2400,
 		HitsPerSecond = 1,
-		Range = 22,
-		Price = 10000000000,
+		Range = 45,
+		Price = 250000000, -- docs/balance/glacier.py
 		UnlockZone = 5,
 		Order = 6,
 		FlameColor = Color3.fromRGB(255, 60, 20),
 		BeamWidth = 2.2,
 		Feel = "Blasts out a huge crater.",
-		Lob = { Speed = 42, Height = 5, Size = 1.6 },
+		Lob = { Speed = 55, Height = 9, Size = 2 },
 		SplashRadius = 16,
 		SplashFactor = 0.6,
 	},
@@ -161,7 +166,18 @@ end
 
 -- Seconds a lobbed shot is in the air. The server melts when it lands.
 function ToolConfig.GetFlightSeconds(lob: Lob, from: Vector3, to: Vector3): number
-	return math.clamp((to - from).Magnitude / lob.Speed, 0.2, 0.7)
+	return math.clamp((to - from).Magnitude / lob.Speed, 0.2, 0.9)
+end
+
+-- The start speed of a shot that goes through `to`, and where it is after some seconds. Server and clients use the same.
+function ToolConfig.GetShotVelocity(shot: Shot, from: Vector3, to: Vector3): Vector3
+	local way = to - from
+	local seconds = math.max(way.Magnitude, 1) / shot.Speed
+	return (if way.Magnitude < 0.1 then Vector3.zAxis else way.Unit) * shot.Speed + Vector3.new(0, shot.Gravity * seconds / 2, 0)
+end
+
+function ToolConfig.GetShotPlace(shot: Shot, from: Vector3, velocity: Vector3, seconds: number): Vector3
+	return from + velocity * seconds - Vector3.new(0, shot.Gravity * seconds * seconds / 2, 0)
 end
 
 function ToolConfig.GetDamage(toolId: string, level: number): number

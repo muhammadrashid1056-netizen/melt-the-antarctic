@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local LobEffects = require(script.Parent.LobEffects)
 local ToolFlame = require(script.Parent.ToolFlame)
 local ToolHitEffects = require(script.Parent.ToolHitEffects)
 
@@ -130,10 +131,12 @@ function ToolPoseController.Start()
 			if root and root:IsA("BasePart") and tool and type(toolId) == "string" then
 				local tip = tool:FindFirstChild("Tip", true)
 				local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
-				ToolHitEffects.Show(toolId, eye, if tip and tip:IsA("Attachment") then tip.WorldPosition else eye, target, ice, true)
+				ToolHitEffects.Show(player, toolId, eye, if tip and tip:IsA("Attachment") then tip.WorldPosition else eye, target, ice, true)
 			end
 		end
 	end)
+	local stopped = ReplicatedStorage.Remotes:WaitForChild("ShotStopped") :: UnreliableRemoteEvent
+	stopped.OnClientEvent:Connect(LobEffects.Stop)
 	Players.PlayerRemoving:Connect(function(player)
 		local pose = poses[player]
 		if pose then

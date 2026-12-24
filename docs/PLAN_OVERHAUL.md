@@ -226,7 +226,7 @@ Chosen by the owner: a geyser under the crystal, **launch then glide**, **aurora
    - The server starts the launch; the movement is predicted like `PitClimbSimulation`. Off the edge of the landing area you are set down safely. Reduced camera movement for players who switch it on.
    - Ends the closed way: replaces the Zone 5 wall (`FinaleConfig.Walls[5].Sealed`).
 2. **I5b. The view.** (built 2026-12-24, second round with the longer closed canyon and third round with the shorter, rising valley and new rock and snow the same day; waiting for the owner's approval of the look) The glacier's shape, aurora sky, snow plain, moved mountains round it; no ice to break yet. The owner approves the look here, from the top of the geyser. Only existing free models and terrain.
-3. **I5c. The ice to break.** Glacier field, HP and prices for about 15 to 20 minutes, a way to reach the high parts, rock core, falling pieces, 25/50/75% moments.
+3. **I5c. The ice to break.** (built 2026-12-24 as a stylized ice mountain with open ground all round it, on the owner's request; waiting for the owner's approval. Third round 2026-12-25: bigger, vivid, tools bore real holes, falls only bit by bit) Glacier field, HP and prices for about 15 to 20 minutes, a way to reach the high parts, rock core, falling pieces, 25/50/75% moments.
 4. **I5d. The big finale:** the heart opens, meltwater runs down through every zone to the sea, sunrise, result card.
 
 Risks: the view from 200 studs up shows the edges of the map and the most scenery at once (phone test after I5b); streaming must have the glacier loaded before the launch; ice cells (the cavern has about 5,800) limit how big the breakable part can be, so the outer mass is scenery.

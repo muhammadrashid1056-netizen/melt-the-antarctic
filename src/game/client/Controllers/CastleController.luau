@@ -1,14 +1,16 @@
 --!strict
--- CastleController: the ice palace of Zone 2 on this client. The server owns its pieces (CastleShell) and says when one
+-- CastleController: the ice palace of Zone 2 on this client, and the falling peaks of Zone 5. The server owns the pieces (CastleShell, MountainShell) and says when one
 -- breaks (remote ShellBroke); here a copy of it cracks apart, or falls down whole and shatters on the ground. Also the
 -- glowing heart in the hall, which stands until the finale, and the lights in the belfries.
--- Low Performance: fewer pieces and shards, no lights, no shadows.
+-- Low Performance: fewer pieces and shards, no lights, no shadows. In Zone 5 also no reflection of the ice mountain, no frost
+-- layer on it and the cliffs around it, and no light from its stream.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
+local MountainConfig = require(ReplicatedStorage.Shared.Config.MountainConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local CameraController = require(script.Parent.CameraController)
 local IceBreakController = require(script.Parent.IceBreakController)
@@ -26,7 +28,7 @@ local MAX_FALLING_LOW = 6
 local SHAKE_RANGE = 90
 local HEAVY = 14 -- studs tall: pieces from this size on break loose and land with a deep crash
 
-type Falling = { Parts: { BasePart }, Speed: number, Axis: Vector3, Spin: number, Height: number }
+type Falling = { Parts: { BasePart }, Speed: number, Axis: Vector3, Spin: number, Height: number, Ground: number, Push: Vector3 }
 
 local player = Players.LocalPlayer
 local random = Random.new()
@@ -54,37 +56,46 @@ end
 -- Shards all over a part's box.
 local function shatter(part: BasePart, bursts: number, shards: number)
 	for _ = 1, bursts do
-		local spot = part.CFrame * (Vector3.new(random:NextNumber(-0.4, 0.4), random:NextNumber(-0.4, 0.4), random:NextNumber(-0.4, 0.4)) * part.Size)
+		local spot = part.ExtentsCFrame * (Vector3.new(random:NextNumber(-0.4, 0.4), random:NextNumber(-0.4, 0.4), random:NextNumber(-0.4, 0.4)) * part.ExtentsSize)
 		IceBreakController.Shatter(spot, shards)
 	end
 end
 
-local function onBroke(parts: { BasePart }, fell: boolean)
+-- The peaks of the mountain send where the ground is and its middle; the palace stands at its field's corner.
+local function onBroke(parts: { BasePart }, fell: boolean, groundY: number?, center: Vector3?)
+	local ground = groundY or corner.Y
+	local range = if center then MountainConfig.EffectRange else EFFECT_RANGE
 	local camera = workspace.CurrentCamera.CFrame.Position
 	local low = isLow()
 	local copies: { BasePart } = {}
 	local foot = math.huge
 	for _, part in parts do
 		-- A part that has not streamed in arrives as nil.
-		if typeof(part) == "Instance" and (part.Position - camera).Magnitude < EFFECT_RANGE then
+		if typeof(part) == "Instance" and (part.ExtentsCFrame.Position - camera).Magnitude < range then
 			table.insert(copies, part)
-			foot = math.min(foot, part.Position.Y - part.ExtentsSize.Y / 2)
+			foot = math.min(foot, part.ExtentsCFrame.Position.Y - part.ExtentsSize.Y / 2)
 		end
 	end
 	local main = copies[1]
 	if not main then
 		return
 	end
-	MeltEffectsController.Crack(main.Position)
+	local place = main.ExtentsCFrame.Position -- not Position: a cut piece keeps that of its whole peak
+	MeltEffectsController.Crack(place)
 	-- A piece on the ground that was cut through bursts where it stands. Everything higher up comes down.
-	if not fell and foot < corner.Y + 12 or #falling >= (if low then MAX_FALLING_LOW else MAX_FALLING) then
-		SoundController.Play("Shatter", main.Position)
+	if not fell and foot < ground + 12 or #falling >= (if low then MAX_FALLING_LOW else MAX_FALLING) then
+		SoundController.Play("Shatter", place)
 		for _, part in copies do
 			shatter(part, if low then 1 else 3, if low then 1 else 4)
 		end
 		return
 	end
-	local group: Falling = { Parts = {}, Speed = 0, Axis = random:NextUnitVector(), Spin = random:NextNumber(0.15, 0.5), Height = main.Size.Y }
+	local group: Falling = { Parts = {}, Speed = 0, Axis = random:NextUnitVector(), Spin = random:NextNumber(0.15, 0.5), Height = main.Size.Y, Ground = ground, Push = Vector3.zero }
+	if center then
+		local out = (place - center) * Vector3.new(1, 0, 1)
+		group.Push = (if out.Magnitude > 4 then out.Unit else group.Axis * Vector3.new(1, 0, 1)) * MountainConfig.Push
+		group.Spin *= 0.6
+	end
 	for _, part in copies do
 		local copy = part:Clone()
 		copy:ClearAllChildren()
@@ -97,9 +108,9 @@ local function onBroke(parts: { BasePart }, fell: boolean)
 	end
 	table.insert(falling, group)
 	if group.Height >= HEAVY then
-		SoundController.Play("Snap", main.Position)
+		SoundController.Play("Snap", place)
 	else
-		SoundController.Play("BlockBreak", main.Position)
+		SoundController.Play("BlockBreak", place)
 	end
 end
 
@@ -108,21 +119,22 @@ local function step(dt: number)
 		local group = falling[index]
 		group.Speed += GRAVITY * dt
 		local main = group.Parts[1]
-		local turn = CFrame.new(main.Position) * CFrame.fromAxisAngle(group.Axis, group.Spin * dt) * CFrame.new(-main.Position)
+		local place = main.ExtentsCFrame.Position
+		local turn = CFrame.new(place) * CFrame.fromAxisAngle(group.Axis, group.Spin * dt) * CFrame.new(-place)
 		local places = {}
 		for _, part in group.Parts do
-			table.insert(places, CFrame.new(0, -group.Speed * dt, 0) * turn * part.CFrame)
+			table.insert(places, CFrame.new(group.Push.X * dt, -group.Speed * dt, group.Push.Z * dt) * turn * part.CFrame)
 		end
 		workspace:BulkMoveTo(group.Parts, places, Enum.BulkMoveMode.FireCFrameChanged)
-		if main.Position.Y < corner.Y + group.Height * 0.4 + 2 then
+		if place.Y < group.Ground + group.Height * 0.4 + 2 then
 			local low = isLow()
-			shatter(main, if low then 1 else 4, if low then 2 else 5)
-			SoundController.Play("Shatter", main.Position)
+			shatter(main, if low then 1 elseif group.Height > 30 then 8 else 4, if low then 2 else 5)
+			SoundController.Play("Shatter", place)
 			if group.Height >= HEAVY then
-				SoundController.Play("Crash", main.Position)
+				SoundController.Play("Crash", place)
 			end
-			MeltEffectsController.Burst(Vector3.new(main.Position.X, corner.Y + 2, main.Position.Z))
-			if (workspace.CurrentCamera.CFrame.Position - main.Position).Magnitude < SHAKE_RANGE then
+			MeltEffectsController.Burst(Vector3.new(place.X, group.Ground + 2, place.Z))
+			if (workspace.CurrentCamera.CFrame.Position - place).Magnitude < SHAKE_RANGE then
 				CameraController.Shake(0.35, 0.3)
 			end
 			for _, part in group.Parts do
@@ -226,12 +238,52 @@ local function watch(zoneFolder: Instance)
 	end
 end
 
+-- The glacier in Low Performance mode. LocalTransparencyModifier and light brightness: the server decides what is still there.
+local function setGlacierQuality(low: boolean)
+	local zone = workspace:FindFirstChild("Zones") and workspace.Zones:FindFirstChild(`Zone{MountainConfig.ZoneId}`)
+	local mountain = zone and zone:FindFirstChild("Mountain")
+	for _, part in if mountain then mountain:GetChildren() else {} do
+		if part:IsA("BasePart") then
+			if part.Name == "Mirror" or part.Name == "Frost" then
+				part.LocalTransparencyModifier = if low then 1 else 0
+			end
+			local light = part:FindFirstChildOfClass("PointLight")
+			if light then
+				light.Brightness = if low then 0 else light:GetAttribute("Bright") or 0
+			end
+		end
+	end
+	local scenery = workspace:FindFirstChild("Scenery")
+	for _, name in { "GlacierCanyon", "Glacier" } do
+		local cliffs = scenery and scenery:FindFirstChild(name)
+		for _, part in if cliffs then cliffs:GetDescendants() else {} do
+			if part:IsA("BasePart") and string.find(part.Name, "Frost$") then
+				part.LocalTransparencyModifier = if low then 1 else 0
+			end
+		end
+	end
+end
+
+local function watchGlacier()
+	local shown = false -- how it was last set
+	while true do
+		task.wait(1)
+		local near = workspace.CurrentCamera.CFrame.Position.Z > MountainConfig.Foot.Z - MountainConfig.ShowRange
+		-- Set again now and then while low: the cliffs stream in piece by piece.
+		if near and (isLow() or shown) then
+			shown = isLow()
+			setGlacierQuality(shown)
+		end
+	end
+end
+
 function CastleController.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "CastleEffects"
 	folder.Parent = workspace
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShellBroke") :: RemoteEvent
 	remote.OnClientEvent:Connect(onBroke)
+	task.spawn(watchGlacier)
 	task.spawn(function()
 		watch(workspace:WaitForChild("Zones"):WaitForChild(`Zone{CastleConfig.ZoneId}`))
 	end)

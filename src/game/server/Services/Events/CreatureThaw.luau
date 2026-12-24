@@ -145,7 +145,7 @@ function CreatureThaw.Start(ctx: EventTypes.Context)
 	local hp = strongest * EventConfig.CreatureHitSeconds
 	total = math.min(EventConfig.CreatureBaseCount + #players, EventConfig.CreatureMaxCount)
 
-	local minB, maxB = ZoneService.GetFieldBounds(ctx.ZoneId)
+	local minB, maxB = ZoneService.GetEventBounds(ctx.ZoneId)
 	local centre = Vector3.new((minB.X + maxB.X) / 2, 0, (minB.Z + maxB.Z) / 2)
 	local halfX = (maxB.X - minB.X) / 2
 	local halfZ = (maxB.Z - minB.Z) / 2

@@ -197,7 +197,7 @@ function HudController.Start()
 		local finishing = zoneFolder ~= nil and zoneFolder:GetAttribute("FinaleAt") ~= nil
 		local state = if thawed then "thawed!" elseif finishing then "thawing..." else `{Format.Percent(value)} melted`
 		local name = if zone then zone.Name else "Zone"
-		meltText.Text = if zone and zone.Open then name else `{name}  ·  {state}`
+		meltText.Text = if MeltConfig.Fields[currentZone] == nil and zone and zone.Open then name else `{name}  ·  {state}`
 		finaleMark.Visible = MeltConfig.Fields[currentZone] ~= nil and not thawed and not finishing
 		TweenService:Create(meltFill, BAR_TWEEN, { Size = UDim2.fromScale(math.clamp(value / 100, 0, 1), 1) }):Play()
 	end

@@ -214,7 +214,7 @@ function YetiAbduction.Start(ctx: EventTypes.Context)
 		then math.max(EventHelpers.MeltPerSecond(chosen), 1) * EventConfig.YetiSoloSeconds
 		else math.max(totalDps, 1) * EventConfig.YetiCageSeconds
 
-	local minB, maxB = ZoneService.GetFieldBounds(ctx.ZoneId)
+	local minB, maxB = ZoneService.GetEventBounds(ctx.ZoneId)
 	local origin = ZoneConfig.Get(ctx.ZoneId).Origin
 	local lair = ZoneService.KeepOpen(ctx.ZoneId, Vector3.new(origin.X, 0, maxB.Z + EventConfig.YetiLairOffset))
 

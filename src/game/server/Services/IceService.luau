@@ -47,6 +47,7 @@ local lastHitAt: { [Player]: number } = {}
 local lastShownAt: { [Player]: number } = {}
 local heats: { [Player]: ToolHeat.State } = {} -- of tools that get hotter on one spot
 local meltShown: UnreliableRemoteEvent
+local shotStopped: UnreliableRemoteEvent
 local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
 local zoneMeltedCallbacks: { (number) -> () } = {}
 local fieldMeltedCallbacks: { (Player, FieldMelt) -> () } = {}
@@ -324,6 +325,34 @@ local function whenItLands(player: Player, tool: ToolConfig.Tool, from: Vector3,
 	end)
 end
 
+-- A shot that flies through the ice in an arc (ToolConfig.Shot): breaks what it passes, step by step, until its damage is
+-- used up, it reaches the ground or its time is over.
+local SHOT_STEP = 0.1 -- seconds
+local SHOT_EARLY = 4 -- studs before the spot aimed at, where the hole starts
+local function fly(player: Player, zoneId: number, field: MeltField.MeltField, shot: ToolConfig.Shot, eye: Vector3, point: Vector3, radius: number, damage: number)
+	local velocity = ToolConfig.GetShotVelocity(shot, eye, point)
+	local flown = math.max((point - eye).Magnitude - SHOT_EARLY, 0) / shot.Speed
+	if flown > 0 then
+		task.wait(flown)
+	end
+	local before = ToolConfig.GetShotPlace(shot, eye, velocity, flown)
+	local left = damage
+	local first = true -- aimed at a crag: the ice that holds it
+	while flown < shot.Seconds and before.Y > field.Low.Y and player.Parent do
+		flown += task.wait(SHOT_STEP)
+		local place = ToolConfig.GetShotPlace(shot, eye, velocity, flown)
+		local removed = field:Hit({ From = before, To = place, FromRadius = radius, ToRadius = radius }, left, not first)
+		first = false
+		breakIce(player, zoneId, field, removed)
+		left -= removed.Hp
+		before = place
+		if left < damage * 0.01 then
+			shotStopped:FireAllClients(player, place)
+			return
+		end
+	end
+end
+
 local function onMeltPoint(player: Player, target: unknown)
 	-- Never trust remote arguments. A NaN fails every comparison, so fieldAt rejects it.
 	if typeof(target) ~= "Vector3" then
@@ -366,6 +395,10 @@ local function onMeltPoint(player: Player, target: unknown)
 	local heat = heatUp(player, toolId, point, now)
 	local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
 	showMelt(player, point, true)
+	if tool.Shot then
+		task.spawn(fly, player, zoneId, field, tool.Shot, eye, point, brush.Radius, damage * brush.Power * heat)
+		return
+	end
 	whenItLands(player, tool, eye, point, function()
 		breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, eye, point), damage * brush.Power * heat))
 	end)
@@ -529,6 +562,7 @@ end
 function IceService.Start()
 	Remotes.Event("MeltBlock").OnServerEvent:Connect(onMeltBlock)
 	meltShown = Remotes.Unreliable("MeltShown")
+	shotStopped = Remotes.Unreliable("ShotStopped") -- (player, where): a shot got stuck in the ice, for effects
 	Remotes.Event("MeltPoint").OnServerEvent:Connect(onMeltPoint)
 
 	task.spawn(settleLoop)

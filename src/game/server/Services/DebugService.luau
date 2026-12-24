@@ -102,12 +102,12 @@ handlers.AlmostMelt = function(player, _arg)
 		local target = FinaleConfig.StartAt - 0.04
 		while keep > field.Low.X and field:GetMelted() < target do
 			keep -= 4
-			field:RemoveShare(Vector3.new(keep + 2, field.Low.Y, (field.Low.Z + field.High.Z) / 2), 200, function(spot: Vector3): boolean
+			field:RemoveShare(Vector3.new(keep + 2, field.Low.Y, (field.Low.Z + field.High.Z) / 2), 460, function(spot: Vector3): boolean
 				return spot.X > keep
 			end)
 		end
 		ZoneService.PublishField(zoneId)
-		teleportTo(player, if ZoneConfig.Get(zoneId).Underground then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(field.Low.X + 16, 6, field.Low.Z - 6))
+		teleportTo(player, if ZoneConfig.Get(zoneId).Underground then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(field.Low.X + 16, field.Low.Y + 6, field.Low.Z - 6))
 		return `{math.floor(field:GetMelted() * 100)}% destroyed: the finale starts at {math.floor(FinaleConfig.StartAt * 100)}%`
 	end
 	local ice = ZoneService.GetIceFolder(zoneId)
@@ -132,6 +132,22 @@ handlers.AlmostMelt = function(player, _arg)
 	zoneFolder:SetAttribute("BlocksLeft", 1)
 	teleportTo(player, keep.Position + Vector3.new(0, 6, -8))
 	return "One block left: melt it to finish the zone"
+end
+
+-- Takes the lowest 20 studs out from under an ice structure, to see it come down. "Stumps": leaves a few standing, "Front": only the front half.
+handlers.CutBase = function(player, arg)
+	local field = ZoneService.GetField(nearestZone(player))
+	if not field then
+		return "No ice structure here"
+	end
+	local low, high = field.Low, field.High
+	field:RemoveShare(Vector3.new((low.X + high.X) / 2, low.Y, (low.Z + high.Z) / 2), 460, function(spot: Vector3): boolean
+		if spot.Y > low.Y + 20 or (arg == "Front" and spot.Z > (low.Z + high.Z) / 2) then
+			return false
+		end
+		return arg ~= "Stumps" or spot.X % 60 > 12 or spot.Z % 60 > 12
+	end)
+	return "The foot is gone"
 end
 
 handlers.Refreeze = function(player, _arg)

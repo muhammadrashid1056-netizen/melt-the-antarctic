@@ -50,7 +50,7 @@ end
 
 -- Spot `index` of `count`: one per side of the field in turn, at a random place along that side.
 local function crystalSpot(zoneId: number, index: number, random: Random): Vector3
-	local minB, maxB = ZoneService.GetFieldBounds(zoneId)
+	local minB, maxB = ZoneService.GetEventBounds(zoneId)
 	local offset = EventConfig.AuroraCrystalEdgeOffset
 	local side = (index - 1) % 4 + 1
 	local x = random:NextNumber(minB.X + 6, maxB.X - 6)
