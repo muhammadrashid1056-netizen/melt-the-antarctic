@@ -300,7 +300,8 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 			resultRemote:FireClient(player, zoneId, took, share / math.max(total, 0.0001), helpers)
 		end
 	end
-	local nextZone = ZoneConfig.Zones[zoneId + 1]
+	local wall = FinaleConfig.Walls[zoneId + 1]
+	local nextZone = if wall and wall.Sealed then nil else ZoneConfig.Zones[zoneId + 1]
 	task.wait(FinaleConfig.BannerWait) -- the surge runs over the beach: keep the view free
 	announceRemote:FireAllClients(if nextZone then `{zone.Name} is thawed! The way to {nextZone.Name} is open.` else `{zone.Name} is thawed!`, 5, "Celebrate")
 	local creatures = EventConfig.CreatureZones[zoneId]

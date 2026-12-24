@@ -15,12 +15,19 @@ local CELL = MeltConfig.Cell
 local LOOK = MeltConfig.Fields[1].Look
 local DRAWS_PER_SECOND = 20
 local barriers: { [number]: Part } = {}
+local grounds: { [number]: any } = {} -- the map's own terrain where a wall stands: it stays when the wall goes
 local versions: { [number]: number } = {} -- a new open or close stops an older melt
 
 -- Draws the wall; `melted` 0 is whole, 1 gone. It goes from the middle outwards.
 local function draw(zoneId: number, melted: number)
 	local wall = FinaleConfig.Walls[zoneId]
 	local countX, countY, countZ = wall.Size.X // CELL, wall.Size.Y // CELL, wall.Size.Z // CELL
+	local region = Region3.new(wall.Corner, wall.Corner + wall.Size)
+	local ground = grounds[zoneId]
+	if not ground then
+		ground = workspace.Terrain:ReadVoxelChannels(region, CELL, { "SolidMaterialIndex", "SolidOccupancy" })
+		grounds[zoneId] = ground
+	end
 	local materials, fills = {}, {}
 	for x = 1, countX do
 		local side = math.abs((x - 0.5) / countX * 2 - 1)
@@ -34,12 +41,18 @@ local function draw(zoneId: number, melted: number)
 				if fill < 0.1 then
 					fill = 0
 				end
+				local own = ground.SolidOccupancy[x][y][z]
+				if own > 0 and own >= fill then
+					fills[x][y][z] = own
+					materials[x][y][z] = ground.SolidMaterialIndex[x][y][z]
+					continue
+				end
 				fills[x][y][z] = fill
 				materials[x][y][z] = if fill > 0 then MeltConfig.GetSlot(LOOK, math.clamp(math.floor(y / countY * #LOOK.Bands) + 1, 1, #LOOK.Bands), math.floor((1 - left) * (MeltConfig.CrackSteps - 0.01))) else 0
 			end
 		end
 	end
-	workspace.Terrain:WriteVoxelChannels(Region3.new(wall.Corner, wall.Corner + wall.Size), CELL, { SolidMaterialIndex = materials, SolidOccupancy = fills } :: any)
+	workspace.Terrain:WriteVoxelChannels(region, CELL, { SolidMaterialIndex = materials, SolidOccupancy = fills } :: any)
 end
 
 function IceWall.Close(zoneId: number)
@@ -48,7 +61,9 @@ function IceWall.Close(zoneId: number)
 		return
 	end
 	versions[zoneId] = (versions[zoneId] or 0) + 1
-	draw(zoneId, 0)
+	if not wall.Sealed then
+		draw(zoneId, 0)
+	end
 
 	local barrier = Instance.new("Part")
 	barrier.Name = "IceWall"
@@ -59,9 +74,15 @@ function IceWall.Close(zoneId: number)
 	barrier.Size = Vector3.new(700, 80, 4)
 	barrier.Position = wall.Corner + Vector3.new(wall.Size.X / 2, 40, wall.Size.Z / 2)
 
+	barrier.Parent = ZoneService.GetZoneFolder(zoneId) or workspace
+	barriers[zoneId] = barrier
+	if wall.Sealed then
+		return -- the cliffs are the wall: no sign
+	end
+
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "SignPoint"
-	anchor.Position = Vector3.new(0, -18, -8)
+	anchor.Position = Vector3.new(0, -18, -wall.Size.Z / 2 - 7)
 	anchor.Parent = barrier
 	local sign = Instance.new("BillboardGui")
 	sign.Name = "Sign"
@@ -87,15 +108,12 @@ function IceWall.Close(zoneId: number)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.2, 0)
 	corner.Parent = label
-
-	barrier.Parent = ZoneService.GetZoneFolder(zoneId) or workspace
-	barriers[zoneId] = barrier
 end
 
 -- Melts the wall away (at once if `instant`), then lets everyone through.
 function IceWall.Open(zoneId: number, instant: boolean)
 	local barrier = barriers[zoneId]
-	if not barrier then
+	if not barrier or FinaleConfig.Walls[zoneId].Sealed then
 		return
 	end
 	barriers[zoneId] = nil

@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.39 · 2026-12-24 · Milestone 8b: huge ice spikes, Zone 4 closed off for now
+- **Changed:** the five ice spikes at the lake are taller, and their feet are so wide that each runs into the next.
+- **Changed:** the way from the lake to Zone 4 is closed for now: the ice cliffs run on without a gap. Thawing the lake does not open Zone 4, and the banner no longer says so.
+
 ## 0.8.38 · 2026-12-24 · Milestone 8b: the ice lake (I4)
 - **Added:** Zone 3 is one big frozen lake you mine down and destroy, 30 studs deep: dark clear ice with white cracks, frosted ridges, and turquoise where you cut into it.
 - **Added:** ice walls about as high as the trees stand around the lake, with a small gap to walk in through. Five huge ice spikes, thick at the wall and sharp at the tip, curve in over the lake.

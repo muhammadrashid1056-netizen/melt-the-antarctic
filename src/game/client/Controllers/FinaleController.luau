@@ -315,7 +315,7 @@ local function steamWall(zoneId: number)
 		local reach = math.min((os.clock() - started) / wall.OpenSeconds * 1.6, 1) * wall.Size.X / 2
 		for _ = 1, 3 do
 			local x = wall.Corner.X + wall.Size.X / 2 + (math.random() * 2 - 1) * reach
-			MeltEffectsController.Burst(Vector3.new(x, 2 + math.random() * 8, wall.Corner.Z + 1))
+			MeltEffectsController.Burst(Vector3.new(x, 2 + math.random() * wall.Height * 0.55, wall.Corner.Z + 1))
 		end
 		task.wait(0.1)
 	end

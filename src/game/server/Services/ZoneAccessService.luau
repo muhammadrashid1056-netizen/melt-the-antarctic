@@ -156,7 +156,8 @@ end
 
 -- A zone was finished: everyone here may go on to the next one.
 function ZoneAccessService.OnZoneThawed(zoneId: number)
-	if FinaleConfig.Walls[zoneId + 1] then
+	local wall = FinaleConfig.Walls[zoneId + 1]
+	if wall and not wall.Sealed then
 		for _, player in Players:GetPlayers() do
 			grant(player, zoneId + 1)
 		end
@@ -210,8 +211,8 @@ function ZoneAccessService.Start()
 		-- An old save has no HighestZone yet (the template fills it in), or holds a bad value.
 		data.HighestZone = math.clamp(math.floor(data.HighestZone or 1), 1, #ZoneConfig.Zones)
 		player:SetAttribute("HighestZone", data.HighestZone)
-		for zoneId in FinaleConfig.Walls do
-			if ZoneService.IsThawed(zoneId - 1) then
+		for zoneId, wall in FinaleConfig.Walls do
+			if not wall.Sealed and ZoneService.IsThawed(zoneId - 1) then
 				grant(player, zoneId)
 			end
 		end
