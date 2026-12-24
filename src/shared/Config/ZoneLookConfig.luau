@@ -90,11 +90,11 @@ ZoneLookConfig.Looks = {
 	-- Frozen Forest: enchanted dusk. The sun is almost gone, the sky turns from blue to rose, and the castle lights the snow.
 	[2] = {
 		Sky = "Clear",
-		ClockTime = 17.62,
-		Brightness = 2,
-		Exposure = 0.2,
-		Ambient = Color3.fromRGB(128, 142, 184),
-		OutdoorAmbient = Color3.fromRGB(138, 156, 200),
+		ClockTime = 17.85,
+		Brightness = 1.6,
+		Exposure = 0.05,
+		Ambient = Color3.fromRGB(98, 112, 160),
+		OutdoorAmbient = Color3.fromRGB(104, 122, 174),
 		ColorShiftTop = Color3.fromRGB(255, 190, 196),
 		ColorShiftBottom = Color3.fromRGB(100, 165, 235),
 		ShadowSoftness = 0.45,
@@ -207,6 +207,14 @@ ZoneLookConfig.ThawedLooks = {
 		SunRaysIntensity = 0.16,
 	},
 } :: { [number]: { [string]: any } }
+
+-- Where each zone's look begins, in studs along Z: at the wall or gate in front of it.
+ZoneLookConfig.StartsAt = { 0, 172, 508, 716 }
+
+-- Soft snowfall around the camera while a zone is still frozen (SnowController): flakes per second.
+ZoneLookConfig.Snowfall = { [2] = 70 } :: { [number]: number }
+ZoneLookConfig.SnowfallBox = Vector3.new(90, 1, 90) -- studs, centred ahead of the camera
+ZoneLookConfig.SnowfallHeight = 26 -- studs above the camera
 
 -- Event looks: only what changes. The key is the EventConfig event id. They apply to players in the event's zone.
 ZoneLookConfig.EventLooks = {

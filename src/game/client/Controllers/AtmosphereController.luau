@@ -1,5 +1,5 @@
 --!strict
--- AtmosphereController: blends the sky and lighting to the look of the zone the player is nearest to
+-- AtmosphereController: blends the sky and lighting to the look of the zone the player is in
 -- (ZoneLookConfig), and keeps the game smooth on weak phones.
 --
 -- The look is the zone's look (ZoneLookConfig.Looks) with the running event's look laid over it (EventLooks), when
@@ -19,7 +19,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ZoneLookConfig = require(ReplicatedStorage.Shared.Config.ZoneLookConfig)
 local EventEffectsController = require(script.Parent:WaitForChild("EventEffectsController"))
 
@@ -108,6 +107,7 @@ local function preloadSkies()
 end
 
 local function applyLook(zoneId: number, instant: boolean)
+	player:SetAttribute("LookZone", zoneId) -- for SnowController; only on this client
 	local look = ZoneLookConfig.Resolve(zoneId, currentEvent, isThawed(zoneId))
 	local atmosphere = findOrCreate("Atmosphere", "Atmosphere") :: Atmosphere
 	local bloom = findOrCreate("BloomEffect", "Bloom") :: BloomEffect
@@ -179,20 +179,19 @@ local function applyPerformanceMode()
 	end
 end
 
-local function nearestZone(): number
+local function zoneHere(): number
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then
 		return if currentZone == 0 then 1 else currentZone
 	end
-	local best, bestDistance = 1, math.huge
-	for zoneId, zone in ZoneConfig.Zones do
-		local distance = (Vector3.new(zone.Origin.X, 0, zone.Origin.Z) - Vector3.new(root.Position.X, 0, root.Position.Z)).Magnitude
-		if distance < bestDistance then
-			best, bestDistance = zoneId, distance
+	local here = 1
+	for zoneId, start in ZoneLookConfig.StartsAt do
+		if root.Position.Z >= start then
+			here = zoneId
 		end
 	end
-	return best
+	return here
 end
 
 -- Averages the frame rate for a few seconds after the game loads and turns Low Performance on if it is poor.
@@ -224,7 +223,7 @@ local function measureFrameRate(warmup: boolean)
 	end
 end
 
--- The event whose look applies here: running, in the zone the player is nearest to, and it has a look.
+-- The event whose look applies here: running, in the zone the player is in, and it has a look.
 local function eventForHere(): string?
 	local state = eventState
 	if not state or state:GetAttribute("Active") ~= true then
@@ -277,7 +276,7 @@ function AtmosphereController.Start()
 
 	task.spawn(function()
 		while true do
-			local zoneId = nearestZone()
+			local zoneId = zoneHere()
 			if zoneId ~= currentZone then
 				currentZone = zoneId
 				currentEvent = eventForHere()

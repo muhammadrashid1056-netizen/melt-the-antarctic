@@ -23,8 +23,6 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Glacier 2022 Material | DesignWithMarko | 14358071611 |
 | Cracked Ice Material | seG1as | 15231691279 |
 | Overcast Clouds (Realistic Cloudy Skybox) | Kasuraa3 | 111906627292355 |
-| Snow Trees | chrxs_dev | 8383619680 |
-| Fern Bush | cube3D | 133692777370066 |
 | Glowing Mushrooms | lilpotatoe2 | 11102979945 |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

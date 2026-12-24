@@ -37,9 +37,10 @@ local function build(config: MeltConfig.Field)
 		_start = buffer.create(cells * 4), -- how full each cell is at first (0 to 1)
 		_left = buffer.create(cells * 4), -- what is left of that; the cell looks whole until it is gone
 		_band = buffer.create(cells), -- colour band
+		_tough = buffer.create(cells * 4), -- HP of the cell compared with the others
 		_support = buffer.create(cells), -- the support cost each cell starts with
 		_cells = {} :: { number }, -- all cells that start with ice
-		_fills = 0, -- all starting fills together
+		_fills = 0, -- all starting fills together, tough ones counted for more
 		_hpPerFill = 0,
 		_broken = {} :: { number }, -- not told to the clients yet
 		_fallen = {} :: { number },
@@ -174,6 +175,8 @@ function MeltField.new(config: MeltConfig.Field): MeltField
 					local index = cellAt(config, x, y, z)
 					buffer.writef32(self._start, index * 4, fill)
 					local band = shape.GetBand(Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL)
+					local tough = if shape.GetToughness then shape.GetToughness(Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL) else 1
+					buffer.writef32(self._tough, index * 4, tough)
 					buffer.writeu8(self._band, index, math.clamp(math.floor(band * bands), 0, bands - 1) + 1)
 				end
 			end
@@ -189,7 +192,7 @@ function MeltField.new(config: MeltConfig.Field): MeltField
 				buffer.writef32(self._start, index * 4, 0)
 			else
 				table.insert(self._cells, index)
-				self._fills += fill
+				self._fills += fill * buffer.readf32(self._tough, index * 4)
 			end
 		end
 	end
@@ -266,11 +269,17 @@ function MeltField.TakeBreaks(self: MeltField, zoneId: number): { buffer }
 	return messages
 end
 
+-- What a cell's ice is worth: HP for a full one.
+local function hpPerFill(self: MeltField, index: number): number
+	return self._hpPerFill * buffer.readf32(self._tough, index * 4)
+end
+
 -- Takes up to `hp` from a cell and returns what really went.
 local function take(self: MeltField, index: number, hp: number, fallen: boolean): number
 	local before = buffer.readf32(self._left, index * 4)
 	local start = buffer.readf32(self._start, index * 4)
-	local after = before - hp / self._hpPerFill
+	local perFill = hpPerFill(self, index)
+	local after = before - hp / perFill
 	if after < start * 0.04 then
 		after = 0
 		self.CellsLeft -= 1
@@ -281,7 +290,7 @@ local function take(self: MeltField, index: number, hp: number, fallen: boolean)
 	if after == 0 or crackOf(after / start) ~= crackOf(before / start) then
 		markDirty(self, index)
 	end
-	local gone = (before - after) * self._hpPerFill
+	local gone = (before - after) * perFill
 	self.HpLeft = if self.CellsLeft <= 0 then 0 else math.max(self.HpLeft - gone, 0)
 	return gone
 end
@@ -352,9 +361,10 @@ function MeltField.Settle(self: MeltField): { Removed }
 	self.Unsettled = false
 	local costs = buffer.create(buffer.len(self._support))
 	findSupport(self, costs)
+	local slack = self.Config.SupportSlack or MeltConfig.SupportSlack
 	local groups: { [number]: { Hp: number, Sum: Vector3 } } = {}
 	for _, index in self._cells do
-		if buffer.readf32(self._left, index * 4) > 0 and buffer.readu8(costs, index) > buffer.readu8(self._support, index) + MeltConfig.SupportSlack then
+		if buffer.readf32(self._left, index * 4) > 0 and buffer.readu8(costs, index) > buffer.readu8(self._support, index) + slack then
 			local gone = take(self, index, math.huge, true)
 			local place = middleOf(self, index)
 			local key = place.X // 20
@@ -390,7 +400,7 @@ function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number,
 					local answer = test(place)
 					local share = if type(answer) == "number" then answer elseif answer then 1 else 0
 					if share > 0 then
-						local gone = take(self, index, buffer.readf32(self._start, index * 4) * share * self._hpPerFill, false)
+						local gone = take(self, index, buffer.readf32(self._start, index * 4) * share * hpPerFill(self, index), false)
 						tally.Hp += gone
 						tally.Sum += place * gone
 					end
@@ -452,7 +462,7 @@ function MeltField.DrainColumn(self: MeltField, index: number, share: number): n
 	for y = 0, config.CellsY - 1 do
 		local at = cellAt(config, x, y, z)
 		if buffer.readf32(self._left, at * 4) > 0 then
-			gone += take(self, at, buffer.readf32(self._start, at * 4) * share * self._hpPerFill, true)
+			gone += take(self, at, buffer.readf32(self._start, at * 4) * share * hpPerFill(self, at), true)
 		end
 	end
 	return gone

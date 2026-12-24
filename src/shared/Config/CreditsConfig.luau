@@ -26,8 +26,6 @@ CreditsConfig.Credits = {
 	{ Asset = "Glacier 2022 Material", Creator = "DesignWithMarko", AssetId = 14358071611 },
 	{ Asset = "Cracked Ice Material", Creator = "seG1as", AssetId = 15231691279 },
 	{ Asset = "Overcast Clouds (Realistic Cloudy Skybox)", Creator = "Kasuraa3", AssetId = 111906627292355 },
-	{ Asset = "Snow Trees", Creator = "chrxs_dev", AssetId = 8383619680 },
-	{ Asset = "Fern Bush", Creator = "cube3D", AssetId = 133692777370066 },
 	{ Asset = "Glowing Mushrooms", Creator = "lilpotatoe2", AssetId = 11102979945 },
 } :: { Credit }
 

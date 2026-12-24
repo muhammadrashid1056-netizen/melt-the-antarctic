@@ -115,8 +115,8 @@ EggOdds.EggOfZone = { [1] = "FrozenEgg", [2] = "ForestEgg", [3] = "LakeEgg", [4]
 EggOdds.StationPositions = {
 	[1] = Vector3.new(-45, 0, 5),
 	[2] = Vector3.new(-45, 0, 230),
-	[3] = Vector3.new(-45, 0, 450),
-	[4] = Vector3.new(-45, 0, 650),
+	[3] = Vector3.new(-45, 0, 546),
+	[4] = Vector3.new(-45, 0, 746),
 } :: { [number]: Vector3 }
 
 function EggOdds.Get(eggId: string): Egg?

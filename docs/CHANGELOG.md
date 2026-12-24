@@ -6,6 +6,14 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.33 · 2026-12-24 · Milestone 8b: a bigger, carved castle and a cartoony forest
+- **Changed:** the ice castle is about one and a half times as tall (158 studs) and wider, with flat, sharp faces like carved ice. It stands on a slab of ice with a ramp, and has slanted supports, battlements and gold ledges.
+- **Changed:** the castle's lower ice is much tougher and holds up more, so cutting at its feet no longer brings it down quickly. 55,000 HP (was 40,000) and more shards.
+- **Changed:** Zone 2 is bigger. Zones 3 and 4 moved back by 96 studs to make room.
+- **Changed:** new chunky, snow-capped trees and bushes instead of the realistic spruces and ferns.
+- **Changed:** a darker dusk in Zone 2, so the castle's glow stands out. Each zone's light now starts at the wall in front of it.
+- **Added:** soft snowfall in Zone 2 until it is thawed.
+
 ## 0.8.32 · 2026-12-24 · Milestone 8b: the ice castle in the forest (I3)
 - **Added:** Zone 2 is one big glowing ice castle you break: ten towers and a tall spire, an outer wall with a gate, and a keep with glowing crystals in its hall. Warm windows, gold trims, banners and flags fall and shatter when the ice behind them goes.
 - **Changed:** the forest is new. Cliffs with frozen waterfalls surround it, then spruces of 50 to 90 studs, ferns, rocks and glowing mushrooms. A stone path leads to the castle in a snowy clearing with drifting lights.

@@ -14,6 +14,7 @@ export type Field = {
 	Shape: string, -- in IceShapes (server)
 	Look: Look,
 	Icicles: Icicles?,
+	SupportSlack: number?, -- instead of MeltConfig.SupportSlack: higher holds longer
 	Hp: number, -- of the whole structure for a solo player (parties: ZoneConfig.PartyHpScale)
 	Shards: number, -- paid for the whole structure at Mining Yield 1
 	Blocks: number, -- the whole structure counts as this many blocks for stats, quests, eggs and the tutorial
@@ -92,18 +93,19 @@ MeltConfig.Fields = {
 		Shards = 1770,
 		Blocks = 600,
 	},
-	-- An ice castle in a clearing in the forest (CastleConfig). Polished pale walls, blue roofs, white trims.
+	-- An ice castle in a clearing in the forest (CastleConfig). Pale walls, blue roofs, white trims. The base
+	-- material also sets how terrain is cut: Concrete gives flat faces with sharp edges, like carved ice.
 	[2] = {
-		Corner = Vector3.new(-64, 0, 264),
-		CellsX = 32,
-		CellsY = 26,
-		CellsZ = 26,
+		Corner = Vector3.new(-88, 0, 272),
+		CellsX = 44,
+		CellsY = 40,
+		CellsZ = 36,
 		Shape = "Castle",
 		Look = {
 			Slot = 49, -- to 60
-			Base = Enum.Material.Glacier,
-			Variant = "CastleIce",
-			CrackedVariant = "FracturedIce",
+			Base = Enum.Material.Concrete,
+			Variant = "CarvedIce",
+			CrackedVariant = "CarvedIceCracked",
 			Bands = {
 				Color3.fromRGB(92, 142, 212),
 				Color3.fromRGB(92, 126, 236),
@@ -114,9 +116,10 @@ MeltConfig.Fields = {
 			},
 			Cracked = Color3.fromRGB(230, 246, 255),
 		},
-		Hp = 40000, -- docs/balance/castle.py
-		Shards = 1700,
-		Blocks = 450,
+		SupportSlack = 5,
+		Hp = 55000, -- docs/balance/castle.py
+		Shards = 2300,
+		Blocks = 600,
 	},
 } :: { [number]: Field }
 

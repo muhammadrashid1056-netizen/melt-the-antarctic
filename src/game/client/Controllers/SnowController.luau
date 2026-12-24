@@ -2,12 +2,14 @@
 -- SnowController: life in the snow around the camera, on this client only. Small glints twinkle where the sun catches the
 -- snow, and now and then the wind lifts a thin veil of powder off the surface. Both only appear on snow (terrain with
 -- the Snow material), so they disappear where it has melted. Low Performance: off.
+-- Zones in ZoneLookConfig.Snowfall also get soft falling snow, until they are thawed (less of it in Low Performance).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local ZoneLookConfig = require(ReplicatedStorage.Shared.Config.ZoneLookConfig)
 
 local SnowController = {}
 
@@ -49,7 +51,55 @@ local function findSnow(near: number, far: number): Vector3?
 	return if hit and hit.Material == Enum.Material.Snow then hit.Position else nil
 end
 
+-- Flakes fall from a flat box that stays above the camera. None under a roof.
+local function startSnowfall()
+	local box = Instance.new("Part")
+	box.Name = "Snowfall"
+	box.Size = ZoneLookConfig.SnowfallBox
+	box.Transparency = 1
+	box.Anchored = true
+	box.CanCollide = false
+	box.CanQuery = false
+	box.CanTouch = false
+	local flakes = Instance.new("ParticleEmitter")
+	flakes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	flakes.Color = ColorSequence.new(Color3.fromRGB(240, 248, 255))
+	flakes.LightEmission = 0.35
+	flakes.LightInfluence = 0.4
+	flakes.Shape = Enum.ParticleEmitterShape.Box
+	flakes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	flakes.EmissionDirection = Enum.NormalId.Bottom
+	flakes.Speed = NumberRange.new(4, 7)
+	flakes.SpreadAngle = Vector2.new(18, 18)
+	flakes.Acceleration = MeltConfig.Wind * 0.25
+	flakes.Lifetime = NumberRange.new(6, 8)
+	flakes.RotSpeed = NumberRange.new(-60, 60)
+	flakes.Size = NumberSequence.new(0.28, 0.2)
+	flakes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.15), NumberSequenceKeypoint.new(0.85, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	flakes.Enabled = false
+	flakes.Parent = box
+	box.Parent = workspace
+
+	local zones = workspace:WaitForChild("Zones")
+	while true do
+		local zoneId = player:GetAttribute("LookZone")
+		local rate = if type(zoneId) == "number" then ZoneLookConfig.Snowfall[zoneId] else nil
+		local zone = zones:FindFirstChild(`Zone{zoneId}`)
+		local wanted = rate ~= nil and not (zone and zone:GetAttribute("Thawed") == true)
+		if wanted then
+			local camera = workspace.CurrentCamera.CFrame
+			wanted = workspace:Raycast(camera.Position, Vector3.new(0, 60, 0), onTerrain) == nil
+			local ahead = Vector3.new(camera.LookVector.X, 0, camera.LookVector.Z) * 24
+			box.Position = camera.Position + ahead + Vector3.new(0, ZoneLookConfig.SnowfallHeight, 0)
+			flakes.Rate = (rate or 0) * (if player:GetAttribute("LowPerformance") == true then 0.35 else 1)
+		end
+		flakes.Enabled = wanted
+		task.wait(0.2)
+	end
+end
+
 function SnowController.Start()
+	task.spawn(startSnowfall)
 	local nextGlint = makePool("SnowGlint", function(emitter)
 		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		emitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 225, 255))

@@ -11,6 +11,7 @@ local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 export type Shape = {
 	IsSolid: (Vector3) -> boolean,
 	GetBand: (Vector3) -> number,
+	GetToughness: ((Vector3) -> number)?, -- HP per cell compared with the rest of the structure (1 if left out)
 }
 
 local IceShapes = {}
@@ -65,65 +66,104 @@ IceShapes.Wave = {
 	end,
 } :: Shape
 
--- Zone 2: an ice castle (CastleConfig). Four corner towers and a gate in the outer wall, a keep with a hall inside, and a tall
--- spire. Bands: 1 foundation, 2 and 3 roofs, 4 and 5 walls, 6 trims.
-local ROOF_LOW, ROOF_HIGH, WALL_LOW, WALL_HIGH, TRIM = 0.25, 0.42, 0.58, 0.75, 0.92
+-- Zone 2: an ice castle (CastleConfig) on a slab of ice: four corner towers and a gate in the outer wall, a keep with a hall
+-- inside, and a tall spire. Bands: 1 foundation, 2 and 3 roofs, 4 and 5 walls, 6 trims.
+local BASE, ROOF_LOW, ROOF_HIGH, WALL_LOW, WALL_HIGH, TRIM = 0.05, 0.25, 0.42, 0.58, 0.75, 0.92
 
--- A wall's battlements: teeth of one cell on every second cell.
 local function isTooth(along: number): boolean
-	return along // 4 % 2 == 0
+	return along // CastleConfig.Tooth % 2 == 0
 end
 
 -- The band at a spot of the castle, or nil where there is no ice.
 local function castleAt(at: Vector3): number?
 	local side = math.abs(at.X - CastleConfig.Middle)
 	local y, z = at.Y, at.Z
-	local wallBand = if y < 5 then 0.05 elseif y + math.noise(at.X / 15, z / 15) * 14 > 24 then WALL_HIGH else WALL_LOW
-	-- The hall and its door stay open, whatever stands above them.
+	local terrace = CastleConfig.Terrace
+	if y <= terrace.Height then
+		local corner = math.max(side - (terrace.Side - terrace.CutCorner), 0) + math.max(terrace.Front + terrace.CutCorner - z, z - (terrace.Back - terrace.CutCorner), 0)
+		if side <= terrace.Side and z >= terrace.Front and z <= terrace.Back and corner <= terrace.CutCorner then
+			local onRamp = side < terrace.RampHalf and z < terrace.Front + terrace.RampLength
+			if not onRamp or y <= (z - terrace.Front) / terrace.RampLength * terrace.Height then
+				return BASE
+			end
+		end
+	end
+	-- The gate, the hall and its door stay open, whatever stands above them.
+	local wall, gate = CastleConfig.Wall, CastleConfig.Gate
 	local keep, hall, door = CastleConfig.Keep, CastleConfig.Hall, CastleConfig.Door
-	local inHall = side < hall.Half and z > hall.Front and z < hall.Back and y < hall.Height + 4 * math.sqrt(1 - (side / hall.Half) ^ 2)
-	local inDoor = side < door.Half and z >= keep.Front - 4 and z <= hall.Front and y < door.Height + math.sqrt(door.Half ^ 2 - side ^ 2)
-	if inHall or inDoor then
+	if side < gate.Half and z < wall.Front + wall.Half + 4 and y < gate.Height + math.sqrt(gate.Half ^ 2 - side ^ 2) then
 		return nil
 	end
+	if side < hall.Half and z > hall.Front and z < hall.Back and y < hall.Height + 5 * math.sqrt(1 - (side / hall.Half) ^ 2) then
+		return nil
+	end
+	if side < door.Half and z >= keep.Front - 6 and z <= hall.Front and y < door.Height + math.sqrt(door.Half ^ 2 - side ^ 2) then
+		return nil
+	end
+	local wallBand = if y < 9 then BASE elseif y + math.noise(at.X / 24, z / 24) * 10 > 44 then WALL_HIGH else WALL_LOW
+	local skirt = CastleConfig.Skirt
 	for _, tower in CastleConfig.Towers do
 		local away = math.sqrt((side - tower.Side) ^ 2 + (z - tower.Z) ^ 2)
 		if y <= tower.Top then
 			local head = y > tower.Top - CastleConfig.HeadHeight
-			if away <= tower.Radius + (if head then CastleConfig.Flare else 0) then
+			local out = if head then CastleConfig.Flare else skirt.Out * math.max(1 - y / skirt.Height, 0)
+			if away <= tower.Radius + out then
 				return if head then TRIM else wallBand
 			end
 		elseif y <= tower.Tip then
 			local up = (y - tower.Top) / (tower.Tip - tower.Top)
-			if away <= (tower.Radius + CastleConfig.Eaves) * (1 - up) + 0.9 then
-				return if up > 0.82 then TRIM elseif up > 0.4 then ROOF_HIGH else ROOF_LOW
+			if away <= (tower.Radius + CastleConfig.Eaves) * (1 - up) + 1 then
+				return if up > 0.85 then TRIM elseif up > 0.42 then ROOF_HIGH else ROOF_LOW
 			end
 		end
 	end
-	local wall, gate = CastleConfig.Wall, CastleConfig.Gate
 	local inFront = math.abs(z - wall.Front) <= wall.Half and side <= wall.Side
 	local inBack = math.abs(z - wall.Back) <= wall.Half and side <= wall.Side
 	local inSide = math.abs(side - wall.Side) <= wall.Half and z >= wall.Front and z <= wall.Back
 	if inFront or inBack or inSide then
-		local isGate = inFront and side < gate.Half and y < gate.Height + math.sqrt(gate.Half ^ 2 - side ^ 2)
-		if not isGate then
-			if y <= wall.Height then
-				return if y > wall.Height - 4 then TRIM else wallBand
-			elseif y <= wall.Height + 4 and isTooth(if inSide then z else at.X) then
-				return TRIM
+		if y <= wall.Height then
+			return if y > wall.Height - 4 then TRIM else wallBand
+		elseif y <= wall.Height + 4 and isTooth(if inSide then z else side) then
+			return TRIM
+		end
+	end
+	local buttress = CastleConfig.Buttress
+	if y <= buttress.Top then
+		local out = buttress.Out * (1 - y / buttress.Top * 0.7)
+		if side >= wall.Side and side <= wall.Side + wall.Half + out then
+			for _, place in buttress.Sides do
+				if math.abs(z - place) <= buttress.Half then
+					return wallBand
+				end
+			end
+		elseif z >= wall.Back and z <= wall.Back + wall.Half + out then
+			for _, place in buttress.Backs do
+				if math.abs(side - place) <= buttress.Half then
+					return wallBand
+				end
 			end
 		end
 	end
 	if side <= keep.Half and z >= keep.Front and z <= keep.Back then
 		if y <= keep.Height then
 			return if y > keep.Height - 4 then TRIM else wallBand
-		elseif y <= keep.Height + 4 and isTooth(if side > keep.Half - 4 then z else at.X) and (side > keep.Half - 4 or z < keep.Front + 4 or z > keep.Back - 4) then
-			return TRIM
+		elseif y <= keep.Height + 4 then
+			local onSide = side > keep.Half - 4
+			if (onSide or z < keep.Front + 4 or z > keep.Back - 4) and isTooth(if onSide then z else side) then
+				return TRIM
+			end
 		end
 	end
 	local upper = CastleConfig.UpperKeep
-	if side <= upper.Half and z >= upper.Front and z <= upper.Back and y <= upper.Height then
-		return if y > upper.Height - 4 then TRIM else wallBand
+	if side <= upper.Half and z >= upper.Front and z <= upper.Back then
+		if y <= upper.Height then
+			return if y > upper.Height - 4 then TRIM else wallBand
+		elseif y <= upper.Height + 4 then
+			local onSide = side > upper.Half - 4
+			if (onSide or z < upper.Front + 4 or z > upper.Back - 4) and isTooth(if onSide then z else side) then
+				return TRIM
+			end
+		end
 	end
 	return nil
 end
@@ -134,6 +174,17 @@ IceShapes.Castle = {
 	end,
 	GetBand = function(at: Vector3): number
 		return castleAt(at) or WALL_HIGH
+	end,
+	GetToughness = function(at: Vector3): number
+		if at.Y < CastleConfig.Terrace.Height and castleAt(at + Vector3.new(0, 6, 0)) == nil then
+			return CastleConfig.FloorFactor
+		end
+		for _, step in CastleConfig.Tough do
+			if at.Y < step.Height then
+				return step.Factor
+			end
+		end
+		return 1
 	end,
 } :: Shape
 

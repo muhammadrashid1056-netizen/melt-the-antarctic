@@ -24,6 +24,7 @@ local GOLD = Color3.fromRGB(255, 205, 120)
 local WARM = Color3.fromRGB(255, 166, 74)
 local AQUA = Color3.fromRGB(92, 214, 255)
 local CLOTH = Color3.fromRGB(58, 66, 190)
+local FLAG = Vector3.new(0.3, 8, 15)
 local PALE = Color3.fromRGB(226, 244, 255)
 
 type Probe = { From: Vector3, Way: Vector3 } -- hits ice while the piece is held
@@ -166,7 +167,7 @@ local function addRing(centre: Vector3, radius: number, height: number, light: b
 	local ring = newPart(Enum.PartType.Cylinder, Vector3.new(height, radius * 2, radius * 2), CFrame.new(centre) * CFrame.Angles(0, 0, math.pi / 2), GOLD, Enum.Material.SmoothPlastic)
 	ring.Reflectance = 0.12
 	if light then
-		addLight(ring, AQUA, 44, 1.3)
+		addLight(ring, AQUA, 60, 0.9)
 	end
 	add({ ring }, probes)
 	return true
@@ -186,14 +187,14 @@ local function addTip(tower: CastleConfig.Tower, centre: Vector3): boolean
 	local parts = { crystal }
 	local piece = add(parts, { { From = tip + Vector3.new(0, 2, 0), Way = Vector3.new(0, -7, 0) } })
 	if tower.Flag then
-		local pole = newPart(Enum.PartType.Cylinder, Vector3.new(13, 0.5, 0.5), CFrame.new(tip + Vector3.new(0, 6, 0)) * CFrame.Angles(0, 0, math.pi / 2), GOLD, Enum.Material.SmoothPlastic)
+		local pole = newPart(Enum.PartType.Cylinder, Vector3.new(20, 0.8, 0.8), CFrame.new(tip + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, math.pi / 2), GOLD, Enum.Material.SmoothPlastic)
 		local cloth = Instance.new("WedgePart")
-		cloth.Size = Vector3.new(0.25, 5, 9)
+		cloth.Size = FLAG
 		cloth.Color = CLOTH
 		cloth.Material = Enum.Material.Fabric
 		dress(cloth)
-		local rest = CFrame.new(tip + Vector3.new(0, 9.8, 0)) * CFrame.Angles(0, math.rad(68), 0)
-		cloth.CFrame = rest * CFrame.new(0, 0, -4.6)
+		local rest = CFrame.new(tip + Vector3.new(0, 14.8, 0)) * CFrame.Angles(0, math.rad(68), 0)
+		cloth.CFrame = rest * CFrame.new(0, 0, -FLAG.Z / 2 - 0.2)
 		table.insert(parts, pole)
 		table.insert(parts, cloth)
 		piece.Flag = { Part = cloth, Rest = rest, Seed = random:NextNumber(0, 10) }
@@ -231,7 +232,7 @@ local function addTower(tower: CastleConfig.Tower, x: number)
 				break
 			end
 			try(function()
-				return addWindow(centre + Vector3.new(0, height, 0) + way * (tower.Radius + 8), -way, 8, tower.Radius / 11 * 0.3 + 0.7, index == 1 and row == 1)
+				return addWindow(centre + Vector3.new(0, height, 0) + way * (tower.Radius + 8), -way, 8, tower.Radius / 13 + 0.35, index == 1 and row == 1)
 			end)
 		end
 	end
@@ -247,27 +248,45 @@ local function addBanner(x: number, top: number): boolean
 		return false
 	end
 	local rest = CFrame.new(at.X, corner.Y + top, at.Z - 0.6)
-	local rod = newPart(Enum.PartType.Cylinder, Vector3.new(6.4, 0.5, 0.5), rest, GOLD, Enum.Material.SmoothPlastic)
-	local cloth = newPart(Enum.PartType.Block, Vector3.new(5, 9, 0.25), rest * CFrame.new(0, -4.5, 0), CLOTH, Enum.Material.Fabric)
-	local star = newPart(Enum.PartType.Block, Vector3.new(2, 2, 0.3), rest * CFrame.new(0, -4, -0.1) * CFrame.Angles(0, 0, math.pi / 4), GOLD, Enum.Material.SmoothPlastic)
-	local hem = newPart(Enum.PartType.Block, Vector3.new(5, 0.5, 0.35), rest * CFrame.new(0, -9, 0), GOLD, Enum.Material.SmoothPlastic)
+	local rod = newPart(Enum.PartType.Cylinder, Vector3.new(9, 0.7, 0.7), rest, GOLD, Enum.Material.SmoothPlastic)
+	local cloth = newPart(Enum.PartType.Block, Vector3.new(7, 15, 0.25), rest * CFrame.new(0, -7.5, 0), CLOTH, Enum.Material.Fabric)
+	local star = newPart(Enum.PartType.Block, Vector3.new(3.2, 3.2, 0.3), rest * CFrame.new(0, -6.5, -0.1) * CFrame.Angles(0, 0, math.pi / 4), GOLD, Enum.Material.SmoothPlastic)
+	local hem = newPart(Enum.PartType.Block, Vector3.new(7, 0.7, 0.35), rest * CFrame.new(0, -15, 0), GOLD, Enum.Material.SmoothPlastic)
 	add({ rod, cloth, star, hem }, { { From = at - Vector3.new(0, 0, 3), Way = Vector3.new(0, 0, 7) } })
 	return true
 end
 
+-- A gold ledge along a wall, in pieces that fall one by one. `spot` gives a place in front of the wall.
+local function addLedge(spec: { From: number, To: number }, spot: (number) -> Vector3, way: Vector3)
+	local count = math.ceil((spec.To - spec.From) / CastleConfig.LedgeLength)
+	local length = (spec.To - spec.From) / count
+	for index = 1, count do
+		try(function()
+			local at = findIce(spot(spec.From + (index - 0.5) * length), way, 8)
+			if not at then
+				return false
+			end
+			local ledge = newPart(Enum.PartType.Block, Vector3.new(length + 0.1, 1.3, 1.6), CFrame.lookAt(at, at - way), GOLD, Enum.Material.SmoothPlastic)
+			ledge.Reflectance = 0.12
+			add({ ledge }, { { From = at - way * 3, Way = way * 7 } })
+			return true
+		end)
+	end
+end
+
 local function addRose(): boolean
 	local spec = CastleConfig.RoseWindow
-	local at = findIce(place(CastleConfig.Middle, spec[1], spec[2]), Vector3.new(0, 0, 1), CastleConfig.Keep.Front - spec[2])
+	local at = findIce(place(CastleConfig.Middle, spec.Height, spec.Plane - 8), Vector3.new(0, 0, 1), 8)
 	if not at then
 		return false
 	end
 	local flat = CFrame.new(at) * CFrame.Angles(0, math.pi / 2, 0)
 	local parts = {
-		newPart(Enum.PartType.Cylinder, Vector3.new(1, spec[3] + 1.8, spec[3] + 1.8), flat, GOLD, Enum.Material.SmoothPlastic),
-		newPart(Enum.PartType.Cylinder, Vector3.new(1.3, spec[3], spec[3]), flat, AQUA, Enum.Material.Neon),
+		newPart(Enum.PartType.Cylinder, Vector3.new(1, spec.Across + 1.8, spec.Across + 1.8), flat, GOLD, Enum.Material.SmoothPlastic),
+		newPart(Enum.PartType.Cylinder, Vector3.new(1.3, spec.Across, spec.Across), flat, AQUA, Enum.Material.Neon),
 	}
 	for spoke = 0, 3 do
-		table.insert(parts, newPart(Enum.PartType.Block, Vector3.new(0.45, spec[3], 1.6), CFrame.new(at) * CFrame.Angles(0, 0, spoke * math.pi / 4), PALE, Enum.Material.SmoothPlastic))
+		table.insert(parts, newPart(Enum.PartType.Block, Vector3.new(0.45, spec.Across, 1.6), CFrame.new(at) * CFrame.Angles(0, 0, spoke * math.pi / 4), PALE, Enum.Material.SmoothPlastic))
 	end
 	addLight(parts[2], AQUA, 26, 1.8)
 	add(parts, { { From = at - Vector3.new(0, 0, 3), Way = Vector3.new(0, 0, 7) } })
@@ -281,8 +300,8 @@ local function addHeart()
 	local base = corner + CastleConfig.Heart
 	for index = 1, 4 do
 		local crystal, size, turn = IceShardModel.newCluster((index - 1) % IceShardModel.ClusterKinds + 1)
-		local tall = if index == 1 then 13 else 6
-		local out = if index == 1 then Vector3.zero else CFrame.Angles(0, index * 2.1, 0).LookVector * 5
+		local tall = if index == 1 then 18 else 8
+		local out = if index == 1 then Vector3.zero else CFrame.Angles(0, index * 2.1, 0).LookVector * 7
 		crystal.Size = size * tall
 		crystal.CFrame = CFrame.new(base + out + Vector3.new(0, tall * 0.42, 0)) * CFrame.Angles(0, index * 1.3, 0) * turn
 		crystal.Color = AQUA
@@ -318,10 +337,28 @@ local function build(zoneFolder: Instance)
 	end
 	for _, spec in CastleConfig.FrontWindows do
 		for _, side in { -1, 1 } do
-			local wall = if spec[3] < CastleConfig.Wall.Front then CastleConfig.Wall.Front - CastleConfig.Wall.Half elseif spec[2] > CastleConfig.Keep.Height then CastleConfig.UpperKeep.Front else CastleConfig.Keep.Front
 			try(function()
-				return addWindow(place(CastleConfig.Middle + side * spec[1], spec[2], spec[3]), Vector3.new(0, 0, 1), wall - spec[3], spec[4], false)
+				return addWindow(place(CastleConfig.Middle + side * spec.Along, spec.Height, spec.Plane - 8), Vector3.new(0, 0, 1), 8, spec.Scale, false)
 			end)
+		end
+	end
+	if not isLow() then
+		for _, side in { -1, 1 } do
+			for _, spec in CastleConfig.SideWindows do
+				try(function()
+					return addWindow(place(CastleConfig.Middle + side * (spec.Plane + 8), spec.Height, spec.Along), Vector3.new(-side, 0, 0), 8, spec.Scale, false)
+				end)
+			end
+			for _, spec in CastleConfig.FrontLedges do
+				addLedge(spec, function(along)
+					return place(CastleConfig.Middle + side * along, spec.Height, spec.Plane - 8)
+				end, Vector3.new(0, 0, 1))
+			end
+			for _, spec in CastleConfig.SideLedges do
+				addLedge(spec, function(along)
+					return place(CastleConfig.Middle + side * (spec.Plane + 8), spec.Height, along)
+				end, Vector3.new(-side, 0, 0))
+			end
 		end
 	end
 	for _, spec in CastleConfig.Banners do
@@ -352,7 +389,7 @@ local function step(dt: number)
 		local flag = piece.Flag
 		if flag then
 			local sway = math.sin(now * 2.1 + flag.Seed) + math.sin(now * 3.7 + flag.Seed * 2) * 0.5
-			flag.Part.CFrame = flag.Rest * CFrame.Angles(0, math.rad(CastleConfig.FlagSway) * sway * 0.7, 0) * CFrame.new(0, 0, -4.6)
+			flag.Part.CFrame = flag.Rest * CFrame.Angles(0, math.rad(CastleConfig.FlagSway) * sway * 0.7, 0) * CFrame.new(0, 0, -FLAG.Z / 2 - 0.2)
 		end
 	end
 	for index = #falling, 1, -1 do

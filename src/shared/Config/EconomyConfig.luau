@@ -29,8 +29,8 @@ EconomyConfig.PickupRange = 25 -- studs: how close you must be to pick up your o
 EconomyConfig.BaseDeposits = {
 	[1] = Vector3.new(-25, 0, 5),
 	[2] = Vector3.new(-25, 0, 230),
-	[3] = Vector3.new(-25, 0, 450),
-	[4] = Vector3.new(-25, 0, 650),
+	[3] = Vector3.new(-25, 0, 546),
+	[4] = Vector3.new(-25, 0, 746),
 } :: { [number]: Vector3 }
 
 -- Sell multiplier from a player's boosts (refreezes now; game passes and events later).
