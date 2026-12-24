@@ -37,6 +37,8 @@ CreditsConfig.Credits = {
 	{ Asset = "Mountain1", Creator = "Xvixityy", AssetId = 85053394844739 },
 	{ Asset = "Mountain", Creator = "AwesomeGamer3894", AssetId = 5175299362 },
 	{ Asset = "Meshes/mountain", Creator = "MrBridenFool", AssetId = 16767318246 },
+	{ Asset = "Realistic Terrain Materials", Creator = "Mr_Globb", AssetId = 9177425093 },
+	{ Asset = "Snow Pack", Creator = "AwesomeDevelopers", AssetId = 15391752766 },
 	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
 } :: { Credit }
 

@@ -74,7 +74,7 @@ EffectsConfig.Footglow = {
 	FromZ = 925, -- the cavern: this far along the map ...
 	ToZ = 1200,
 	BelowY = -40, -- ... and this deep
-	Lake = { FromZ = 1536, ToZ = 1690, BelowY = 14 }, -- the mirror lake in front of the glacier: rings on its water
+	Lake = { FromZ = 1256, ToZ = 1410, BelowY = 74 }, -- the mirror lake in front of the glacier: rings on its water
 	Stride = 2.6, -- studs between two steps
 	FootApart = 0.55, -- studs to the left and right
 	MaxAbove = 4.6, -- studs from the ground to the middle of the body; more is a jump

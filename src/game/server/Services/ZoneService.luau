@@ -218,7 +218,7 @@ function ZoneService.KeepOpen(zoneId: number, position: Vector3): Vector3
 	if zone.Open then
 		local x = math.clamp(position.X, zone.Origin.X - zone.Open.X / 2, zone.Origin.X + zone.Open.X / 2)
 		local z = math.clamp(position.Z, zone.Origin.Z - zone.Open.Y / 2, zone.Origin.Z + zone.Open.Y / 2)
-		return Vector3.new(x, position.Y, z)
+		return Vector3.new(x, zone.Origin.Y + position.Y, z) -- events count their height from the ground
 	end
 	local field = fields[zoneId]
 	local basin = field and field.Config.Basin

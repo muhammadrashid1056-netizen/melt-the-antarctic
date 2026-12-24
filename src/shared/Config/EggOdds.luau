@@ -130,7 +130,7 @@ EggOdds.StationPositions = {
 	[2] = Vector3.new(-45, 0, 230),
 	[3] = Vector3.new(-45, 0, 546),
 	[4] = Vector3.new(-108, -109.7, 1116),
-	[5] = Vector3.new(46, 2.3, 1690), -- at the foot of the mountain
+	[5] = Vector3.new(46, 62.3, 1410), -- at the foot of the mountain
 } :: { [number]: Vector3 }
 
 function EggOdds.Get(eggId: string): Egg?

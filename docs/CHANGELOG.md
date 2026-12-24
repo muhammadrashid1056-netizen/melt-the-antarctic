@@ -6,6 +6,14 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.48 · 2026-12-24 · Milestone 8b: a shorter, rising valley and better rock and snow (I5b, on the owner's feedback)
+- **Changed:** the mountain stands 280 studs closer to the crevice, so the walk from the crevice to its foot is about half as long.
+- **Changed:** the mountain, the lake, the shard pad and the Thaw Station are 60 studs higher. The valley climbs from the crevice up to the lake at the mountain's foot.
+- **Changed:** new surfaces on the mountain and the side peaks: rough dark rock, frosted patches and bright snow instead of flat colors. Free materials only.
+- **Changed:** the side mountains and peaks are taller, with a second, higher row behind them.
+- **Changed:** the reflection in the lake shows the mountain's new look.
+- **Fixed:** events in Zone 5 (penguin, Yeti, supply drop and others) now take place on the raised ground.
+
 ## 0.8.47 · 2026-12-24 · Milestone 8b: a longer, closed canyon to the glacier (I5b, on the owner's feedback)
 - **Changed:** the canyon now starts at the crevice on top of the cavern. Cliffs close it at the back and on both sides, and a long gentle slope leads down to the old canyon floor.
 - **Added:** slim peaks and clusters of glowing ice crystals lean in over both sides of the path. Free models only.

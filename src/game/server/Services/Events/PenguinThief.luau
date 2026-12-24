@@ -184,7 +184,7 @@ function PenguinThief.Start(ctx: EventTypes.Context)
 	for step = 0, 63 do
 		local t = perimeter * step / 64
 		local point = ringPoint(ctx.ZoneId, t, minB, maxB, offset)
-		local distance = if victimRoot then math.abs((flat(victimRoot.Position) - point).Magnitude - EventConfig.ThiefStartDistance) else 0
+		local distance = if victimRoot then math.abs((flat(victimRoot.Position) - flat(point)).Magnitude - EventConfig.ThiefStartDistance) else 0
 		if distance < bestDistance then
 			startT, bestDistance = t, distance
 		end

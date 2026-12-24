@@ -36,7 +36,7 @@ GeyserConfig.GlideDrift = 24 -- forwards (+Z) by itself: enough to clear the hil
 GeyserConfig.GlideSteer = 24
 GeyserConfig.GlideTurn = 2.2 -- how quickly steering takes effect
 GeyserConfig.GlideFrom = 986 -- Z: the glide stays between these and between the canyon's walls (GetGlideLane)
-GeyserConfig.GlideTo = 1500
+GeyserConfig.GlideTo = 1390
 GeyserConfig.GlideClear = 22 -- studs kept from the walls, where peaks and ice lean in
 
 -- Jumping back down into the cavern through the crevice: a slow fall into the pool.
@@ -56,12 +56,11 @@ GeyserConfig.RideFieldOfView = 12 -- degrees wider during the launch
 GeyserConfig.ViewTurnSeconds = 2.6 -- the view turns towards the glacier on the way up
 GeyserConfig.ViewPitch = 6 -- degrees upwards
 
--- Middle and half width (X) of the way through the canyon at a Z. The same shape as Path and Wide in the place's
--- ServerStorage.GlacierKit.GlacierBuilder.
-function GeyserConfig.GetGlideLane(z: number): (number, number)
-	local middle = math.sin(math.clamp((z - 1190) / 340, 0, 1) * math.pi * 2) * 15
-	local half = 74 - math.clamp((z - 1130) / 160, 0, 1) * 27
-	return middle, half - GeyserConfig.GlideClear
+-- Half width (X, from the middle) of the way through the canyon at a Z. The same shape as Wide in the place's
+-- ServerStorage.GlacierKit.GlacierBuilder, up to the invisible walls beside the lake.
+function GeyserConfig.GetGlideLane(z: number): number
+	local half = if z < 1205 then 74 - math.clamp((z - 1125) / 80, 0, 1) * 18 else 56 + math.clamp((z - 1205) / 60, 0, 1) ^ 1.2 * 90
+	return math.min(half, 134) - GeyserConfig.GlideClear
 end
 
 -- 0 to 1: how high the column stands at a time on the game's clock.

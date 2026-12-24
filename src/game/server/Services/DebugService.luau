@@ -71,7 +71,7 @@ handlers.Zone = function(player, arg)
 		ZoneAccessService.RefreshWalls(true)
 	end
 	local zone = ZoneConfig.Get(zoneId)
-	teleportTo(player, if zone.Underground then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(zone.Origin.X, 10, zone.Origin.Z))
+	teleportTo(player, if zone.Underground then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(zone.Origin.X, zone.Origin.Y + 7.5, zone.Origin.Z))
 	return `In {zone.Name} (zones up to {zoneId} unlocked)`
 end
 
