@@ -213,7 +213,7 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 ### Stage I: ice destruction (owner's request, 2026-12-24; comes before C2)
 - [x] **I1. The destruction system and the giant frozen wave in Zone 1.** (done 2026-12-24)
 - [ ] **I2. Zone 1 around the wave:** prices, tutorial steps, finale moments (done 2026-12-24); phone test by the user still open (`docs/PLAYTEST_I2.md`).
-- [ ] **I3. Ice castle in the forest (Zone 2):** pale polished walls, crisp trims, windows and flags that fall off.
+- [x] **I3. Ice castle in the forest (Zone 2):** pale polished walls, crisp trims, windows and flags that fall off. (built 2026-12-24; the user still has to play it and approve the look)
 - [ ] **I4. The ice lake (Zone 3):** mined down; clear dark turquoise, white cracks, frosted top.
 - [ ] **I5. The glacier mountain (Zone 4):** old deep-blue layers, snowy crust, rock inside, glowing core.
 

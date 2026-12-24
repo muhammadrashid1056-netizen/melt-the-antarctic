@@ -6,6 +6,12 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.32 · 2026-12-24 · Milestone 8b: the ice castle in the forest (I3)
+- **Added:** Zone 2 is one big glowing ice castle you break: ten towers and a tall spire, an outer wall with a gate, and a keep with glowing crystals in its hall. Warm windows, gold trims, banners and flags fall and shatter when the ice behind them goes.
+- **Changed:** the forest is new. Cliffs with frozen waterfalls surround it, then spruces of 50 to 90 studs, ferns, rocks and glowing mushrooms. A stone path leads to the castle in a snowy clearing with drifting lights.
+- **Changed:** Zone 2's light is an enchanted dusk; it turns golden when the zone is thawed.
+- **Changed:** thawing Zone 2 opens the way to Zone 3. The 2.1M gate price is gone. Zone 2 event rewards went down to match the new income.
+
 ## 0.8.31 · 2026-12-24 · Milestone 8b: Zone 1 around the wave (I2)
 - **Changed:** Zone 1 shards sell for 2 Meltwater each instead of 1, so you walk to the deposit less often. Blowtorch 130 (was 120), Frozen Egg 200 (was 120), bicycle 500 (was 300). Zone 1 event, quest and gift rewards went up to match.
 - **Added:** two tutorial steps: bring down the ship, then destroy 90% of the wave. The tutorial sends you to the deposit when your backpack is full, says how much you still need for an upgrade, and makes the Shop button throb when you can afford one.

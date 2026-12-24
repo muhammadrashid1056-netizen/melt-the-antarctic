@@ -231,9 +231,9 @@ EventConfig.Events = {
 -- did not do that: with upgrades and better tools a player's income per minute grows far faster than the value of one
 -- block (Zone 2: 40 blocks = about 0.1 minute). So rewards are counted in REWARD UNITS, where 40 units = one minute of the
 -- zone's typical income. IncomePerMinute comes from the progression model in docs/balance (gate price / minutes spent in
--- the zone: Zone 1 from docs/balance/wave.py, Zone 2 2.1M / 15, Zone 3 200M / 15, Zone 4 from the Lava Cannon's 10B over its ~20 minutes
+-- the zone: Zone 1 from docs/balance/wave.py, Zone 2 from docs/balance/castle.py, Zone 3 200M / 15, Zone 4 from the Lava Cannon's 10B over its ~20 minutes
 -- with 10% going to upgrades). Re-tune these if the economy numbers change.
-EventConfig.IncomePerMinute = { [1] = 300, [2] = 140000, [3] = 13000000, [4] = 500000000 } :: { [number]: number }
+EventConfig.IncomePerMinute = { [1] = 300, [2] = 16000, [3] = 13000000, [4] = 500000000 } :: { [number]: number }
 EventConfig.RewardUnitsPerMinute = 40
 
 -- Meltwater one reward unit is worth in the zone.

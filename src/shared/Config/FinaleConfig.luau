@@ -29,6 +29,7 @@ FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 -- The ice wall across the way to the next zone, by the zone it closes. Low corner and size in studs, multiples of 4.
 FinaleConfig.Walls = {
 	[2] = { Corner = Vector3.new(-48, 0, 164), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
+	[3] = { Corner = Vector3.new(-48, 0, 404), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
 }
 
 -- Penguins frozen in the zone (positions on the ground). The single one at the foot of the wave wakes when the ice around it is
@@ -63,6 +64,11 @@ FinaleConfig.Moments = {
 		{ Percent = 25, Text = "The wave is groaning..." },
 		{ Percent = 50, Text = "Halfway! The wave is breaking apart." },
 		{ Percent = 75, Text = "Almost there. The wave can barely stand!" },
+	},
+	[2] = {
+		{ Percent = 25, Text = "The castle trembles..." },
+		{ Percent = 50, Text = "Halfway! The towers are coming down." },
+		{ Percent = 75, Text = "Almost there. The castle is falling!" },
 	},
 } :: { [number]: { Moment } }
 FinaleConfig.MomentShards = 9 -- places along the crest where crystals rain down

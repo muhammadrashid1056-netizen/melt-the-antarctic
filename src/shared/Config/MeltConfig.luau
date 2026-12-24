@@ -92,6 +92,32 @@ MeltConfig.Fields = {
 		Shards = 1770,
 		Blocks = 600,
 	},
+	-- An ice castle in a clearing in the forest (CastleConfig). Polished pale walls, blue roofs, white trims.
+	[2] = {
+		Corner = Vector3.new(-64, 0, 264),
+		CellsX = 32,
+		CellsY = 26,
+		CellsZ = 26,
+		Shape = "Castle",
+		Look = {
+			Slot = 49, -- to 60
+			Base = Enum.Material.Glacier,
+			Variant = "CastleIce",
+			CrackedVariant = "FracturedIce",
+			Bands = {
+				Color3.fromRGB(92, 142, 212),
+				Color3.fromRGB(92, 126, 236),
+				Color3.fromRGB(132, 172, 250),
+				Color3.fromRGB(132, 204, 240),
+				Color3.fromRGB(168, 224, 248),
+				Color3.fromRGB(238, 248, 255),
+			},
+			Cracked = Color3.fromRGB(230, 246, 255),
+		},
+		Hp = 40000, -- docs/balance/castle.py
+		Shards = 1700,
+		Blocks = 450,
+	},
 } :: { [number]: Field }
 
 -- Every tool has its own shape (docs/PLAN_OVERHAUL.md section 3).

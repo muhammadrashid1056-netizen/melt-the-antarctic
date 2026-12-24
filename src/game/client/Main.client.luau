@@ -12,6 +12,7 @@ local MeltEffectsController = require(Controllers:WaitForChild("MeltEffectsContr
 local IceBreakController = require(Controllers:WaitForChild("IceBreakController"))
 local FrozenShipController = require(Controllers:WaitForChild("FrozenShipController"))
 local IcicleController = require(Controllers:WaitForChild("IcicleController"))
+local CastleController = require(Controllers:WaitForChild("CastleController"))
 local SnowController = require(Controllers:WaitForChild("SnowController"))
 local NotificationController = require(Controllers:WaitForChild("NotificationController"))
 local NoticeController = require(Controllers:WaitForChild("NoticeController"))
@@ -57,6 +58,7 @@ FinaleController.Start()
 FinaleMomentsController.Start()
 FrozenShipController.Start()
 IcicleController.Start()
+CastleController.Start()
 MoveSpeedSimulation.Start() -- predicts the Move Speed upgrade (Server Authority)
 
 -- The tool needs the player's data (equipped and owned tools).
