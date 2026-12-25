@@ -31,6 +31,7 @@ local hint: TextLabel
 local pulse = 0
 local shake = 0 -- studs, fades out
 local shakeFade = 1
+local cutscene = false -- another controller has the camera
 local widen, widenNow = 0, 0 -- degrees added to the field of view
 local turn: { From: number, FromPitch: number, To: number, Pitch: number, Started: number, Seconds: number, Last: Vector3 }? = nil
 
@@ -71,6 +72,20 @@ local function refreshView()
 	end
 end
 
+-- While on, tools rest and the crosshair is gone. The caller moves the camera.
+function CameraController.SetCutscene(on: boolean)
+	cutscene = on
+	local camera = workspace.CurrentCamera
+	camera.CameraType = if on then Enum.CameraType.Scriptable else Enum.CameraType.Custom
+	if not on then
+		refreshView()
+	end
+end
+
+function CameraController.IsCutscene(): boolean
+	return cutscene
+end
+
 function CameraController.IsFirstPerson(): boolean
 	return firstPerson
 end
@@ -78,7 +93,7 @@ end
 -- True while the mouse is for menus, so the tool must not fire.
 function CameraController.IsMouseFree(): boolean
 	local gui = playerGui()
-	return usingMouse() and (mouseFreed or gui:GetAttribute("PanelOpen") == true or gui:GetAttribute("MenuOpen") == true)
+	return cutscene or usingMouse() and (mouseFreed or gui:GetAttribute("PanelOpen") == true or gui:GetAttribute("MenuOpen") == true)
 end
 
 -- The ray through what the player points at: the crosshair, or the mouse cursor in third person.
@@ -304,6 +319,10 @@ function CameraController.Start()
 			widenNow += (widen - widenNow) * math.min(dt * 2.5, 1)
 			camera.FieldOfView += widenNow - before
 		end
+		if cutscene then
+			pendingLook = Vector2.zero
+			return
+		end
 		if pendingLook.Magnitude > 0 then
 			turn = nil
 		end
@@ -335,7 +354,7 @@ function CameraController.Start()
 		frame = if dt > frame * 1.6 then frame else frame + (dt - frame) * 0.05
 		local step = if dt > frame * 1.6 then dt else frame
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if not firstPerson or not root or not root:IsA("BasePart") then
+		if cutscene or not firstPerson or not root or not root:IsA("BasePart") then
 			lastPosition = nil
 			return
 		end

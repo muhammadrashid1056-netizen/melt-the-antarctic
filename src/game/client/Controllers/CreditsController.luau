@@ -103,7 +103,9 @@ function CreditsController.Start()
 		row.TextColor3 = Color3.new(1, 1, 1)
 		row.Font = Enum.Font.Gotham
 		row.TextSize = 14
-		row.Text = `{credit.Asset}  by  {credit.Creator}`
+		row.TextWrapped = true
+		row.AutomaticSize = Enum.AutomaticSize.Y
+		row.Text = `{credit.Asset}  by  {credit.Creator}{if credit.Note then `. {credit.Note}` else ""}`
 		row.Parent = list
 	end
 

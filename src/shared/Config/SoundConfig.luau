@@ -68,6 +68,9 @@ SoundConfig.Sfx = {
 	},
 	Snap = { Clips = ICE_CRACKS, Volume = 0.8, PitchMin = 0.55, PitchMax = 0.7, MinInterval = 0.4, Range = 200 }, -- something big breaks loose
 	Crash = { Clips = BIG_CRASHES, Volume = 1.4, PitchMin = 0.7, PitchMax = 0.9, MinInterval = 0.3, Range = 280 }, -- and hits the ground
+	MammothRoar = { Clips = { { Id = 9114300941 } }, Volume = 1.6, PitchMin = 0.62, PitchMax = 0.68, MinInterval = 1 }, -- the giants of Zone 1
+	BearRoar = { Clips = { { Id = 9116302511 }, { Id = 9125629454 } }, Volume = 1.6, PitchMin = 0.6, PitchMax = 0.66, MinInterval = 1 },
+	GiantStep = { Clips = BIG_CRASHES, Volume = 0.5, PitchMin = 0.55, PitchMax = 0.65, MinInterval = 0.14, Range = 240 },
 	Rumble = { Clips = { { Id = 9113220683 } }, Volume = 1.5, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- the whole structure shakes
 	Wave = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 1, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- meltwater rolls over you
 	Geyser = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 0.6, PitchMin = 1, PitchMax = 1.2, MinInterval = 3, Range = 110 }, -- it erupts

@@ -133,7 +133,7 @@ local function step(dt: number)
 	local toolId = player:GetAttribute("EquippedTool")
 	local tool = type(toolId) == "string" and ToolConfig.Tools[toolId]
 	local root = getRoot()
-	if not tool or not root then
+	if not tool or not root or CameraController.IsCutscene() then
 		hideAll()
 		return
 	end

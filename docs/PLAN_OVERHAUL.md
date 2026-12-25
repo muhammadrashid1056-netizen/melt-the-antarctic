@@ -42,7 +42,7 @@ SEA > beach camp > 1 Snowy Shore > 2 Forest River > great tree > 3 Ice Lake > 4 
 
 ## 3. How melting will work
 
-> **Changed on 2026-12-24 (owner's request).** Sweeping snow is dropped: snow is normal scenery. Melting is now *destruction* of one big ice structure per zone: Zone 1 a giant frozen wave with a ship in it, Zone 2 an ice castle, Zone 3 the whole ice lake, Zone 4 the glacier mountain. Hits knock out visible pieces, ice that loses its support crashes down, and strong tools bore straight through. Where the text below says otherwise (sweeping, the snow and ice table, cut-off pieces that melt away), this note counts. The comfort rules, chunks as currency and the finale stay. The three later structures look slightly different from each other: see Stage I in section 8.
+> **Changed on 2026-12-24 (owner's request).** Sweeping snow is dropped: snow is normal scenery. Melting is now *destruction* of one big ice structure per zone: Zone 1 a giant frozen wave with a ship in it (since 2026-12-25: a mammoth and a polar bear, each in its own ice; the first one freed breaks the wall to Zone 2), Zone 2 an ice castle, Zone 3 the whole ice lake, Zone 4 the glacier mountain. Hits knock out visible pieces, ice that loses its support crashes down, and strong tools bore straight through. Where the text below says otherwise (sweeping, the snow and ice table, cut-off pieces that melt away), this note counts. The comfort rules, chunks as currency and the finale stay. The three later structures look slightly different from each other: see Stage I in section 8.
 
 ### Two materials, two feelings
 - **Snow is swept.** It sinks smoothly under a wide stream and leaves steam and wet ground. Fast and relaxing.
@@ -213,6 +213,7 @@ Each task fits one session. **Stop points** are where you decide whether to go o
 
 ### Stage I: ice destruction (owner's request, 2026-12-24; comes before C2)
 - [x] **I1. The destruction system and the giant frozen wave in Zone 1.** (done 2026-12-24)
+- [x] **I1b. Two frozen giants instead of the wave (owner's request).** (built 2026-12-25; waiting for the owner's approval)
 - [ ] **I2. Zone 1 around the wave:** prices, tutorial steps, finale moments (done 2026-12-24); phone test by the user still open (`docs/PLAYTEST_I2.md`).
 - [x] **I3. Ice castle in the forest (Zone 2):** pale polished walls, crisp trims, windows and flags that fall off. (built 2026-12-24; the user still has to play it and approve the look)
 - [x] **I4. The ice lake (Zone 3):** mined down; clear dark turquoise, white cracks, frosted top. (built 2026-12-24; the user still has to play it and approve the look)

@@ -5,6 +5,8 @@
 --
 -- Every look is a full set of values; an event look only lists what it changes (the rest comes from the zone).
 
+export type Water = { Transparency: number, Reflectance: number, WaveSize: number, WaveSpeed: number }
+
 export type Look = {
 	Sky: string, -- the picture behind it all: a key of ZoneLookConfig.Skies, or "Clear" for the place's own sky
 	-- Sun, sky and light
@@ -19,6 +21,7 @@ export type Look = {
 	ShadowSoftness: number,
 	StarCount: number,
 	WaterColor: Color3?, -- of all water; without it ZoneLookConfig.WaterColor
+	Water: Water?, -- without it ZoneLookConfig.Water
 	-- Air (Atmosphere)
 	AtmosphereColor: Color3, -- the haze colour near the camera
 	AtmosphereDecay: Color3, -- the haze colour towards the horizon
@@ -43,7 +46,7 @@ export type Look = {
 local ZoneLookConfig = {}
 
 -- Sky pictures (docs/CREDITS.md). "Clear" is the Sky saved in the place's Lighting, with sun, moon and stars.
-export type SkyPictures = { Bk: string, Dn: string, Ft: string, Lf: string, Rt: string, Up: string }
+export type SkyPictures = { Bk: string, Dn: string, Ft: string, Lf: string, Rt: string, Up: string, Turn: number? } -- Turn: degrees round, to put its light where the sun is
 ZoneLookConfig.Skies = {
 	Overcast = {
 		Bk = "rbxassetid://90753727109261",
@@ -52,6 +55,16 @@ ZoneLookConfig.Skies = {
 		Lf = "rbxassetid://108849773518292",
 		Rt = "rbxassetid://91219555959413",
 		Up = "rbxassetid://72229333426832",
+	},
+	-- Dark storm clouds with one glowing gap. The gap is behind the giants of Zone 1 (+Z, a little to the left).
+	Storm = {
+		Bk = "rbxassetid://5133008838",
+		Dn = "rbxassetid://5132998156",
+		Ft = "rbxassetid://5132998362",
+		Lf = "rbxassetid://5132998795",
+		Rt = "rbxassetid://5132998563",
+		Up = "rbxassetid://5132999149",
+		Turn = 120,
 	},
 	-- Our own painting, seen through the crevice in the cavern's roof. The moon and the big star are up ahead (+Z).
 	CavernNight = {
@@ -65,39 +78,45 @@ ZoneLookConfig.Skies = {
 } :: { [string]: SkyPictures }
 
 ZoneLookConfig.WaterColor = Color3.fromRGB(38, 122, 150)
+ZoneLookConfig.Water = { Transparency = 0.45, Reflectance = 0.6, WaveSize = 0.18, WaveSpeed = 9 } :: Water
 ZoneLookConfig.BlendSeconds = 4 -- how long the sky takes to change when you cross into another zone
+ZoneLookConfig.ThawBlendSeconds = 8 -- ... and when a zone is thawed
 ZoneLookConfig.EventBlendSeconds = 5 -- ... and when an event's look fades in or out
 ZoneLookConfig.CheckInterval = 0.5 -- seconds between nearest-zone checks
 
 ZoneLookConfig.Looks = {
-	-- Frozen Shore: the storm is breaking. A low warm sun through rosy clouds, long deep-blue shadows, glowing ice.
+	-- Frozen Shore: the storm is breaking. The sky has torn open behind the castle, and that low fire shines through the
+	-- giants' ice towards you. Blue shade, long shadows, a dark sea.
 	[1] = {
-		Sky = "Clear",
-		ClockTime = 16.6,
-		Brightness = 2.6,
-		Exposure = -0.25,
-		Ambient = Color3.fromRGB(118, 136, 184),
-		OutdoorAmbient = Color3.fromRGB(106, 128, 186),
-		ColorShiftTop = Color3.fromRGB(255, 196, 138),
-		ColorShiftBottom = Color3.fromRGB(90, 150, 235),
-		ShadowSoftness = 0.3,
+		Sky = "Storm",
+		ClockTime = 8.2, -- the sun stands in the gap of the picture
+		Latitude = 80,
+		Brightness = 3,
+		Exposure = -0.05,
+		Ambient = Color3.fromRGB(64, 82, 120),
+		OutdoorAmbient = Color3.fromRGB(110, 134, 176),
+		ColorShiftTop = Color3.fromRGB(255, 160, 100),
+		ColorShiftBottom = Color3.fromRGB(80, 130, 180),
+		ShadowSoftness = 0.25,
 		StarCount = 0,
-		AtmosphereColor = Color3.fromRGB(190, 206, 236),
-		AtmosphereDecay = Color3.fromRGB(255, 176, 150),
-		AtmosphereDensity = 0.3,
-		AtmosphereHaze = 1.8,
-		AtmosphereGlare = 0.3,
-		AtmosphereOffset = 0.2,
-		CloudCover = 0.7,
-		CloudDensity = 0.7,
-		CloudColor = Color3.fromRGB(255, 214, 206),
-		Tint = Color3.fromRGB(255, 248, 246),
-		Saturation = 0.2,
+		WaterColor = Color3.fromRGB(16, 62, 84),
+		Water = { Transparency = 0.35, Reflectance = 0.9, WaveSize = 0.22, WaveSpeed = 8 },
+		AtmosphereColor = Color3.fromRGB(178, 184, 204),
+		AtmosphereDecay = Color3.fromRGB(150, 156, 186),
+		AtmosphereDensity = 0.24,
+		AtmosphereHaze = 1,
+		AtmosphereGlare = 0.4,
+		AtmosphereOffset = 0.1,
+		CloudCover = 0, -- the clouds are in the picture
+		CloudDensity = 0,
+		CloudColor = Color3.fromRGB(200, 190, 200),
+		Tint = Color3.fromRGB(255, 250, 246),
+		Saturation = 0.1,
 		Contrast = 0.16,
-		BloomIntensity = 0.5,
+		BloomIntensity = 0.6,
 		BloomThreshold = 1.5,
-		SunRaysIntensity = 0.1,
-		DofFar = 0.08,
+		SunRaysIntensity = 0.06,
+		DofFar = 0.05,
 	},
 	-- Frozen Forest: enchanted dusk. The sun is almost gone, the sky turns from blue to rose, and the castle lights the snow.
 	[2] = {
@@ -225,19 +244,15 @@ ZoneLookConfig.Looks = {
 
 -- Thawed looks: only what changes once a terrain zone is thawed. Events still go over them.
 ZoneLookConfig.ThawedLooks = {
-	-- Frozen Shore: the storm is over. Wide blue sky, a warm sun, clear air.
+	-- Frozen Shore: the same sky, a little calmer, with a breath of the forest's rose and lilac in the haze.
 	[1] = {
-		ClockTime = 16.2,
-		Brightness = 2.9,
-		OutdoorAmbient = Color3.fromRGB(128, 146, 186),
-		AtmosphereColor = Color3.fromRGB(200, 220, 242),
-		AtmosphereDecay = Color3.fromRGB(255, 200, 150),
-		AtmosphereDensity = 0.24,
-		AtmosphereHaze = 1.1,
-		CloudCover = 0.42,
-		CloudDensity = 0.45,
-		CloudColor = Color3.fromRGB(255, 232, 218),
-		SunRaysIntensity = 0.16,
+		Brightness = 2.8,
+		Exposure = 0,
+		Ambient = Color3.fromRGB(73, 90, 130),
+		ColorShiftTop = Color3.fromRGB(255, 168, 124),
+		AtmosphereColor = Color3.fromRGB(180, 184, 212),
+		AtmosphereDecay = Color3.fromRGB(180, 156, 188),
+		WaterColor = Color3.fromRGB(18, 72, 94),
 	},
 	-- Frozen Forest: the spell is broken. Golden light comes through the trees.
 	[2] = {
@@ -279,7 +294,7 @@ ZoneLookConfig.SurfaceBlendSeconds = 1.8 -- between the cavern and above ground:
 ZoneLookConfig.Auroras = { [5] = true } :: { [number]: boolean }
 
 -- Soft snowfall around the camera while a zone is still frozen (SnowController): flakes per second.
-ZoneLookConfig.Snowfall = { [2] = 70 } :: { [number]: number }
+ZoneLookConfig.Snowfall = { [1] = 45, [2] = 70 } :: { [number]: number }
 ZoneLookConfig.SnowfallBox = Vector3.new(90, 1, 90) -- studs, centred ahead of the camera
 ZoneLookConfig.SnowfallHeight = 26 -- studs above the camera
 

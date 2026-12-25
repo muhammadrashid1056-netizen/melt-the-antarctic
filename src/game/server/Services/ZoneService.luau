@@ -22,6 +22,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local CastleShell = require(script.Parent.Parent.CastleShell)
+local ClearIce = require(script.Parent.Parent.ClearIce)
 local MeltField = require(script.Parent.Parent.MeltField)
 local MountainShell = require(script.Parent.Parent.MountainShell)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -102,6 +103,9 @@ local function publishField(zoneId: number, field: MeltField.MeltField)
 	zoneFolder:SetAttribute("BlocksTotal", total)
 	zoneFolder:SetAttribute("BlocksLeft", if melted >= 1 then 0 else math.max(math.ceil(total * (1 - melted)), 1))
 	zoneFolder:SetAttribute("MeltPercent", math.floor(melted * 1000 + 0.5) / 10) -- one decimal place
+	for index in field.Parts do
+		zoneFolder:SetAttribute(`MeltPercent{index}`, math.floor(field:GetPartMelted(index) * 100)) -- BeastController
+	end
 end
 
 -- Puts a fresh copy of the template into the zone, with HP for the current party size.
@@ -346,7 +350,9 @@ function ZoneService.Reset(zoneId: number)
 		folder:SetAttribute("Thawed", nil)
 		folder:SetAttribute("FinaleAt", nil)
 		folder:SetAttribute("PenguinFree", nil)
-		folder:SetAttribute("ShipFallAt", nil)
+		folder:SetAttribute("Champion", nil)
+		folder:SetAttribute("WallStood", nil)
+		folder:SetAttribute("OtherFreeAt", nil)
 	end
 	spawnField(zoneId)
 	print(`[ZoneService] {zoneName(zoneId)} reset`)
@@ -389,6 +395,9 @@ function ZoneService.Start()
 			end
 			local field = MeltField.new(fieldConfig)
 			fields[zoneId] = field
+			if fieldConfig.Clear then
+				ClearIce.new(field, getOrCreateFolder(zonesFolder, zoneName(zoneId)))
+			end
 			if fieldConfig.Shape == "Castle" then
 				shells[zoneId] = CastleShell.new(field, getOrCreateFolder(zonesFolder, zoneName(zoneId))) :: any
 			elseif fieldConfig.Shape == "Mountain" then

@@ -19,7 +19,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
 local ZoneLookConfig = require(ReplicatedStorage.Shared.Config.ZoneLookConfig)
+local CameraController = require(script.Parent:WaitForChild("CameraController"))
 local EventEffectsController = require(script.Parent:WaitForChild("EventEffectsController"))
 
 local AtmosphereController = {}
@@ -74,6 +76,7 @@ local function setSky(sky: Sky, name: string)
 		face["Skybox" .. side] = (pictures or own)[side]
 	end
 	sky.CelestialBodiesShown = if pictures then false else own.Bodies
+	sky.SkyboxOrientation = Vector3.new(0, if pictures then pictures.Turn or 0 else 0, 0)
 end
 
 -- A sky picture cannot blend, so it changes halfway through the blend of everything else.
@@ -96,9 +99,9 @@ end
 -- Loads the pictures the zones use early, so a change never shows an empty sky.
 local function preloadSkies()
 	local pictures = {}
-	for _, look in ZoneLookConfig.Looks do
-		for _, id in (ZoneLookConfig.Skies[look.Sky] or {}) :: any do
-			table.insert(pictures, id)
+	for _, sky in ZoneLookConfig.Skies :: any do
+		for _, side in FACES do
+			table.insert(pictures, sky[side])
 		end
 	end
 	if #pictures > 0 then
@@ -116,6 +119,7 @@ local function applyLook(zoneId: number, instant: boolean, blend: number?)
 	local dof = findOrCreate("DepthOfFieldEffect", "DepthOfField") :: DepthOfFieldEffect
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds", workspace.Terrain)
 	local sky = Lighting:FindFirstChildOfClass("Sky")
+	local water = look.Water or ZoneLookConfig.Water
 	local low = lowPerformance()
 	local seconds = if instant then 0 else (if currentEvent then ZoneLookConfig.EventBlendSeconds else blend or ZoneLookConfig.BlendSeconds)
 	local tweenInfo = TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -148,7 +152,13 @@ local function applyLook(zoneId: number, instant: boolean, blend: number?)
 		Density = look.CloudDensity,
 		Color = look.CloudColor,
 	}):Play()
-	TweenService:Create(workspace.Terrain, tweenInfo, { WaterColor = look.WaterColor or ZoneLookConfig.WaterColor }):Play()
+	TweenService:Create(workspace.Terrain, tweenInfo, {
+		WaterColor = look.WaterColor or ZoneLookConfig.WaterColor,
+		WaterTransparency = water.Transparency,
+		WaterReflectance = water.Reflectance,
+		WaterWaveSize = water.WaveSize,
+		WaterWaveSpeed = water.WaveSpeed,
+	}):Play()
 	if sky then
 		sky.StarCount = look.StarCount
 		changeSky(sky, look.Sky, seconds)
@@ -260,6 +270,21 @@ local function refreshEvent()
 	end
 end
 
+-- The sky waits for the giant of Zone 1: until this player's cutscene is over, or until it would be for the others.
+local function waitForGiant(folder: Instance)
+	local finaleAt = folder:GetAttribute("FinaleAt")
+	if type(finaleAt) ~= "number" or folder:GetAttribute("WallStood") ~= true then
+		return
+	end
+	local watching = CameraController.IsCutscene()
+	while folder:GetAttribute("Thawed") and workspace:GetServerTimeNow() < finaleAt + BeastConfig.CutsceneUntil do
+		if watching and not CameraController.IsCutscene() then
+			return
+		end
+		task.wait(0.2)
+	end
+end
+
 function AtmosphereController.Start()
 	findOrCreate("Atmosphere", "Atmosphere")
 	currentZone = 1
@@ -279,8 +304,11 @@ function AtmosphereController.Start()
 		task.spawn(function()
 			local folder = workspace:WaitForChild("Zones"):WaitForChild(`Zone{zoneId}`)
 			folder:GetAttributeChangedSignal("Thawed"):Connect(function()
+				if zoneId == BeastConfig.Zone and isThawed(zoneId) then
+					waitForGiant(folder)
+				end
 				if currentZone == zoneId then
-					applyLook(zoneId, false)
+					applyLook(zoneId, false, ZoneLookConfig.ThawBlendSeconds)
 				end
 			end)
 			if currentZone == zoneId and isThawed(zoneId) then

@@ -21,6 +21,8 @@ export type Field = {
 	CrumbleSeconds: number?, -- with CrumbleCells: the longest it takes until all of an overhang is down ...
 	CollapseSeconds: number?, -- ... and until all of a part is down that nothing holds any more
 	LeastBase: number?, -- share of a low layer that must stand; with less, all above it comes down
+	Clear: boolean?, -- see-through: not drawn as terrain but by each client (ClearIceController), with invisible blocks to stand on (ClearIce)
+	SplitX: number?, -- the ice is two pieces, west and east of this X in the world: melting 90% of one is enough
 	Borrows: Borrows?, -- its Look uses another structure's slots
 	Hp: number, -- of the whole structure for a solo player (parties: ZoneConfig.PartyHpScale)
 	Shards: number, -- paid for the whole structure at Mining Yield 1
@@ -61,6 +63,8 @@ export type Brush = {
 -- One hit's shape in the world: a line with a radius at both ends. From and To are the same for a round patch.
 export type Stroke = { From: Vector3, To: Vector3, FromRadius: number, ToRadius: number }
 
+local BeastConfig = require(script.Parent.BeastConfig)
+
 local MeltConfig = {}
 
 MeltConfig.Cell = 4 -- studs: Roblox's fixed terrain cell size
@@ -87,14 +91,44 @@ MeltConfig.GlintsPerSecond = 26
 MeltConfig.VeilsPerSecond = 2.2
 MeltConfig.Wind = Vector3.new(1.9, 0, 0.8) -- studs per second squared
 
+-- Clear ice: how it looks from the foot to the top. Whiter where it is cracked.
+MeltConfig.ClearIce = {
+	Transparency = 0.02, -- of the whole piece: anything above 0, so the parts below can be see-through
+	Alpha = 0.46, -- how solid the ice looks: 0 is clear, 1 is solid
+	FootAlpha = 0.85, -- frosted at the foot ...
+	FootShades = 1.6, -- ... up to about this many sixths of its height
+	CrackAlpha = 0.35, -- more solid where it is cracked
+	Snow = Color3.fromRGB(238, 244, 252), -- lies on what faces up
+	SnowAlpha = 0.97,
+	SnowSlope = 0.55, -- how level it must be (1 is flat)
+	SnowFrom = 0.45, -- only above this part of the height
+	Smooth = 0.7, -- 0: every facet flat, 1: round
+	Reflectance = 0.12,
+	Tint = Color3.fromRGB(205, 232, 255), -- over all its colours
+	Glow = Color3.fromRGB(110, 205, 255), -- the light inside each piece; fades as it melts
+	GlowBrightness = 1,
+	GlowRange = 48, -- studs
+	RockTransparency = 0.6, -- ClearIceRocks: the glass rocks it is made of where meshes are not allowed
+	RockSize = NumberRange.new(1.9, 2.35), -- times a cell
+	RockLow = Color3.fromRGB(116, 192, 230),
+	RockHigh = Color3.fromRGB(214, 242, 252),
+	Jitter = 0.7, -- studs: how uneven its faces are
+	Low = Color3.fromRGB(38, 128, 196),
+	High = Color3.fromRGB(150, 214, 244),
+	Cracked = Color3.fromRGB(244, 252, 255),
+}
+
 MeltConfig.Fields = {
-	-- A giant wave, frozen as it crashed towards the beach.
+	-- A mammoth and a polar bear, frozen as they were about to fight, each in its own iceberg (BeastConfig). Freeing one is
+	-- enough, so each holds what a whole zone should: half of the numbers below.
 	[1] = {
 		Corner = Vector3.new(-96, 0, 40),
 		CellsX = 48,
-		CellsY = 14,
+		CellsY = 17,
 		CellsZ = 21,
-		Shape = "Wave",
+		Shape = "Beasts",
+		Clear = true,
+		SplitX = BeastConfig.SplitX,
 		Look = {
 			Slot = 23,
 			Base = Enum.Material.Glacier,
@@ -112,10 +146,9 @@ MeltConfig.Fields = {
 			},
 			Cracked = Color3.fromRGB(206, 236, 248),
 		},
-		Icicles = { Count = 46, Low = Vector3.new(-86, 10, 34), High = Vector3.new(86, 60, 62) },
-		Hp = 3000,
-		Shards = 1770,
-		Blocks = 600,
+		Hp = 6000,
+		Shards = 3540,
+		Blocks = 1200,
 	},
 	-- The ice palace in a clearing in the forest (CastleConfig): the ice behind its walls. Deep blue below, pale on top.
 	[2] = {

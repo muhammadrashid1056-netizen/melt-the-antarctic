@@ -55,6 +55,10 @@ local function draw(zoneId: number, melted: number)
 	workspace.Terrain:WriteVoxelChannels(region, CELL, { SolidMaterialIndex = materials, SolidOccupancy = fills } :: any)
 end
 
+function IceWall.IsClosed(zoneId: number): boolean
+	return barriers[zoneId] ~= nil
+end
+
 function IceWall.Close(zoneId: number)
 	local wall = FinaleConfig.Walls[zoneId]
 	if barriers[zoneId] then

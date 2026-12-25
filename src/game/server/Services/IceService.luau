@@ -245,7 +245,7 @@ local function settleLoop()
 		task.wait(MeltConfig.SettleSeconds)
 		for zoneId in MeltConfig.Fields do
 			local field = ZoneService.GetField(zoneId)
-			if field and field.Unsettled and not ZoneService.IsFinishing(zoneId) and not ZoneService.IsThawed(zoneId) then
+			if field and field.Unsettled and not ZoneService.IsFinishing(zoneId) and (field.Config.SplitX or not ZoneService.IsThawed(zoneId)) then
 				local player = lastBreaker[zoneId]
 				local shell = ZoneService.GetShell(zoneId)
 				local gone = if shell then shell:TakeLoose() else {}

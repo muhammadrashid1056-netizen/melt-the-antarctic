@@ -8,8 +8,12 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Jagged Ice Rock | DevCrispy | 139945743433812 |
 | Ice Rocks Icebergs | Festivereinhard2 | 81944483550561 |
 | Tree Dead Snow Winter | blutzer | 12796081586 |
-| Igloo | fff6ry | 104794691089153 |
-| Cute Snowman | seG1as | 11960475174 |
+| igloo | ayziloz | 5529124801 |
+| Walk-in Dome Tent - Free Sample | ntbkt6 | 112963285613936 |
+| ship (frozen in, Zone 1) | d5dtdyfi | 13021161207 |
+| snow rock | sylviaaaloves | 110712464641099 |
+| iceberg platform (ice floes) | Kerubalt | 5543530568 |
+| Yughues Rock Pack (ice around the giants) | Alsara2k | 3359141004 |
 | Snow Pile | GabeLikesCheese_1 | 8315821848 |
 | Free Low Poly Boat: Rowing Boat & Dock | SpartanXGeneral | 127438786062120 |
 | Seashells | giaxtreme | 12271376162 |
@@ -19,6 +23,7 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Flipbook Particles (Smoke) V1 (texture: steam) | arbokcompanion0 | 15383956015 |
 | Glacier 2022 Material | DesignWithMarko | 14358071611 |
 | Overcast Clouds (Realistic Cloudy Skybox) | Kasuraa3 | 111906627292355 |
+| HD Sunset Skybox (Zone 1, the storm) | PeZsmistic | 5133032250 |
 | Glowing Mushrooms | lilpotatoe2 | 11102979945 |
 | Pinetree | SM64_MAKER2exe | 8788276454 |
 | Christmas tree (second model) | ZacioGame50 | 17379306494 |
@@ -36,6 +41,8 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Meshes/mountain (canyon) | MrBridenFool | 16767318246 |
 | Realistic Terrain Materials (rock on the glacier and canyon) | Mr_Globb | 9177425093 |
 | Snow Pack (frost on the glacier and canyon) | AwesomeDevelopers | 15391752766 |
+| Mammoth NPC (Rideable) (frozen giant, Zone 1) | Godzilla333010 | 100563032260126 |
+| "Realistic Animated Bear 3D Model" (https://skfb.ly/pwvXN), the frozen bear of Zone 1 with its animations. Licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/). Changed: fur recolored white, mesh and animations converted for Roblox | WildMesh 3D (Sketchfab) | our uploads: mesh 133554560397443, color 135699055028838, normal 128348313958572 |
 | All sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

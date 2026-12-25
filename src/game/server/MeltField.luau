@@ -1,6 +1,6 @@
 --!strict
 --!native
--- MeltField: one zone's ice structure as terrain (server only): a castle, a lake, a glacier or a giant wave. It is made of
+-- MeltField: one zone's ice structure as terrain (server only): a castle, a lake, a glacier or two frozen giants. It is made of
 -- cells of 4 studs. A hit wears down the cells nearest to where it lands; a worn cell cracks and then breaks out whole.
 -- Cells that nothing holds up any more fall down (Settle).
 --
@@ -38,8 +38,10 @@ local function build(config: MeltConfig.Field)
 		HpTotal = 0,
 		HpLeft = 0,
 		CellsLeft = 0,
+		Parts = {} :: { { Fills: number, Cells: number, HpTotal: number, HpLeft: number, CellsLeft: number } }, -- the two pieces, with Field.SplitX
 		Unsettled = false, -- something broke since the last Settle
 		OnWorn = nil :: ((index: number, steps: number) -> ())?, -- a cell cracked by this many of its CrackSteps (all that were left when it goes)
+		OnRow = nil :: ((y: number, z: number) -> ())?, -- a row of cells along X looks different now (only with Field.Clear)
 		OnGone = nil :: ((index: number, fallen: boolean) -> ())?, -- called for every cell that goes (CastleShell)
 		_hidden = buffer.create(cells), -- 1: not drawn, a model shows this ice
 		_shock = buffer.create(cells), -- the least crack step a cell shows, because the ice next to it was hit
@@ -65,6 +67,12 @@ local function build(config: MeltConfig.Field)
 end
 
 export type MeltField = typeof(build((nil :: any) :: MeltConfig.Field))
+
+-- Which of the two pieces a cell or a column (they count X the same way) belongs to.
+function MeltField.GetPart(self: MeltField, index: number): number
+	local split = self.Config.SplitX
+	return if split and self.Low.X + (index % self.Config.CellsX + 0.5) * CELL > split then 2 else 1
+end
 
 local function cellAt(config: MeltConfig.Field, x: number, y: number, z: number): number
 	return (z * config.CellsY + y) * config.CellsX + x
@@ -265,6 +273,11 @@ function MeltField.new(config: MeltConfig.Field): MeltField
 			end
 		end
 	end
+	if config.SplitX then
+		for part = 1, 2 do
+			self.Parts[part] = { Fills = 0, Cells = 0, HpTotal = 0, HpLeft = 0, CellsLeft = 0 }
+		end
+	end
 	-- Bits of the shape that nothing holds up are left out.
 	buffer.copy(self._left, 0, self._start)
 	findSupport(self, self._support)
@@ -276,6 +289,11 @@ function MeltField.new(config: MeltConfig.Field): MeltField
 			else
 				table.insert(self._cells, index)
 				self._fills += fill * buffer.readf32(self._tough, index * 4)
+				local part = self.Parts[self:GetPart(index)]
+				if part then
+					part.Fills += fill * buffer.readf32(self._tough, index * 4)
+					part.Cells += 1
+				end
 			end
 		end
 	end
@@ -293,6 +311,11 @@ function MeltField.Refill(self: MeltField, hpScale: number)
 	self.HpLeft = self.HpTotal
 	self.CellsLeft = #self._cells
 	self._hpPerFill = self.HpTotal / math.max(self._fills, 1e-6)
+	for _, part in self.Parts do
+		part.HpTotal = part.Fills * self._hpPerFill
+		part.HpLeft = part.HpTotal
+		part.CellsLeft = part.Cells
+	end
 	self.Unsettled = false
 	table.clear(self._broken)
 	table.clear(self._fallen)
@@ -306,11 +329,20 @@ function MeltField.Flush(self: MeltField)
 	local config = self.Config
 	local basin = config.Basin ~= nil
 	local sliceEnd = os.clock() + DRAW_SLICE
+	local rows: { [number]: boolean } = {}
 	for key, dirty in self._dirty do
 		if os.clock() > sliceEnd then
-			return
+			break
 		end
 		self._dirty[key] = nil
+		if config.Clear then
+			for y = dirty.Y0, dirty.Y1 do
+				for z = dirty.Z0, dirty.Z1 do
+					rows[z * config.CellsY + y] = true
+				end
+			end
+			continue
+		end
 		local slots, fills = {}, {}
 		for x = dirty.X0, dirty.X1 do
 			local slotsX, fillsX = {}, {}
@@ -341,6 +373,21 @@ function MeltField.Flush(self: MeltField)
 		local high = self.Low + Vector3.new(dirty.X1 + 1, dirty.Y1 + 1, dirty.Z1 + 1) * CELL
 		workspace.Terrain:WriteVoxelChannels(Region3.new(low, high), CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills } :: any)
 	end
+	if self.OnRow then
+		for row in rows do
+			self.OnRow(row % config.CellsY, row // config.CellsY)
+		end
+	end
+end
+
+-- How a cell looks: 0 for none, 1 for whole ice, up to CrackSteps for badly cracked.
+function MeltField.GetLook(self: MeltField, x: number, y: number, z: number): number
+	local index = cellAt(self.Config, x, y, z)
+	local left = buffer.readf32(self._left, index * 4)
+	if left <= 0 then
+		return 0
+	end
+	return math.max(crackOf(left / buffer.readf32(self._start, index * 4)), buffer.readu8(self._shock, index)) + 1
 end
 
 -- Water on the floor of an empty hollow, `depth` studs deep (at most one cell). Call it only when no ice is left, or with 0.
@@ -446,6 +493,11 @@ local function take(self: MeltField, index: number, hp: number, fallen: boolean)
 	end
 	local gone = (before - after) * perFill
 	self.HpLeft = if self.CellsLeft <= 0 then 0 else math.max(self.HpLeft - gone, 0)
+	local part = self.Parts[self:GetPart(index)]
+	if part then
+		part.HpLeft -= gone
+		part.CellsLeft -= if after == 0 and before > 0 then 1 else 0
+	end
 	return gone
 end
 
@@ -886,8 +938,17 @@ function MeltField.GetShareLeft(self: MeltField, low: Vector3, high: Vector3): n
 	return if all > 0 then left / all else 0
 end
 
--- Share destroyed, 0 to 1. Exactly 1 only when nothing is left.
+-- Share of one of the two pieces destroyed.
+function MeltField.GetPartMelted(self: MeltField, index: number): number
+	local part = self.Parts[index]
+	return if part.CellsLeft <= 0 then 1 else math.clamp(1 - part.HpLeft / part.HpTotal, 0, 0.999)
+end
+
+-- Share destroyed, 0 to 1. Exactly 1 only when nothing is left. Of two pieces, the one that is furthest.
 function MeltField.GetMelted(self: MeltField): number
+	if #self.Parts > 0 then
+		return math.max(self:GetPartMelted(1), self:GetPartMelted(2))
+	end
 	return if self.CellsLeft <= 0 then 1 else math.min(1 - self.HpLeft / self.HpTotal, 0.999)
 end
 

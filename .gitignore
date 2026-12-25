@@ -17,3 +17,6 @@ desktop.ini
 # Secrets (never commit API keys)
 .env
 *.key
+
+# Downloaded model files, only needed to convert them
+src/downloads/

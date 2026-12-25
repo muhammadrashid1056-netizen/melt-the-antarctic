@@ -6,6 +6,38 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.53 · 2026-12-25 · Milestone 8b: the new polar bear, still giants that wake up, a faster cutscene (on the owner's feedback)
+- **Changed:** the polar bear is a new, much more detailed model with its own ready-made animations ("Realistic Animated Bear 3D Model" by WildMesh 3D, CC BY 4.0, picked by the owner). Fur recolored to white. In the ice it rears up in the middle of a blow.
+- **Fixed:** the mammoth's hind knees bent the wrong way. They now bend like an elephant's, and it no longer gallops but runs with a long, fast, rolling walk.
+- **Changed:** the giants stand completely still in the ice. At 25, 50 and 75% of their own ice they throw themselves against it, and from then on they stir a little more each time.
+- **Changed:** the cutscene is quicker: free after 1 second (was 3), on its feet after 2, a look at the other giant, a look at you, and through the wall at 5.6 seconds (was 9.2). It ends after 18.6 seconds (was 23).
+- **Changed:** the sky over Zone 1 stays the same after the thaw, only a little calmer with a hint of the forest's rose. It changes after the cutscene, not during it.
+- **Changed:** the old rowing boat moved out of the mammoth's way. The credits panel can show a licence note.
+
+## 0.8.52 · 2026-12-25 · Milestone 8b: a cinematic Zone 1, livelier giants (on the owner's feedback)
+- **Changed:** Zone 1 has its own sky and light: a dark storm that has torn open in fiery orange behind the giants and the castle, blue shade, long shadows, light snowfall. When the zone thaws, the storm gives way to a wide teal sky with a low golden sun over the sea, during the cutscene.
+- **Changed:** the giants' ice is deep blue, rounder and less busy, with snow on top, a frosted foot and a cold light inside that fades as it melts.
+- **Changed:** a darker sea that mirrors the sky, with bigger waves. Each zone can now have its own water. The shore has a finer snow texture.
+- **Changed:** the giants move with weight: trunk, tail, ears, fur and neck swing after the body, toes roll, legs give way on landing, back and shoulders work more in the gallop. They breathe and look about, also in the ice, where they sometimes shiver.
+- **Changed:** the cutscene camera sways slightly, as if held by hand.
+
+## 0.8.51 · 2026-12-25 · Milestone 8b: giants inside see-through ice, a better cutscene, Zone 1 polished (on the owner's feedback)
+- **Changed:** the mammoth and the polar bear are now completely enclosed in ice, and you can see them through it. The ice cracks white and breaks off as before.
+- **Changed:** new free models with a real skeleton for both. They walk, gallop, rear, roar, paw the ground and swim with feet that stay on the ground (our own movement code: other creators' animations don't load in this game). The bear's fur was recolored to white.
+- **Changed:** the cutscene is new, 23 seconds with about eight camera shots: the giant breaks out, roars, charges through the wall, turns round, walks past the camp and swims out to sea. The second giant walks to the sea too. Both are gone once they are far out.
+- **Changed:** no sand any more. The shore is snow that runs into a shelf of blue ice. Shells, driftwood and flowers are gone, and so are the grass patches under the giants.
+- **Changed:** new free models: tent, igloo, a three-masted ship frozen in off the shore, snowy rocks, ice floes. The two snowmen are gone.
+- **Changed:** softer light with less heavy blue. Clearer sea without the visible edge in it.
+- **Changed:** the result card waits until a cutscene is over.
+
+## 0.8.50 · 2026-12-25 · Milestone 8b: two frozen giants in Zone 1 instead of the wave (owner's request)
+- **Changed:** the frozen wave is gone. A woolly mammoth and a rearing polar bear, as tall as the forest's pines, stand face to face as if about to fight, each in its own piece of ice. Free models only.
+- **Added:** the giant you free first opens the way. In a cutscene of about 12 seconds (with a Skip button) it shakes off the ice, roars, backs up and smashes the ice wall to the forest. Then it stays beside the way.
+- **Added:** the other giant stays frozen. Its ice can still be melted for shards, and then it comes free too.
+- **Changed:** the zone's percentage is that of the giant furthest along. Each piece has about half of the zone's new 6,000 HP, about as much as the whole wave had.
+- **Changed:** tutorial, messages and penguins fit the giants. The ship is now a wreck on the beach. The ground between the giants is snow.
+- **Removed:** the ship's fall and the meltwater surge at the end of Zone 1.
+
 ## 0.8.49 · 2026-12-25 · Milestone 8b: the ice mountain, and you can bore through it (I5c, on the owner's feedback)
 - **Changed:** the big mountain of the Glacier Fields is now made of ice: one broad, rugged massif with sharp summits, long ridges, snow on the ridges and a glowing stream down the cleft, as in the owner's reference picture. It is about 400 studs wide and 380 tall, with soft ledges, some crags and crystal clusters. Vivid but not glaring colors from deep blue over turquoise to white. Free models only. The side mountains look as they were, but stand further out and are a bit taller.
 - **Added:** the mountain is real ice all the way through. Every tool carves holes into it, and you can bore tunnels deep into it. It is solid, with big glowing crystals frozen in its middle. It has messages at 25, 50 and 75%, a finale, and thaws for good.

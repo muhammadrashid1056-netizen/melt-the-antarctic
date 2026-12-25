@@ -53,8 +53,6 @@ local function targetPosition(target: string?): Vector3?
 		return EconomyConfig.BaseDeposits[1]
 	elseif target == "Station" then
 		return EggOdds.StationPositions[1]
-	elseif target == "Ship" then
-		return FinaleConfig.Ships[1].Frozen.Position
 	elseif target == "Penguin" then
 		for _, penguin in FinaleConfig.Penguins[1] do
 			if not penguin.Colony then

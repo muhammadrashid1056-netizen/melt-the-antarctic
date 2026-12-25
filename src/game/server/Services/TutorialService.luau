@@ -103,7 +103,8 @@ local function tick(player: Player)
 	if not data.Tutorial.PenguinFound and shore and shore:GetAttribute("PenguinFree") then
 		data.Tutorial.PenguinFound = true
 	end
-	if not data.Tutorial.ShipDown and shore and shore:GetAttribute("ShipFallAt") then
+	local melted = shore and shore:GetAttribute("MeltPercent")
+	if not data.Tutorial.ShipDown and type(melted) == "number" and melted >= TutorialConfig.SidePercent then
 		data.Tutorial.ShipDown = true
 	end
 	-- The first found egg is guaranteed, so every new player gets to hatch a pet in the first minutes.

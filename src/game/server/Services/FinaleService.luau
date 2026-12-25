@@ -5,8 +5,11 @@
 --   Finale     from FinaleConfig.StartAt on, the rest melts in a wave. Everyone in the zone shares the payout, which lands
 --              beside them. Then the zone is thawed for good (until a Refreeze), the penguins leave, each player in the
 --              zone may get a penguin as a pet (once per save), and ZoneAccessService opens the next zone.
+--   Giants     in a zone of two pieces (Field.SplitX) one piece is enough. Its animal breaks free, and the zone counts as
+--              thawed when it smashes the wall (BeastConfig times). The other piece can still be melted.
 --
 -- Zone folder attributes: PenguinFree (the single penguin's ice is gone; the tutorial uses it), FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
+--   Giants: Champion (the animal that came free), WallStood (there was a wall to smash), OtherFreeAt (server time the second came free).
 -- Remotes, server -> client:
 --   SelfMelt(points, ice)  unreliable: steam where the zone melts by itself
 --   ZoneResult(zoneId, seconds, share, players)  the result card: time taken, and the player's share of the broken ice (0 to 1)
@@ -15,6 +18,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
 local EventConfig = require(ReplicatedStorage.Shared.Config.EventConfig)
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
@@ -26,7 +30,8 @@ local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
 local EventHelpers = require(script.Parent.Events.EventHelpers)
-local FrozenShip = require(script.Parent.Parent.FrozenShip)
+local BeastBodies = require(script.Parent.Parent.BeastBodies)
+local IceWall = require(script.Parent.Parent.IceWall)
 local MeltField = require(script.Parent.Parent.MeltField)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -215,42 +220,36 @@ local function payParty(zoneId: number, field: MeltField.MeltField, state: State
 	end
 end
 
-local function runFinale(zoneId: number, field: MeltField.MeltField, state: State)
-	local zone = ZoneConfig.Get(zoneId)
-	local folder = ZoneService.GetZoneFolder(zoneId)
-	if not folder then
-		return
-	end
-	-- Before the finale's own melting is shared out.
-	local took = os.clock() - (state.StartedAt or os.clock())
-	local shares = table.clone(state.Broken)
-	folder:SetAttribute("FinaleAt", workspace:GetServerTimeNow())
-	FrozenShip.Fall(zoneId)
-	folder:SetAttribute("PenguinFree", true)
-	if EventService.IsBusy() then
-		EventService.Cancel() -- a random event gives way
-	end
-	clearHints()
-	announceRemote:FireAllClients(`{zone.Name} is thawing!`, 4, "Celebrate")
-
-	-- When the wave reaches each column.
-	local centre = state.LastPosition or (field.Low + field.High) / 2
-	local delays: { [number]: number } = {}
-	local furthest = 1
+-- Every column of a piece of the ice (all of it without one) that still holds something.
+local function getColumns(field: MeltField.MeltField, part: number?): { number }
+	local columns = {}
 	for _, patch in field:GetPatches() do
 		for _, index in patch do
-			local surface = field:GetSurface(index)
-			if surface then
-				local distance = Vector3.new(surface.X - centre.X, 0, surface.Z - centre.Z).Magnitude
-				delays[index] = distance
-				furthest = math.max(furthest, distance)
+			if not part or field:GetPart(index) == part then
+				table.insert(columns, index)
 			end
 		end
 	end
-	local spread = FinaleConfig.Seconds - FinaleConfig.DrainSeconds
+	return columns
+end
+
+-- Melts what is left of a piece (or everything), spreading out from `centre`.
+local function meltRest(zoneId: number, field: MeltField.MeltField, state: State, centre: Vector3, seconds: number, part: number?)
+	-- When the melting reaches each column.
+	local delays: { [number]: number } = {}
+	local furthest = 1
+	for _, index in getColumns(field, part) do
+		local surface = field:GetSurface(index)
+		if surface then
+			local distance = Vector3.new(surface.X - centre.X, 0, surface.Z - centre.Z).Magnitude
+			delays[index] = distance
+			furthest = math.max(furthest, distance)
+		end
+	end
+	local spread = seconds - FinaleConfig.DrainSeconds
 	local share = FinaleConfig.Tick / FinaleConfig.DrainSeconds
 	local started = os.clock()
-	while os.clock() - started < FinaleConfig.Seconds do
+	while os.clock() - started < seconds do
 		local elapsed = os.clock() - started
 		local now: { [number]: number } = {}
 		for index, distance in delays do
@@ -265,14 +264,51 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	end
 	-- Whatever is left.
 	local rest: { [number]: number } = {}
-	for _, patch in field:GetPatches() do
-		for _, index in patch do
-			rest[index] = 1
-		end
+	for _, index in getColumns(field, part) do
+		rest[index] = 1
 	end
 	local hp, points = drain(field, rest)
 	showSteam(points)
 	payParty(zoneId, field, state, hp)
+end
+
+local function runFinale(zoneId: number, field: MeltField.MeltField, state: State)
+	local zone = ZoneConfig.Get(zoneId)
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	if not folder then
+		return
+	end
+	-- Before the finale's own melting is shared out.
+	local took = os.clock() - (state.StartedAt or os.clock())
+	local shares = table.clone(state.Broken)
+	local part: number? = nil
+	local beast: BeastConfig.Beast? = nil
+	local wallStood = false
+	if field.Config.SplitX then
+		local chosen = if field:GetPartMelted(1) >= field:GetPartMelted(2) then 1 else 2
+		local champion = BeastConfig.Beasts[chosen]
+		part, beast = chosen, champion
+		wallStood = IceWall.IsClosed(zoneId + 1)
+		folder:SetAttribute("Champion", champion.Name)
+		folder:SetAttribute("WallStood", wallStood)
+		BeastBodies.Release(champion)
+	end
+	local finaleAt = workspace:GetServerTimeNow()
+	folder:SetAttribute("FinaleAt", finaleAt)
+	folder:SetAttribute("PenguinFree", true)
+	if EventService.IsBusy() then
+		EventService.Cancel() -- a random event gives way
+	end
+	clearHints()
+	announceRemote:FireAllClients(if beast then `The {string.lower(beast.Name)} is breaking free!` else `{zone.Name} is thawing!`, 4, "Celebrate")
+
+	meltRest(zoneId, field, state, state.LastPosition or (field.Low + field.High) / 2, if beast then BeastConfig.FreeSeconds else FinaleConfig.Seconds, part)
+	if beast and wallStood then
+		task.wait(math.max(finaleAt + BeastConfig.ImpactAt - workspace:GetServerTimeNow(), 0))
+	end
+	if folder:GetAttribute("FinaleAt") ~= finaleAt then
+		return -- frozen again meanwhile
+	end
 
 	ZoneService.SetThawed(zoneId)
 	ZoneAccessService.OnZoneThawed(zoneId)
@@ -315,6 +351,23 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	end
 end
 
+-- After the thaw: the second giant's ice can still be melted. At the same share it comes free too, and walks down to the sea.
+local function freeOther(zoneId: number, field: MeltField.MeltField, state: State)
+	local folder = ZoneService.GetZoneFolder(zoneId)
+	if not folder or folder:GetAttribute("OtherFreeAt") then
+		return
+	end
+	local part = if folder:GetAttribute("Champion") == BeastConfig.Beasts[1].Name then 2 else 1
+	if field:GetPartMelted(part) < FinaleConfig.StartAt then
+		return
+	end
+	local beast = BeastConfig.Beasts[part]
+	BeastBodies.Release(beast)
+	folder:SetAttribute("OtherFreeAt", workspace:GetServerTimeNow())
+	announceRemote:FireAllClients(`The {string.lower(beast.Name)} is free too! It is off for a swim.`, 5, "Celebrate")
+	meltRest(zoneId, field, state, state.LastPosition or beast.Frozen.Position, BeastConfig.FreeSeconds, part)
+end
+
 local function runZone(zoneId: number, field: MeltField.MeltField)
 	local state = newState()
 	states[zoneId] = state
@@ -322,6 +375,14 @@ local function runZone(zoneId: number, field: MeltField.MeltField)
 	while true do
 		task.wait(FinaleConfig.Tick)
 		if ZoneService.IsThawed(zoneId) then
+			if field.Config.SplitX then
+				meltLeftovers(zoneId, field, state)
+				if os.clock() >= nextScan then
+					nextScan = os.clock() + FinaleConfig.ScanEvery
+					scan(field, state)
+				end
+				freeOther(zoneId, field, state)
+			end
 			continue
 		end
 		if field:GetMelted() >= FinaleConfig.StartAt then
@@ -336,7 +397,6 @@ local function runZone(zoneId: number, field: MeltField.MeltField)
 			scan(field, state)
 			updateHints(zoneId, field, state)
 			checkPenguin(zoneId, field)
-			FrozenShip.Check(zoneId, field)
 		end
 	end
 end
@@ -364,6 +424,15 @@ function FinaleService.Start()
 		readySince[player] = nil
 		hints[player] = nil
 	end)
+	local shore = ZoneService.GetZoneFolder(BeastConfig.Zone)
+	if shore then
+		BeastBodies.Freeze(shore)
+		shore:GetAttributeChangedSignal("FinaleAt"):Connect(function()
+			if shore:GetAttribute("FinaleAt") == nil then
+				BeastBodies.Freeze(shore) -- a Refreeze
+			end
+		end)
+	end
 	for zoneId in MeltConfig.Fields do
 		local field = ZoneService.GetField(zoneId)
 		if field then
