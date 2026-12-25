@@ -1,9 +1,9 @@
 --!strict
 -- The two giants of Zone 1, a woolly mammoth and a polar bear, frozen as they were about to fight. Each is shut inside its
 -- own see-through iceberg (IceShapes.Beasts, ClearIce). It stands dead still, and stirs a little more at every checkpoint of
--- its ice. The first one set free breaks out, looks at the other one and at you, charges, smashes the ice wall to Zone 2 and
--- then runs down to the sea and swims away (BeastController, FinaleService). The other stays in its ice; once thawed it goes
--- for a swim as well.
+-- its ice. The first one set free breaks out, looks at the other one and at you, and charges right through the ice wall into
+-- Zone 2, where it settles in front of the palace (BeastController, FinaleService). The other stays in its ice; once thawed it
+-- strolls down to the sea and swims away.
 --
 -- Models: ReplicatedStorage.Beasts, saved with the place: one skinned mesh each, called Body, with its bones.
 -- Space of a model: it stands at the origin on y = 0 and looks along -Z, in studs. Angles are radians; positive lifts what
@@ -22,6 +22,8 @@ export type Pose = {
 	HeadRoll: number,
 	Jaw: number, -- positive opens it
 	Trunk: number, -- positive curls it up
+	TrunkTurn: number, -- swings it aside
+	TrunkTip: number, -- curls only its end
 	Tail: number,
 	Ears: number,
 	Sway: number, -- phase of the waves in trunk and tail
@@ -66,10 +68,17 @@ export type Beast = {
 	Skeleton: Skeleton?,
 	Feet: { [string]: string }, -- bones
 	Body: { Capsule }, -- roughly the animal as it is frozen: the ice leaves room for it
+	Mound: Capsule, -- the block of ice it stands in: a line on the ground, and how far it reaches round that
+	Heart: Vector3, -- the middle between its feet, in the ice
 	Frozen: CFrame, -- where it stands in the ice ...
 	Pose: Pose?, -- ... and how
 	Walk: Gait,
 	Run: Gait,
+	Amble: Gait?,
+	LandsAt: number, -- seconds: its front feet come down, when it is the first ...
+	OtherLandsAt: number, -- ... and when it is the second
+	Rest: Vector3, -- where it settles in Zone 2 ...
+	RestBody: { Offset: Vector3, Size: Vector3 }, -- ... and what players bump into there
 	Rears: number, -- how far it goes up on its hind legs to roar
 	Roar: string, -- SoundConfig.Sfx
 }
@@ -81,38 +90,71 @@ BeastConfig.SplitX = 0 -- west of this is the mammoth's ice, east of it the bear
 
 -- Seconds after FinaleAt.
 BeastConfig.FreeSeconds = 1 -- the last ice bursts off
-BeastConfig.LandedAt = 2 -- it stands on its four feet and looks at the other one
-BeastConfig.YouAt = 2.9 -- it looks at you
-BeastConfig.ChargeAt = 4.2 -- off to the wall
-BeastConfig.ImpactAt = 5.6 -- the wall breaks
-BeastConfig.ThroughAt = 6.1
-BeastConfig.CheerUntil = 8.2
-BeastConfig.TurnedAt = 10.1 -- it has turned round to the sea
-BeastConfig.ShoreAt = 13.1 -- it reaches the water
-BeastConfig.CutsceneUntil = 18.6
-BeastConfig.GoneAt = 42 -- far out at sea
--- The second one: no wall to break. It looks at you, and walks down to the sea.
-BeastConfig.OtherShoreAt = 11.5
+-- The bear ends the lunge it was frozen in: seconds after it came free, and seconds into the clip. From 0.9 on it falls as fast
+-- as something that heavy falls from that height: slowly at first, then with all its weight on one paw, and on the other.
+BeastConfig.Lunge = {
+	Vector2.new(0, 0.57),
+	Vector2.new(0.35, 0.68),
+	Vector2.new(0.9, 0.9),
+	Vector2.new(1.0, 0.95),
+	Vector2.new(1.13, 1),
+	Vector2.new(1.3, 1.05),
+	Vector2.new(1.47, 1.1),
+	Vector2.new(1.52, 1.13),
+	Vector2.new(1.75, 1.25),
+	Vector2.new(2.05, 1.4),
+	Vector2.new(2.6, 1.6),
+	Vector2.new(5.4, 3),
+}
+BeastConfig.SecondPaw = 0.5 -- seconds after the first
+BeastConfig.LandDrop = 5 -- studs its body goes down between its legs as it lands, before it dies out
+BeastConfig.WalkDrop = 0.7 -- ... at every step
+BeastConfig.RunDrop = 1.1
+BeastConfig.Nod = 0.022 -- radians the front goes down for every stud of that
+BeastConfig.TrunkSwing = 0.34 -- radians the mammoth's trunk swings aside by itself, at most ...
+BeastConfig.TrunkCurl = 0.55 -- ... and its tip curls in and out
+BeastConfig.Shift = 0.9 -- studs the bear leans from one side to the other while it stands
+BeastConfig.OtherAt = 3.5 -- it looks at the other one
+BeastConfig.YouAt = 6.1 -- it looks at you
+BeastConfig.CrouchSeconds = 0.9 -- the bear gathers itself
+BeastConfig.ChargeAt = 10 -- off to the wall
+BeastConfig.ImpactAt = 11.6 -- the wall breaks
+BeastConfig.HangSeconds = 0.16 -- ... and holds it for a blink
+BeastConfig.RestAt = 20.4 -- it has reached its place in the forest
+BeastConfig.TurnSeconds = 5.6 -- there it turns round, to face who comes up the path
+BeastConfig.TurnBy = math.pi
+BeastConfig.Slows = 2.6 -- 1: it keeps its speed to the end; more: it slows down sooner
+BeastConfig.CutsceneUntil = 19.6
+BeastConfig.PassAt = 1.15 -- seconds after the hit: it runs past the camera
+-- The second one, in seconds after OtherFreeAt: no wall to break and nobody to fight.
+BeastConfig.Other = {
+	ShakeAt = 7.4, -- it shakes the ice off
+	GapAt = 9.8, -- it looks at the hole in the wall
+	YouAt = 12, -- at you
+	LeaveAt = 14.6,
+	ShoreAt = 24, -- it stops at the water
+	SwimAt = 28, -- in it goes
+	GoneAt = 62, -- far out at sea
+	Gap = Vector3.new(0, 22, 172),
+}
 
 -- How much an animal stirs in its ice, 0 to 1, by the percentage of that ice which is gone (as in FinaleConfig.Moments).
 BeastConfig.Stirs = { { Percent = 75, Much = 1 }, { Percent = 50, Much = 0.5 }, { Percent = 25, Much = 0.2 } }
-BeastConfig.JoltSeconds = 1.6 -- it strains against the ice when a checkpoint is reached
+BeastConfig.JoltSeconds = 4.5 -- it slowly leans against the ice when a checkpoint is reached
 BeastConfig.You = Vector3.new(0, 6, 20) -- where it looks when it looks at you
 
 BeastConfig.CutsceneFrom = 0.5
 BeastConfig.AliveReach = 190 -- studs from the camera: closer by, an animal in the ice stirs
 BeastConfig.CutsceneReach = 260 -- studs from the middle of the zone: players further away keep their own view
 
--- Where its feet are in the charge: the nose in the wall, and pushed on into the gap.
-BeastConfig.Impact = Vector3.new(0, 0, 134)
-BeastConfig.Through = Vector3.new(0, 0, 150)
-BeastConfig.Shore = Vector3.new(6, 0, -14) -- its front feet are in the water here
-BeastConfig.OutToSea = Vector3.new(-30, 0, -520)
+BeastConfig.Impact = Vector3.new(0, 0, 134) -- where its feet are when its nose hits the wall
+BeastConfig.ForestLevel = 2 -- the ground behind the wall
+BeastConfig.Shore = Vector3.new(2, 0, -24) -- its front feet are in the water here
+BeastConfig.OutToSea = Vector3.new(-60, 0, -520)
 BeastConfig.SwimSpeed = 16 -- studs per second
-BeastConfig.WaterLevel = -3
-BeastConfig.SwimFrom = -46 -- from this Z on it no longer walks on the ground ...
-BeastConfig.SwimAt = -92 -- ... and here it swims
-BeastConfig.SwimDepth = 0.62 -- share of Tall under water when it swims
+BeastConfig.WaterLevel = -4
+BeastConfig.SeaBed = -36 -- in the channel they swim out through (made in the place)
+BeastConfig.SwimDepth = 0.6 -- share of Tall under water when it swims
 
 function BeastConfig.NewPose(changes: { [string]: number | Vector3 }?): Pose
 	local pose: any = {
@@ -128,6 +170,8 @@ function BeastConfig.NewPose(changes: { [string]: number | Vector3 }?): Pose
 		HeadRoll = 0,
 		Jaw = 0,
 		Trunk = 0,
+		TrunkTurn = 0,
+		TrunkTip = 0,
 		Tail = 0,
 		Ears = 0,
 		Sway = 0,
@@ -202,11 +246,17 @@ BeastConfig.Beasts = {
 			{ From = Vector3.new(5, 25, 21), To = Vector3.new(5, 3, 25), Radius = 5.5 },
 			{ From = Vector3.new(0, 28, 26), To = Vector3.new(-2, 10, 33), Radius = 2 },
 		},
+		Mound = { From = Vector3.new(0, 0, 16), To = Vector3.new(0, 0, -24), Radius = 22 },
+		Heart = Vector3.new(0, 0, 8),
 		Frozen = facing(-54, 86, 20, 76),
 		Pose = BeastConfig.NewPose({ Rear = 0.1, Neck = 0.12, Head = 0.1, Trunk = 3.1, Jaw = 0.35, Ears = 0.5, FrontLeft = Vector3.new(0, 11, -8), FrontLeftSole = -0.7, BackRight = Vector3.new(0, 0, 5) }),
 		Walk = { Length = 27, Duty = 0.64, Step = 4, Starts = { BackLeft = 0, FrontLeft = 0.25, BackRight = 0.5, FrontRight = 0.75 } },
 		-- Like an elephant it never gallops: a long, fast, rolling walk.
 		Run = { Length = 56, Duty = 0.46, Step = 5.5, Starts = { BackLeft = 0, FrontLeft = 0.22, BackRight = 0.5, FrontRight = 0.72 } },
+		LandsAt = 2.6,
+		OtherLandsAt = 2.8,
+		Rest = Vector3.new(50, 0, 258),
+		RestBody = { Offset = Vector3.new(0, 20, 2), Size = Vector3.new(18, 40, 40) },
 		Rears = 0.3,
 		Roar = "MammothRoar",
 	},
@@ -230,10 +280,17 @@ BeastConfig.Beasts = {
 			{ From = Vector3.new(8.2, 23, -5), To = Vector3.new(14.6, 12, -9), Radius = 6.5 },
 			{ From = Vector3.new(14.6, 12, -9), To = Vector3.new(16.2, 3, -4), Radius = 5 },
 		},
+		Mound = { From = Vector3.new(3, 0, 2), To = Vector3.new(3, 0, -20), Radius = 27 },
+		Heart = Vector3.new(3, 0, -7),
 		Frozen = facing(60, 86, -20, 76),
 		-- Starts: when each foot comes down in the clip.
 		Walk = { Length = 39.8, Duty = 0.6, Step = 0, Starts = { BackLeft = 0.52, FrontLeft = 0.73, BackRight = 0, FrontRight = 0.24 } },
-		Run = { Length = 78, Duty = 0.4, Step = 0, Starts = { BackLeft = 0.88, FrontLeft = 0.12, BackRight = 0, FrontRight = 0.31 } },
+		Run = { Length = 99.45, Duty = 0.4, Step = 0, Starts = { BackLeft = 0.88, FrontLeft = 0.12, BackRight = 0, FrontRight = 0.31 } },
+		Amble = { Length = 29.8, Duty = 0.65, Step = 0, Starts = { BackLeft = 0.52, FrontLeft = 0.73, BackRight = 0, FrontRight = 0.24 } },
+		LandsAt = 2.52,
+		OtherLandsAt = 2.52,
+		Rest = Vector3.new(46, 0, 256),
+		RestBody = { Offset = Vector3.new(0, 18, 3), Size = Vector3.new(22, 36, 24) },
 		Rears = 0,
 		Roar = "BearRoar",
 	},
@@ -246,6 +303,15 @@ function BeastConfig.Find(name: unknown): Beast?
 		end
 	end
 	return nil
+end
+
+-- Where its way through the forest bends towards its place.
+function BeastConfig.GetTurn(beast: Beast): Vector3
+	return Vector3.new(-math.sign(beast.Rest.X) * 4, 0, 240)
+end
+
+function BeastConfig.GetRest(beast: Beast): CFrame
+	return CFrame.lookAlong(beast.Rest + Vector3.new(0, BeastConfig.ForestLevel, 0), beast.Rest - BeastConfig.GetTurn(beast)) * CFrame.Angles(0, BeastConfig.TurnBy, 0)
 end
 
 -- The capsules of the frozen animal in the world.

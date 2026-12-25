@@ -14,6 +14,7 @@ ClearIceMesh.__index = ClearIceMesh
 
 local CELL = MeltConfig.Cell
 local SHADES = 6 -- colours from the foot to the top
+local FROSTS = 5 -- ... each from clear to white
 local EDGES: { { Vector3 } } = {} -- the 12 edges of a cube, between corners
 for a = 0, 1 do
 	for b = 0, 1 do
@@ -37,27 +38,28 @@ end
 
 export type Cells = { X: number, Y: number, Z: number, Low: Vector3 }
 
-local function build(cells: Cells, mesh: EditableMesh, part: MeshPart, isHidden: (Vector3) -> boolean)
+local function build(cells: Cells, mesh: EditableMesh, part: MeshPart, isHidden: (Vector3) -> boolean, getDistance: (Vector3) -> number)
 	return setmetatable({
 		Part = part,
 		_mesh = mesh,
 		_cells = cells,
 		_middle = part.Position,
 		_isHidden = isHidden, -- true for a spot nobody can see, inside the animal
+		_getDistance = getDistance, -- studs from a spot to the surface of the untouched ice, negative in it
+		_depths = {} :: { [Vector3]: number }, -- the same for the middles of cells, kept
 		_looks = buffer.create(cells.X * cells.Y * cells.Z),
 		_dirty = {} :: { [Vector3]: boolean }, -- cells whose sides have to be made again
 		_faces = {} :: { [Vector3]: { number } },
 		_corners = {} :: { [Vector3]: number }, -- by cube
 		_normals = {} :: { [Vector3]: { number } },
 		_spare = {} :: { number }, -- normals to use again
-		_shades = {} :: { { number } }, -- by look, then from the foot up
-		_snow = {} :: { number }, -- by look: what lies on top
+		_shades = {} :: { { number } }, -- by look, then from the foot up, then from clear to frosted
 	}, ClearIceMesh)
 end
 
-export type ClearIceMesh = typeof(build((nil :: any) :: Cells, (nil :: any) :: EditableMesh, (nil :: any) :: MeshPart, (nil :: any) :: (Vector3) -> boolean))
+export type ClearIceMesh = typeof(build((nil :: any) :: Cells, (nil :: any) :: EditableMesh, (nil :: any) :: MeshPart, (nil :: any) :: (Vector3) -> boolean, (nil :: any) :: (Vector3) -> number))
 
-function ClearIceMesh.new(cells: Cells, isHidden: (Vector3) -> boolean): ClearIceMesh?
+function ClearIceMesh.new(cells: Cells, isHidden: (Vector3) -> boolean, getDistance: (Vector3) -> number): ClearIceMesh?
 	local made, mesh, part = pcall(function(): (EditableMesh, MeshPart)
 		local mesh = AssetService:CreateEditableMesh()
 		-- Two tiny triangles in the far corners, so the part is as big as the whole box from the start.
@@ -81,9 +83,9 @@ function ClearIceMesh.new(cells: Cells, isHidden: (Vector3) -> boolean): ClearIc
 	part.CastShadow = false
 	part.Position = cells.Low + Vector3.new(cells.X, cells.Y, cells.Z) * CELL / 2
 	part.Color = MeltConfig.ClearIce.Tint
-	part.Material = Enum.Material.SmoothPlastic
+	part.Material = MeltConfig.ClearIce.Material
 	part.Reflectance = MeltConfig.ClearIce.Reflectance
-	local self = build(cells, mesh, part, isHidden)
+	local self = build(cells, mesh, part, isHidden, getDistance)
 	local look = MeltConfig.ClearIce
 	for crack = 1, MeltConfig.CrackSteps do
 		local shades = {}
@@ -91,10 +93,13 @@ function ClearIceMesh.new(cells: Cells, isHidden: (Vector3) -> boolean): ClearIc
 			local color = look.Low:Lerp(look.High, shade / (SHADES - 1)):Lerp(look.Cracked, (crack - 1) / (MeltConfig.CrackSteps - 1) * 0.85)
 			local foot = math.max(0, 1 - shade / look.FootShades)
 			local cracked = (crack - 1) / (MeltConfig.CrackSteps - 1)
-			table.insert(shades, mesh:AddColor(color:Lerp(look.Snow, foot * 0.35), math.min(1, look.Alpha + (look.FootAlpha - look.Alpha) * foot + cracked * look.CrackAlpha)))
+			local alpha = math.min(1, look.Alpha + (look.FootAlpha - look.Alpha) * foot + cracked * look.CrackAlpha)
+			for frost = 0, FROSTS - 1 do
+				local white = frost / (FROSTS - 1) * look.SnowMost
+				table.insert(shades, mesh:AddColor(color:Lerp(look.Snow, math.max(foot * 0.35, white)), alpha + (look.SnowAlpha - alpha) * white))
+			end
 		end
 		table.insert(self._shades, shades)
-		table.insert(self._snow, mesh:AddColor(look.Snow, look.SnowAlpha))
 	end
 	return self
 end
@@ -139,6 +144,15 @@ local function fillOf(self: ClearIceMesh, x: number, y: number, z: number): numb
 	return own(x, y, z) * 0.45 + around / 6 * 0.55
 end
 
+local function depthOf(self: ClearIceMesh, cell: Vector3): number
+	local depth = self._depths[cell]
+	if not depth then
+		depth = self._getDistance(self._cells.Low + (cell + Vector3.one / 2) * CELL)
+		self._depths[cell] = depth
+	end
+	return depth
+end
+
 -- Where the ice's surface runs through a cube, in cells, and which way is out of the ice there.
 local function cornerOf(self: ClearIceMesh, cube: Vector3): (Vector3, Vector3)
 	local sum, count, out = Vector3.zero, 0, Vector3.zero
@@ -147,10 +161,22 @@ local function cornerOf(self: ClearIceMesh, cube: Vector3): (Vector3, Vector3)
 		local iceA, iceB = getLook(self, a.X, a.Y, a.Z) > 0, getLook(self, b.X, b.Y, b.Z) > 0
 		if iceA ~= iceB then
 			local fillA, fillB = fillOf(self, a.X, a.Y, a.Z), fillOf(self, b.X, b.Y, b.Z)
-			local way = if math.abs(fillA - fillB) > 0.01 then math.clamp((fillA - 0.5) / (fillA - fillB), 0.05, 0.95) else 0.5
-			sum += a:Lerp(b, way)
+			local ice, air = if iceA then a else b, if iceA then b else a
+			local depth = depthOf(self, air)
+			local way
+			if depth > 0 then
+				-- There never was ice in the empty one: the surface lies where the shape has it, a bit deeper when cracked.
+				local inside = math.max(-depthOf(self, ice), 0.4)
+				local look = getLook(self, ice.X, ice.Y, ice.Z)
+				way = math.clamp(inside / (inside + depth) - (1 - MeltConfig.CrackFill[look]), 0.03, 0.97)
+				sum += ice:Lerp(air, way)
+				out += (air - ice) * (inside + depth) / CELL
+			else
+				way = if math.abs(fillA - fillB) > 0.01 then math.clamp((fillA - 0.5) / (fillA - fillB), 0.05, 0.95) else 0.5
+				sum += a:Lerp(b, way)
+				out += (b - a) * (fillA - fillB)
+			end
 			count += 1
-			out += (b - a) * (fillA - fillB)
 		end
 	end
 	local random = Random.new((cube.X * 73 + cube.Y * 179 + cube.Z * 283) % 100003)
@@ -244,10 +270,14 @@ function ClearIceMesh.Update(self: ClearIceMesh, seconds: number): boolean
 				end
 				mesh:SetFaceNormals(face, faceNormals)
 				local colors = {}
-				local snowy = side.Out.Y > 0.5 and flat.Y > MeltConfig.ClearIce.SnowSlope and cell.Y > cells.Y * MeltConfig.ClearIce.SnowFrom
+				local slope = MeltConfig.ClearIce.SnowSlope
 				for at, spot in { a, b, c } do
 					local up = math.clamp((spot.Y - origin.Y) / (cells.Y * CELL), 0, 0.999)
-					colors[at] = if snowy then self._snow[look] else self._shades[look][math.floor(up * SHADES) + 1]
+					-- Frost where it faces up, in uneven patches.
+					local out = outs[three[at]]
+					local level = if out.Magnitude > 0.01 then out.Unit.Y else flat.Y
+					local frost = math.clamp((level + math.noise(spot.X / 9, spot.Y / 9, spot.Z / 9) * 0.5 - slope.Min) / (slope.Max - slope.Min), 0, 1)
+					colors[at] = self._shades[look][math.floor(up * SHADES) * FROSTS + math.round(frost * (FROSTS - 1)) + 1]
 				end
 				mesh:SetFaceColors(face, colors)
 				table.insert(faces, face)

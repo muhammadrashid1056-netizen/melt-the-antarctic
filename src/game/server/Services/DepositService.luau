@@ -42,6 +42,8 @@ local lastSaleAt: { [Player]: number } = {}
 local lastPlaceAt: { [Player]: number } = {}
 local soldRemote: RemoteEvent
 
+local RIM = 0.55 -- studs: the glowing edge of the pad
+
 local function buildPlaceholder(): Model
 	local model = Instance.new("Model")
 
@@ -69,6 +71,14 @@ local function buildPlaceholder(): Model
 	pad.CanCollide = false
 	pad.CastShadow = false
 	pad.Parent = model
+	-- Only its rim glows.
+	local plate = pad:Clone()
+	plate.Name = "Plate"
+	plate.Size = Vector3.new(0.7, pad.Size.Y - RIM * 2, pad.Size.Z - RIM * 2)
+	plate.CFrame = pad.CFrame * CFrame.new(0.05, 0, 0)
+	plate.Color = Color3.fromRGB(34, 104, 96)
+	plate.Material = Enum.Material.SmoothPlastic
+	plate.Parent = model
 
 	local post = Instance.new("Part")
 	post.Name = "SignPost"

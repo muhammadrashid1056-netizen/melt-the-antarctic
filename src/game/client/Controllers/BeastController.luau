@@ -2,14 +2,14 @@
 -- BeastController: draws the two giants of Zone 1 (BeastConfig) on this client and plays their way out of the ice.
 -- Everything follows from the server's times on the zone folder, so all screens match, also for someone who joins later:
 --   MeltPercent1 and 2    how far each one's ice is gone: they stand dead still, and stir more at every checkpoint
---   FinaleAt + Champion   that animal breaks out of its ice, looks at the other one and at you, smashes the ice wall, turns
---                         round, runs down to the sea and swims away (WallStood false: the way was open already, so it goes
---                         straight to the sea)
---   OtherFreeAt           the second one comes free and walks to the sea
+--   FinaleAt + Champion   that animal breaks out of its ice, looks at the other one and at you, charges right through the ice
+--                         wall and settles in the forest of Zone 2 (WallStood false: the way was open already)
+--   OtherFreeAt           the second one shakes the ice off, strolls down to the sea and swims away
 -- Players in the zone see the first one as a cutscene with a Skip button. The animals block nobody here: BeastBodies does
 -- that on the server, while they are frozen. The mammoth is moved by BeastRig (worked-out poses), the bear by BeastClips
 -- (ready-made movements).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -37,19 +37,27 @@ type Giant = {
 	Rig: BeastRig.Rig?, -- one of the two
 	Clips: BeastClips.Rig?,
 	Charge: Path, -- from the ice into the wall
-	ToSea: Path, -- from the wall to the water
-	Straight: Path, -- from the ice to the water
+	Into: Path, -- on through it, to where it rests
+	ToSea: Path, -- from the ice to the water
 	Began: number?,
 	Last: number,
 	Steps: { [string]: number }, -- how often each foot has come down
+	StepGait: BeastConfig.Gait?,
+	Phases: { number }, -- rounds of the legs on the way into the forest
+	Splashed: boolean?, -- it is in the water up to its chest
+	Idle: number, -- how much it stands, 0 to 1
+	Curl: number, -- radians its trunk is curled up more, to stay out of the ground
+	Drop: number, -- studs its body sinks between its legs now
+	Shown: Pose?, -- the mammoth as it was drawn last
 	At: CFrame,
 	Much: number, -- how much it stirs in the ice now
 	Wanted: number, -- ... and by its checkpoint
 	JoltAt: number, -- os.clock() of the last checkpoint
+	Rest: any, -- its last State in the ice: it breaks out from there
 }
 type Look = BeastClips.Extra
 -- Where it is and how: Phase counts rounds of the legs, Gait is nil when it stands. It has a Pose, or a Stance with a Look.
-type State = { At: CFrame, Pose: Pose?, Stance: BeastClips.Stance?, Look: Look?, Phase: number, Gait: BeastConfig.Gait? }
+type State = { At: CFrame, Pose: Pose?, Stance: BeastClips.Stance?, Look: Look?, Phase: number, Gait: BeastConfig.Gait?, Float: number? }
 
 local player = Players.LocalPlayer
 local random = Random.new()
@@ -63,8 +71,15 @@ local foam: ParticleEmitter
 
 local FEET = { "FrontLeft", "FrontRight", "BackLeft", "BackRight" }
 local PATH_STEPS = 60
+-- Where the mammoth has its feet.
+local STANDS = { FrontLeft = Vector3.new(-5, 0, -8), FrontRight = Vector3.new(5, 0, -8), BackLeft = Vector3.new(-5, 0, 21), BackRight = Vector3.new(5, 0, 21) }
 local NEUTRAL = BeastConfig.NewPose()
 local NO_LOOK: Look = { Yaw = 0, Pitch = 0, Jaw = 0 }
+local STRAIN = 0.03 -- seconds of the clip it leans back when it strains
+local TRUNK_ABOVE = 2 -- studs its tip stays above the ground
+local SIT_LIFT = 1.8 -- studs: in the clip it sits that deep in the ground
+local SIT_SPEED = 0.62 -- share of the clip's speed when it sits down
+local CROUCHED = 0.4 -- seconds into StartRun: gathered, and off
 local FROZEN_BLOW = 0.6 -- the bear is frozen this far into its Swipe, up on its hind legs
 local onGround = RaycastParams.new()
 onGround.FilterType = Enum.RaycastFilterType.Include
@@ -83,6 +98,12 @@ end
 -- Up at `from`, down again before `to`; `ramp` seconds each.
 local function swell(t: number, from: number, to: number, ramp: number): number
 	return math.min(smooth((t - from) / ramp), smooth((to - t) / ramp))
+end
+
+-- The same with a softer start and end, for heads and cameras.
+local function ease(way: number): number
+	way = math.clamp(way, 0, 1)
+	return way * way * way * (way * (way * 6 - 15) + 10)
 end
 
 local function blend(from: Pose, to: Pose, way: number): Pose
@@ -195,9 +216,9 @@ local function roarPose(beast: BeastConfig.Beast, now: number, rear: number): Po
 		Rear = rear,
 		Roll = math.sin(now * 2.6) * 0.03,
 		Back = 0.12,
-		Neck = 0.18 - rear * 0.4 + math.sin(now * 31) * 0.014,
+		Neck = 0.18 - rear * 0.4,
 		NeckTurn = math.sin(now * 3.1) * 0.16,
-		Head = 0.22 - rear * 0.3 + math.sin(now * 27) * 0.016,
+		Head = 0.22 - rear * 0.3,
 		HeadTurn = math.sin(now * 3.1 + 0.5) * 0.12,
 		Jaw = 0.62,
 		Trunk = 3.3 + math.sin(now * 5) * 0.25,
@@ -211,25 +232,46 @@ local function roarPose(beast: BeastConfig.Beast, now: number, rear: number): Po
 	})
 end
 
--- Pushes against the ice from inside. `strength` 0 to 1.
+-- Pushes against the ice from inside, just before it bursts. `strength` 0 to 1.
 local function strainPose(beast: BeastConfig.Beast, t: number, strength: number): Pose
 	local pose = table.clone(beast.Pose :: Pose)
-	local push = math.max(math.sin(t * 9), 0) ^ 2 * strength
-	pose.Rear += push * 0.05
-	pose.Neck += push * 0.16 + math.sin(t * 38) * 0.02 * strength
-	pose.HeadTurn += math.sin(t * 11) * 0.1 * strength
-	pose.Roll += math.sin(t * 34) * 0.012 * strength
-	pose.BackTurn += math.sin(t * 7) * 0.07 * strength
-	pose.FrontLeft += Vector3.new(0, push * 3, -push * 4)
-	pose.FrontRight += Vector3.new(0, 0, push * 2)
-	pose.Sway = t * 6 * strength
+	pose.Rear += strength * 0.05
+	pose.Neck += strength * 0.14
+	pose.HeadTurn += math.sin(t * 5) * 0.08 * strength
+	pose.BackTurn += math.sin(t * 4) * 0.05 * strength
+	pose.FrontLeft += Vector3.new(0, strength * 3, -strength * 4)
+	pose.FrontRight += Vector3.new(0, 0, strength * 2)
 	return pose
 end
 
 local function strainStance(t: number, strength: number): (BeastClips.Stance, Look)
-	local push = math.max(math.sin(t * 9), 0) ^ 2 * strength
-	return { Clip = "Swipe", Time = FROZEN_BLOW + push * 0.05 + math.sin(t * 36) * 0.004 * strength },
-		{ Yaw = math.sin(t * 11) * 0.16 * strength, Pitch = push * 0.12, Jaw = push * 0.5 }
+	return { Clip = "Swipe", Time = FROZEN_BLOW - strength * STRAIN },
+		{ Yaw = math.sin(t * 5) * 0.1 * strength, Pitch = strength * 0.1, Jaw = strength * 0.5 }
+end
+
+-- In the ice, `much` 0 to 1: only its head drifts, slowly, and now and then an ear or the trunk. `lean` 0 to 1: it leans
+-- into the ice with all its weight, and gives up again.
+local function stirring(giant: Giant, now: number, much: number, lean: number): State
+	local beast = giant.Beast
+	-- Not all the time: it stirs, and is quiet again.
+	local stirs = much * ease(math.noise(now * 0.11, 40) + 0.55)
+	local yaw = math.noise(now * 0.2, 9) * 0.85 * stirs + lean * 0.09
+	local pitch = math.noise(now * 0.17, 3) * 0.4 * stirs + lean * 0.07
+	if giant.Clips then
+		local look: Look = { Yaw = yaw, Pitch = pitch, Jaw = lean * 0.22, BodyYaw = lean * 0.12 }
+		return { At = beast.Frozen, Stance = { Clip = "Swipe", Time = FROZEN_BLOW + lean * 0.016 }, Look = look, Phase = 0 }
+	end
+	local pose = table.clone(beast.Pose :: Pose)
+	pose.HeadTurn += yaw * 0.6
+	pose.NeckTurn += yaw * 0.4
+	pose.HeadRoll += math.noise(now * 0.1, 15) * 0.07 * stirs
+	pose.Neck += pitch
+	pose.Rear += lean * 0.02
+	pose.BackTurn += lean * 0.03
+	pose.FrontLeft += Vector3.new(0, lean * 0.8, -lean * 1.2)
+	pose.Trunk += math.noise(now * 0.2, 27) * 0.7 * stirs + lean * 0.12
+	pose.Ears += math.noise(now * 0.2, 21) * 0.25 * stirs
+	return { At = beast.Frozen, Pose = pose, Phase = 0 }
 end
 
 -- Head down, one front foot scraping the ground.
@@ -249,10 +291,6 @@ local function pawPose(t: number): Pose
 		FrontRight = foot,
 		FrontRightSole = if way < 0.55 then -0.2 else -0.8,
 	})
-end
-
-local function ramPose(): Pose
-	return BeastConfig.NewPose({ Lift = -2, Rear = -0.05, Back = -0.08, Neck = -0.42, Head = -0.3, Trunk = 1.6, Ears = 0.1, Tail = 1.4, FrontLeft = Vector3.new(0, 3, -9), FrontRight = Vector3.new(0, 0, -5), BackLeft = Vector3.new(0, 0, 9), BackRight = Vector3.new(0, 0, 6) })
 end
 
 -- Paddles, with its head (and the trunk) out of the water.
@@ -281,17 +319,17 @@ end
 -- It breathes, shifts its weight, looks about and flicks an ear, whatever else it does.
 local function alive(pose: Pose, t: number, much: number): Pose
 	local new = table.clone(pose)
-	local breath = math.sin(t * 1.9)
+	local breath = math.sin(t * 1.3)
 	new.Lift += breath * 0.35 * much
 	new.Back += breath * 0.018 * much
-	new.Neck += math.sin(t * 1.9 - 0.8) * 0.03 * much
-	new.Head += math.sin(t * 1.9 - 1.4) * 0.018 * much
-	new.Roll += math.sin(t * 0.83) * 0.012 * much
-	new.NeckTurn += math.noise(t * 0.45, 3) * 0.22 * much
-	new.HeadTurn += math.noise(t * 0.7, 9) * 0.22 * much
-	new.HeadRoll += math.noise(t * 0.5, 15) * 0.12 * much
-	new.Ears += math.max(math.noise(t * 1.7, 21) - 0.15, 0) * 0.9 * much
-	new.Trunk += math.sin(t * 0.9) * 0.16 * much
+	new.Neck += math.sin(t * 1.3 - 0.8) * 0.03 * much
+	new.Head += math.sin(t * 1.3 - 1.4) * 0.018 * much
+	new.Roll += math.sin(t * 0.5) * 0.012 * much
+	new.NeckTurn += math.noise(t * 0.22, 3) * 0.22 * much
+	new.HeadTurn += math.noise(t * 0.3, 9) * 0.22 * much
+	new.HeadRoll += math.noise(t * 0.2, 15) * 0.12 * much
+	new.Ears += math.max(math.noise(t * 1, 21) - 0.15, 0) * 0.9 * much
+	new.Trunk += math.sin(t * 0.6) * 0.16 * much
 	new.Jaw += math.max(breath, 0) * 0.04 * much
 	return new
 end
@@ -310,39 +348,96 @@ local function land(pose: Pose, late: number): Pose
 	return new
 end
 
--- Down to the feet: stands on the ground, or floats once it is out at sea.
-local function settle(beast: BeastConfig.Beast, at: CFrame): CFrame
+-- The height of the ground at a spot, under water too.
+local function groundAt(spot: Vector3): number
 	local C = BeastConfig
-	local function heightAt(spot: Vector3): number
-		if spot.Z > C.SwimFrom + 60 then
-			return 0
-		end
-		local hit = workspace:Raycast(Vector3.new(spot.X, 20, spot.Z), Vector3.new(0, -50, 0), onGround)
-		return if hit then hit.Position.Y else -9
+	local function cast(z: number): number
+		local hit = workspace:Raycast(Vector3.new(spot.X, 20, z), Vector3.new(0, -80, 0), onGround)
+		return if hit then hit.Position.Y elseif z > 150 then C.ForestLevel elseif z > 0 then 0 else C.SeaBed
 	end
-	local front, back = at.Position + at.LookVector * 12, at.Position - at.LookVector * 16
-	local floating = smooth((C.SwimFrom - at.Position.Z) / (C.SwimFrom - C.SwimAt))
-	local low = C.WaterLevel - beast.Tall * C.SwimDepth
-	local frontY, backY = heightAt(front), heightAt(back)
-	frontY += (low - frontY) * floating
-	backY += (low - backY) * floating
-	return CFrame.lookAt(Vector3.new(back.X, backY, back.Z), Vector3.new(front.X, frontY, front.Z)) * CFrame.new(0, 0, -16)
+	local from, to = wall.Corner.Z - 4, wall.Corner.Z + wall.Size.Z + 4
+	if spot.Z > from and spot.Z < to then
+		-- The ice wall may still stand there: from the one side of it to the other.
+		local way = (spot.Z - from) / (to - from)
+		return cast(from) * (1 - way) + cast(to) * way
+	end
+	return cast(spot.Z)
 end
 
--- Where its head turns: at the other animal, then at you.
+-- Down to the feet: stands on the ground, also on the sea bed, until the water is deep enough to carry it. Also gives how
+-- much it floats: 0 to 1.
+local function settle(beast: BeastConfig.Beast, at: CFrame): (CFrame, number)
+	local C = BeastConfig
+	-- Evened out, so it does not bob over every bump.
+	local function levelAt(spot: Vector3): number
+		local along = at.LookVector * 7
+		return (groundAt(spot - along) + groundAt(spot) + groundAt(spot + along)) / 3
+	end
+	local front, back = at.Position + at.LookVector * 12, at.Position - at.LookVector * 16
+	local low = C.WaterLevel - beast.Tall * C.SwimDepth
+	local frontY, backY = levelAt(front), levelAt(back)
+	local float = smooth((low - (frontY + backY) / 2) / 6)
+	-- The water takes over softly.
+	local function carried(level: number): number
+		local way = math.max(5 - math.abs(level - low), 0) / 5
+		return math.max(level, low) + way * way * 1.25
+	end
+	return CFrame.lookAt(Vector3.new(back.X, carried(backY), back.Z), Vector3.new(front.X, carried(frontY), front.Z)) * CFrame.new(0, 0, -16), float
+end
+
+-- Where something is as seen by an animal that stands as it did in the ice: how far aside, and how far up.
+local function toward(beast: BeastConfig.Beast, spot: Vector3): (number, number)
+	local to = beast.Frozen:PointToObjectSpace(spot) - Vector3.new(0, beast.Tall, -20)
+	return math.clamp(math.atan2(-to.X, -to.Z), -1.1, 1.1), math.atan2(to.Y, Vector2.new(to.X, to.Z).Magnitude)
+end
+
+-- Where the first one's head turns: at the other animal, then slowly at you. The back follows later than the head.
 local function lookAtYou(beast: BeastConfig.Beast, t: number): Look
 	local C = BeastConfig
-	local you = swell(t, C.YouAt - 0.15, C.ChargeAt + 0.25, 0.4)
-	local to = beast.Frozen:PointToObjectSpace(C.You) - Vector3.new(0, beast.Tall, -20)
-	local yaw = math.clamp(math.atan2(-to.X, -to.Z), -1.1, 1.1)
-	local pitch = math.atan2(to.Y, Vector2.new(to.X, to.Z).Magnitude)
-	local other = swell(t, C.LandedAt - 0.1, C.YouAt + 0.1, 0.35)
-	return { Yaw = yaw * you, Pitch = pitch * 0.7 * you + 0.1 * other, Jaw = 0.35 * other + 0.12 * you }
+	local function atYou(when: number): number
+		return math.min(ease((when - C.YouAt - 0.2) / 1.7), ease((C.ChargeAt + 0.3 - when) / 0.9))
+	end
+	local you, body = atYou(t), atYou(t - 0.35)
+	local yaw, pitch = toward(beast, C.You)
+	local other = math.min(ease((t - C.OtherAt + 0.2) / 1.3), ease((C.YouAt + 0.9 - t) / 1.4))
+	-- The head dips on its way round, and is never quite still.
+	local dip = math.sin(math.min(you, 1) * math.pi) * 0.1
+	local still = math.max(you, other)
+	return {
+		Yaw = yaw * you + math.noise(t * 0.3, 9) * 0.12 * still,
+		BodyYaw = yaw * body,
+		Pitch = pitch * 0.7 * you - 0.12 * other - dip + math.noise(t * 0.27, 3) * 0.06 * still,
+		Jaw = 0.3 * ease((t - C.OtherAt - 0.7) / 0.7) * other + 0.1 * you,
+	}
+end
+
+-- The second one: shakes the ice off, looks at the hole the other left in the wall, then at you, and at the water last.
+local function lookRound(beast: BeastConfig.Beast, t: number): Look
+	local O = BeastConfig.Other
+	local gapYaw, gapPitch = toward(beast, O.Gap)
+	local youYaw, youPitch = toward(beast, BeastConfig.You)
+	local function at(when: number): (number, number)
+		local gap = math.min(ease((when - O.GapAt) / 1.8), ease((O.YouAt + 1.6 - when) / 2.2))
+		local you = math.min(ease((when - O.YouAt) / 2.2), ease((O.LeaveAt + 1.4 - when) / 1.8))
+		return gapYaw * gap + youYaw * you, (gapPitch * gap + youPitch * you) * 0.6
+	end
+	local yaw, pitch = at(t)
+	local bodyYaw = at(t - 0.45)
+	-- At the water: down to it, up again, and a last look back.
+	local down = swell(t, O.ShoreAt - 0.4, O.ShoreAt + 2, 0.9)
+	local back = math.min(ease((t - O.ShoreAt - 1.5) / 1.3), ease((O.SwimAt + 0.8 - t) / 1.2))
+	return {
+		Yaw = yaw + back * beast.Side * 0.9 + math.noise(t * 0.25, 9) * 0.16,
+		BodyYaw = bodyYaw + back * beast.Side * 0.5,
+		Pitch = pitch - down * 0.75 + math.noise(t * 0.22, 3) * 0.08,
+		Jaw = 0.06 * down,
+		Shake = swell(t, O.ShakeAt, O.GapAt, 0.45),
+	}
 end
 
 local function withLook(pose: Pose, look: Look): Pose
 	local new = table.clone(pose)
-	new.BackTurn += look.Yaw * 0.25
+	new.BackTurn += (look.BodyYaw or look.Yaw) * 0.25
 	new.NeckTurn += look.Yaw * 0.4
 	new.HeadTurn += look.Yaw * 0.35
 	new.Head += look.Pitch * 0.6
@@ -352,184 +447,346 @@ local function withLook(pose: Pose, look: Look): Pose
 	return new
 end
 
--- The way it goes, the same for both; how it moves follows from this.
-type Way = { At: CFrame, Phase: number, Gait: BeastConfig.Gait?, Late: number, Swims: boolean? }
-
-local function goAlong(giant: Giant, path: Path, t: number, from: number, to: number, slow: number, gait: BeastConfig.Gait): Way
-	local C = BeastConfig
-	local speed = path.Length / (to - from - slow / 2)
-	if t < to then
-		local late = t - from
-		local studs = speed * (if late < slow then late * late / slow / 2 else late - slow / 2)
-		return { At = settle(giant.Beast, follow(path, studs)), Phase = studs / gait.Length, Gait = gait, Late = late }
-	end
-	-- From the water's edge on.
-	local late, fade = t - to, 1.1
-	local studs = C.SwimSpeed * late + (speed - C.SwimSpeed) * fade * (1 - math.exp(-late / fade))
-	local wanted = C.OutToSea - C.Shore
-	local look = follow(path, path.Length).LookVector:Lerp(wanted.Unit, smooth(late / 3))
-	local at = CFrame.lookAlong(C.Shore + wanted.Unit * studs, look)
-	return { At = settle(giant.Beast, at), Phase = (path.Length + studs) / gait.Length, Late = late, Swims = true }
+-- Seconds since the hit on the wall as the animal lives them: for a blink it hangs in the ice, then it is through.
+local function sinceImpact(t: number): number
+	local late = t - BeastConfig.ImpactAt
+	local hang = BeastConfig.HangSeconds
+	return if late < 0 then late else late - hang * (1 - math.exp(-late / hang))
 end
 
+-- Where it is and how its legs go: Studs from where it set off, Speed in studs a second.
+type Way = { At: CFrame, Studs: number, Speed: number, Phase: number, Late: number, Swims: boolean?, Float: number? }
+
+-- How much of a run there is in it at this speed, and how much of a step at all.
+local function pace(speed: number): (number, number)
+	return ease((speed - 18) / 22), ease(speed / 9)
+end
+
+-- After the hit, `left` of its time to go (1 to 0): studs into the forest, and studs a second.
+local function slowing(giant: Giant, left: number): (number, number)
+	local C = BeastConfig
+	local far = giant.Into.Length
+	return far * (1 - left ^ C.Slows), far * C.Slows / (C.RestAt - C.ImpactAt) * left ^ (C.Slows - 1)
+end
+
+-- Rounds of the legs before the hit. The bear's first leap is a clip of its own.
+local function phaseAt(giant: Giant, studs: number): number
+	return (studs - (if giant.Clips then BeastClips.Travel(giant.Clips, "StartRun", CROUCHED) else 0)) / giant.Beast.Run.Length
+end
+
+-- ... and after it, step by step from the run to the walk, so the legs never lose their time.
+local PHASES = 160
+local function buildPhases(giant: Giant)
+	local beast = giant.Beast
+	local phase = phaseAt(giant, giant.Charge.Length)
+	local before = 0
+	for step = 0, PHASES do
+		local studs, speed = slowing(giant, 1 - step / PHASES)
+		phase += (studs - before) / (beast.Walk.Length + (beast.Run.Length - beast.Walk.Length) * pace(speed))
+		before = studs
+		giant.Phases[step + 1] = phase
+	end
+end
+
+-- Faster and faster into the wall, right through it, and ever slower through the forest to where it rests.
 local function charge(giant: Giant, t: number): Way
 	local C = BeastConfig
-	local path, gait = giant.Charge, giant.Beast.Run
-	local hit = path.Length - (C.Through - C.Impact).Magnitude
+	local hit = giant.Charge.Length
 	local late = t - C.ChargeAt
-	local studs
 	if t < C.ImpactAt then
-		studs = hit * (late / (C.ImpactAt - C.ChargeAt)) ^ 1.5
-	else
-		studs = hit + (path.Length - hit) * (1 - (1 - (t - C.ImpactAt) / (C.ThroughAt - C.ImpactAt)) ^ 2)
+		local long = C.ImpactAt - C.ChargeAt
+		local studs = hit * (late / long) ^ 1.8
+		return { At = giant.Beast.Frozen:Lerp(settle(giant.Beast, follow(giant.Charge, studs)), ease(late / 0.9)), Studs = studs, Speed = 1.8 * hit / long * (late / long) ^ 0.8, Phase = phaseAt(giant, studs), Late = late }
 	end
-	return { At = giant.Beast.Frozen:Lerp(follow(path, studs), smooth(late / 0.5)), Phase = math.min(studs, hit) / gait.Length, Gait = gait, Late = late }
+	local gone = math.clamp(sinceImpact(t) / (C.RestAt - C.ImpactAt - C.HangSeconds), 0, 1)
+	local studs, speed = slowing(giant, 1 - gone)
+	local at = follow(giant.Into, studs)
+	-- Out of the one bow, into the next.
+	at = at:Lerp(CFrame.lookAlong(at.Position, Vector3.zAxis), 1 - smooth(studs / 30))
+	local place = gone * PHASES
+	local index = math.min(math.floor(place), PHASES - 1)
+	local from, to = giant.Phases[index + 1], giant.Phases[index + 2]
+	return { At = (settle(giant.Beast, at)), Studs = hit + studs, Speed = speed, Phase = from + (to - from) * (place - index), Late = late }
 end
 
--- The mammoth `t` seconds after it began to come free. `charges`: it goes for the wall first.
-local function getPosed(giant: Giant, t: number, charges: boolean): State
-	local C = BeastConfig
+-- The second one: down to the water at its ease, a stop there, and off.
+local function stroll(giant: Giant, t: number): Way
+	local C, O = BeastConfig, BeastConfig.Other
+	local path = giant.ToSea
+	local late, long, slow = t - O.LeaveAt, O.ShoreAt - O.LeaveAt, 1.6
+	local speed = path.Length / (long - slow)
+	if t < O.SwimAt then
+		local studs, now
+		if late < slow then
+			studs, now = speed * late * late / slow / 2, speed * late / slow
+		elseif late < long - slow then
+			studs, now = speed * (late - slow / 2), speed
+		else
+			local rest = math.max(long - late, 0)
+			studs, now = path.Length - speed * rest * rest / slow / 2, speed * rest / slow
+		end
+		-- From the way it stands, gently into the way it goes.
+		return { At = giant.Beast.Frozen:Lerp(settle(giant.Beast, follow(path, studs)), ease(late / 3)), Studs = studs, Speed = now, Phase = 0, Late = late }
+	end
+	local out, fade = t - O.SwimAt, 5 -- wades in slowly: the water holds it back
+	local studs = C.SwimSpeed * (out - fade * (1 - math.exp(-out / fade)))
+	local wanted = C.OutToSea - C.Shore
+	local look = follow(path, path.Length).LookVector:Lerp(wanted.Unit, smooth(out / 3))
+	local at, float = settle(giant.Beast, CFrame.lookAlong(C.Shore + wanted.Unit * studs, look))
+	return { At = at * CFrame.new(0, math.sin(out * 1.4) * 0.8 * float, 0), Float = float, Studs = path.Length + studs, Speed = C.SwimSpeed * (1 - math.exp(-out / fade)), Phase = 0, Late = out, Swims = true }
+end
+
+-- Round on the spot, to the left: every foot on the ground stays where it is. `angle`: radians for a round of the legs.
+local function turnPose(beast: BeastConfig.Beast, phase: number, angle: number): Pose
+	local gait = beast.Walk
+	local pose: any = gaitPose(gait, phase, false)
+	for key, foot in STANDS do
+		local way = pose[key].Z / (gait.Length * gait.Duty)
+		local turned = CFrame.Angles(0, -way * angle * gait.Duty, 0) * foot - foot
+		pose[key] = Vector3.new(turned.X, pose[key].Y, turned.Z)
+	end
+	pose.NeckTurn += 0.25
+	pose.HeadTurn += 0.2
+	return pose
+end
+
+-- The mammoth `t` seconds after it began to come free. `first`: it goes for the wall.
+local function getPosed(giant: Giant, t: number, first: boolean): State
+	local C, O = BeastConfig, BeastConfig.Other
 	local beast = giant.Beast
 	if t < C.FreeSeconds then
-		return { At = beast.Frozen, Pose = strainPose(beast, t, smooth(t / C.FreeSeconds)), Phase = 0 }
+		local pose = strainPose(beast, t, ease(t / C.FreeSeconds))
+		return { At = beast.Frozen, Pose = blend(giant.Rest.Pose, pose, ease(t / 0.7)), Phase = 0 }
+	elseif not first then
+		-- No roar: it sets its foot down, shakes its head till the ears fly, and looks round.
+		local look = lookRound(beast, t)
+		local shake = look.Shake or 0
+		local pose = blend(strainPose(beast, t, 1), NEUTRAL, ease((t - C.FreeSeconds) / (beast.OtherLandsAt - C.FreeSeconds)))
+		local way = stroll(giant, math.max(t, O.LeaveAt))
+		local _, steps = pace(way.Speed)
+		if way.Late > 0 then
+			pose = blend(pose, gaitPose(beast.Walk, way.Studs / beast.Walk.Length, false), if way.Swims then ease(way.Late / 0.9) else steps)
+		end
+		if way.Swims then
+			pose = blend(pose, swimPose(way.Late), way.Float or 0)
+			look = { Yaw = look.Yaw * (1 - smooth(way.Late)), Pitch = 0, Jaw = 0 }
+		end
+		pose = withLook(pose, look)
+		pose.HeadRoll += math.sin(t * 9.5) * 0.3 * shake
+		pose.NeckTurn += math.sin(t * 9.5 - 0.5) * 0.16 * shake
+		pose.BackTurn += math.sin(t * 9.5 - 1.2) * 0.05 * shake
+		pose.Ears += (0.5 + math.sin(t * 9.5 - 0.8) * 0.5) * shake
+		-- Dips its trunk into the water and blows it high up.
+		pose.Trunk += swell(t, O.ShoreAt + 1.2, O.SwimAt + 0.6, 0.6) * 3
+		return { At = if way.Late > 0 then way.At else beast.Frozen, Pose = pose, Phase = way.Studs / beast.Walk.Length, Gait = if way.Speed > 3 and (way.Float or 0) < 0.5 then beast.Walk else nil, Float = way.Float }
 	elseif t < C.ChargeAt then
 		-- Up and down with all its weight; then it looks round, and scrapes the ground.
-		local rear = beast.Rears * swell(t, C.FreeSeconds, C.LandedAt, 0.4)
-		local up = blend(NEUTRAL, roarPose(beast, t, rear), swell(t, C.FreeSeconds - 0.3, C.LandedAt + 0.1, 0.4))
-		local pose = blend(beast.Pose :: Pose, up, smooth((t - C.FreeSeconds) / 0.35))
-		if charges then
-			pose = blend(pose, pawPose(t - C.ChargeAt), smooth((t - C.ChargeAt + 0.75) / 0.3) * 0.8)
-		end
+		-- Up by its own strength, down by its weight: faster and faster.
+		local rear = beast.Rears * smooth((t - C.FreeSeconds) / 0.8) * (1 - math.clamp((t - beast.LandsAt + 0.6) / 0.6, 0, 1) ^ 2)
+		local up = blend(NEUTRAL, roarPose(beast, t, rear), swell(t, C.FreeSeconds - 0.75, beast.LandsAt + 0.5, 0.75))
+		local pose = blend(strainPose(beast, t, 1), up, ease((t - C.FreeSeconds) / 0.8))
+		pose = blend(pose, pawPose((t - C.ChargeAt) * 0.8), ease((t - C.ChargeAt + 1.5) / 0.9) * 0.5)
 		return { At = beast.Frozen, Pose = withLook(pose, lookAtYou(beast, t)), Phase = 0 }
-	elseif not charges then
-		local way = goAlong(giant, giant.Straight, t, C.ChargeAt, C.OtherShoreAt, 1.2, beast.Walk)
-		local pose = gaitPose(beast.Walk, way.Phase, false)
-		if way.Swims then
-			pose = blend(pose, swimPose(way.Late), smooth((way.Late - 0.8) / 2))
-		else
-			pose = withLook(blend(NEUTRAL, pose, smooth(way.Late)), lookAtYou(beast, t))
-		end
-		return { At = way.At, Pose = pose, Phase = way.Phase, Gait = way.Gait }
-	elseif t < C.ThroughAt then
-		local way = charge(giant, t)
-		local pose
-		if t < C.ImpactAt then
-			pose = blend(pawPose(t - C.ChargeAt), gaitPose(beast.Run, way.Phase, true), smooth(way.Late * 4))
-			pose = blend(withLook(pose, lookAtYou(beast, t)), ramPose(), smooth((t - C.ImpactAt + 0.25) / 0.25))
-		else
-			pose = blend(ramPose(), NEUTRAL, smooth((t - C.ImpactAt) / (C.ThroughAt - C.ImpactAt)))
-		end
-		return { At = way.At, Pose = pose, Phase = way.Phase, Gait = way.Gait }
 	end
-	local wallEnd = CFrame.lookAlong(C.Through, Vector3.zAxis)
-	if t < C.CheerUntil then
-		return { At = wallEnd, Pose = blend(NEUTRAL, roarPose(beast, t, beast.Rears * 0.75 * swell(t, C.ThroughAt, C.CheerUntil, 0.5)), swell(t, C.ThroughAt - 0.05, C.CheerUntil, 0.35)), Phase = 0 }
-	elseif t < C.TurnedAt then
-		-- Round on the spot, step by step, its head first.
-		local round = smooth((t - C.CheerUntil) / (C.TurnedAt - C.CheerUntil))
-		local phase = (t - C.CheerUntil) * 1.35
-		local pose = table.clone(blend(NEUTRAL, gaitPose(beast.Walk, phase, false), swell(t, C.CheerUntil, C.TurnedAt, 0.3) * 0.75))
-		local lead = math.sin(round * math.pi) * -beast.Side
-		pose.NeckTurn += lead * 0.4
-		pose.BackTurn += lead * 0.25
-		return { At = wallEnd * CFrame.Angles(0, math.pi * round * -beast.Side, 0), Pose = pose, Phase = phase, Gait = beast.Walk }
-	end
-	local way = goAlong(giant, giant.ToSea, t, C.TurnedAt, C.ShoreAt, 1, beast.Run)
-	local pose = gaitPose(beast.Run, way.Phase, true)
-	if way.Swims then
-		pose = blend(blend(pose, gaitPose(beast.Walk, way.Phase, false), smooth(way.Late / 1.5)), swimPose(way.Late), smooth((way.Late - 0.8) / 2))
+	local way = charge(giant, t)
+	local runs, steps = pace(way.Speed)
+	local pose, phase, gait
+	if t < C.ImpactAt then
+		phase, gait = way.Phase, beast.Run
+		local before = blend(NEUTRAL, pawPose((t - C.ChargeAt) * 0.8), 0.5)
+		pose = withLook(blend(before, gaitPose(gait, phase, true), ease(way.Late / 0.7)), lookAtYou(beast, t))
 	else
-		pose = blend(NEUTRAL, pose, smooth(way.Late / 0.6))
+		-- Its legs never stop. From a run to a walk, and to a stand.
+		gait = if runs > 0.5 then beast.Run else beast.Walk
+		phase = way.Phase
+		pose = blend(gaitPose(beast.Walk, phase, false), gaitPose(beast.Run, phase, true), runs)
+		pose = blend(NEUTRAL, pose, steps)
 	end
-	return { At = way.At, Pose = pose, Phase = way.Phase, Gait = way.Gait }
+	local turned = (t - C.RestAt) / C.TurnSeconds
+	if turned > 0 then
+		local round = smooth(turned)
+		phase = round * C.TurnBy / 0.75
+		pose = blend(NEUTRAL, turnPose(beast, phase, 0.75), swell(turned, 0, 1, 0.16))
+		way.At *= CFrame.Angles(0, C.TurnBy * round, 0)
+		way.Speed = if turned < 0.95 then 8 else 0
+	end
+	-- Tusks low into the ice, then it tosses it all aside.
+	local e = sinceImpact(t)
+	local ram = if e < 0 then ease((e + 0.8) / 0.75) else 1 - ease(e / 0.6)
+	local toss = swell(e, 0.1, 2.4, 0.7)
+	pose = table.clone(pose)
+	pose.Neck += toss * 0.34 - ram * 0.36
+	pose.Head += toss * 0.24 - ram * 0.26
+	pose.HeadTurn += math.sin(e * 5) * 0.2 * toss
+	pose.Lift -= ram * 2
+	pose.Trunk += ram * 1.2 + toss * 2.2
+	pose.Jaw += toss * 0.4
+	pose.Ears += toss * 0.5
+	return { At = way.At, Pose = pose, Phase = phase, Gait = if way.Speed > 3 then gait else nil }
 end
 
 -- Paddles: trots in the water, nose up.
 local function swimStance(late: number): (BeastClips.Stance, Look, CFrame)
 	local tilt = CFrame.Angles(0.16 + math.sin(late * 1.7) * 0.025, 0, math.sin(late * 2.1) * 0.035)
-	return { Clip = "Trot", Time = late * 0.75, Loop = true }, { Yaw = math.sin(late * 0.8) * 0.2, Pitch = 0.35, Jaw = 0.05 }, tilt
+	return BeastClips.Mix({ Clip = "Walk", Time = late * 0.6, Loop = true }, { Clip = "Trot", Time = late * 0.6, Loop = true }, 0.25), { Yaw = math.sin(late * 0.8) * 0.2, Pitch = 0.35, Jaw = 0.05 }, tilt
 end
 
--- The bear.
-local function getClipped(giant: Giant, t: number, charges: boolean): State
-	local C = BeastConfig
-	local beast = giant.Beast
-	local mix = BeastClips.Mix
-	local function stand(): BeastClips.Stance
-		return { Clip = "Stand", Time = t % 3.33 }
+local function mixLook(from: Look, to: Look, way: number): Look
+	local function mid(a: number?, b: number?): number
+		return (a or 0) + ((b or 0) - (a or 0)) * way
 	end
-	local function swim(way: Way, before: BeastClips.Stance): State
-		local stance, look, tilt = swimStance(way.Late)
-		local wet = smooth((way.Late - 0.6) / 1.6)
-		return {
-			At = way.At * CFrame.identity:Lerp(tilt, wet),
-			Stance = mix(before, stance, wet),
-			Look = { Yaw = look.Yaw * wet, Pitch = look.Pitch * wet, Jaw = look.Jaw * wet },
-			Phase = way.Phase,
-		}
+	return { Yaw = mid(from.Yaw, to.Yaw), Pitch = mid(from.Pitch, to.Pitch), Jaw = mid(from.Jaw, to.Jaw), BodyYaw = mid(from.BodyYaw or from.Yaw, to.BodyYaw or to.Yaw), Shake = mid(from.Shake, to.Shake) }
+end
+
+-- How far into its Swipe the bear is, `late` seconds after it came free (BeastConfig.Lunge).
+local function lungeAt(late: number): number
+	local keys = BeastConfig.Lunge
+	local count = #keys
+	if late >= keys[count].X then
+		return keys[count].Y
+	end
+	local index = 1
+	while index < count - 1 and late >= keys[index + 1].X do
+		index += 1
+	end
+	local from, to = keys[index], keys[index + 1]
+	local function slope(place: number): number
+		local a, b = keys[math.max(place - 1, 1)], keys[math.min(place + 1, count)]
+		return if place == 1 then 0 else (b.Y - a.Y) / (b.X - a.X)
+	end
+	local long = to.X - from.X
+	local way = math.max(late - from.X, 0) / long
+	local way2, way3 = way * way, way * way * way
+	return (2 * way3 - 3 * way2 + 1) * from.Y + (way3 - 2 * way2 + way) * long * slope(index) + (3 * way2 - 2 * way3) * to.Y + (way3 - way2) * long * slope(index + 1)
+end
+
+-- The bear. Its clips are cut so that each begins as the one before it ends: only from and to a loop they are blended.
+local function getClipped(giant: Giant, t: number, first: boolean): State
+	local C, O = BeastConfig, BeastConfig.Other
+	local beast, rig = giant.Beast, giant.Clips :: BeastClips.Rig
+	local mix = BeastClips.Mix
+	local late = t - C.FreeSeconds
+	local function stand(from: number): BeastClips.Stance
+		return { Clip = "Stand", Time = math.max(t - from, 0) / 3.33, Loop = true }
 	end
 	if t < C.FreeSeconds then
-		local stance, look = strainStance(t, smooth(t / C.FreeSeconds))
-		return { At = beast.Frozen, Stance = stance, Look = look, Phase = 0 }
-	elseif t < C.ChargeAt then
-		-- It ends the blow it was frozen in, steps back, and looks round.
-		local blow: BeastClips.Stance = { Clip = "Swipe", Time = FROZEN_BLOW + (t - C.FreeSeconds) * 1.5 }
-		return { At = beast.Frozen, Stance = mix(blow, stand(), smooth((t - C.LandedAt) / 0.35)), Look = lookAtYou(beast, t), Phase = 0 }
-	elseif not charges then
-		local way = goAlong(giant, giant.Straight, t, C.ChargeAt, C.OtherShoreAt, 1.2, beast.Walk)
-		local walk: BeastClips.Stance = { Clip = "Walk", Time = way.Phase, Loop = true }
-		if way.Swims then
-			return swim(way, walk)
+		local stance, look = strainStance(t, ease(t / C.FreeSeconds))
+		local now = ease(t / 0.7)
+		return { At = beast.Frozen, Stance = mix(giant.Rest.Stance, stance, now), Look = mixLook(giant.Rest.Look, look, now), Phase = 0 }
+	end
+	-- Out of the ice it ends the lunge it was frozen in, and comes down on its four paws.
+	local lunge, lunged = lungeAt(late), C.FreeSeconds + C.Lunge[#C.Lunge].X -- when it has ended
+	local calmAt = if first then C.ChargeAt - C.CrouchSeconds - 1.5 else lunged + 0.6
+	local windAt = calmAt + 1.5
+	local stance: BeastClips.Stance = mix({ Clip = "Swipe", Time = lunge }, { Clip = "Angry", Time = math.max(t - lunged, 0) / 4, Loop = true }, ease((t - lunged + 0.9) / 1.2))
+	stance = mix(stance, { Clip = "Calm", Time = math.max(t - calmAt, 0) * 0.9 }, ease((t - calmAt + 0.2) / 1.1))
+	local _, strained = strainStance(C.FreeSeconds, 1)
+	if not first then
+		stance = mix(stance, stand(windAt), ease((t - windAt + 0.2) / 0.9))
+		local look = mixLook(strained, lookRound(beast, t), ease(late / 1.2))
+		if t < O.LeaveAt then
+			return { At = beast.Frozen, Stance = stance, Look = look, Phase = 0 }
 		end
-		return { At = way.At, Stance = mix(stand(), walk, smooth(way.Late)), Look = lookAtYou(beast, t), Phase = way.Phase, Gait = way.Gait }
-	elseif t < C.ThroughAt then
-		-- Runs, and leaps at the wall with both paws.
-		local way = charge(giant, t)
-		local leap = t - C.ImpactAt + 0.35
-		local run = mix(stand(), { Clip = "Run", Time = way.Phase, Loop = true }, smooth(way.Late / 0.3))
-		local stance = mix(run, { Clip = "Lunge", Time = 0.2 + leap, Pin = true }, smooth(leap / 0.18))
-		return { At = way.At, Stance = stance, Look = { Yaw = lookAtYou(beast, t).Yaw, Pitch = -0.3 * smooth(way.Late / 0.3), Jaw = 0.25 * smooth(leap / 0.3) }, Phase = way.Phase, Gait = if leap < 0 then way.Gait else nil }
+		local way = stroll(giant, t)
+		local gait = beast.Amble or beast.Walk
+		-- The first step by the way it has gone, so no paw slides; then the loop.
+		local function ambling(studs: number): BeastClips.Stance
+			local time, over = BeastClips.TimeAt(rig, "StartAmble", 0.05, studs)
+			return mix({ Clip = "StartAmble", Time = time, Moved = studs - over }, { Clip = "Amble", Time = over / gait.Length, Loop = true }, smooth(over / 5))
+		end
+		local at = way.At
+		if way.Swims then
+			stance = mix(stand(O.ShoreAt - 1), ambling(way.Studs - giant.ToSea.Length), ease(way.Late / 0.8))
+			local swims, swimLook, tilt = swimStance(way.Late)
+			local wet = way.Float or 0
+			stance, look, at = mix(stance, swims, wet), mixLook(look, swimLook, wet), at * CFrame.identity:Lerp(tilt, wet)
+		else
+			stance = mix(stance, ambling(way.Studs), ease(way.Late / 0.8))
+			stance = mix(stance, stand(O.ShoreAt - 1), ease((t - O.ShoreAt + 1.1) / 1.3))
+		end
+		return { At = at, Stance = stance, Look = look, Phase = way.Studs / gait.Length, Gait = if way.Speed > 3 and (way.Float or 0) < 0.5 then gait else nil, Float = way.Float }
 	end
-	local wallEnd = CFrame.lookAlong(C.Through, Vector3.zAxis)
-	local half = (C.TurnedAt - C.CheerUntil) / 2
-	-- Twice a quarter turn; `from` is where the animal counts as standing.
-	local function turning(from: CFrame): BeastClips.Stance
-		local late = t - C.CheerUntil
-		local base = from:ToObjectSpace(wallEnd)
-		local first: BeastClips.Stance = { Clip = "TurnRight", Time = 0.35 + late / half * 2, Place = base }
-		local second: BeastClips.Stance = { Clip = "TurnRight", Time = 0.35 + (late - half) / half * 2, Place = base * CFrame.Angles(0, -math.pi / 2, 0) }
-		return mix(first, second, smooth((late - half + 0.1) / 0.25))
+	-- Gathers itself, and off: also by the way it has gone.
+	local wind = math.clamp((t - windAt) / C.CrouchSeconds, 0, 1)
+	stance = mix(stance, { Clip = "StartRun", Time = ease(wind) * 0.6 * CROUCHED + wind * 0.4 * CROUCHED }, ease((t - windAt) / 0.6))
+	local seen = mixLook(strained, lookAtYou(beast, t), ease(late / 1.2))
+	if t < C.ChargeAt then
+		return { At = beast.Frozen, Stance = stance, Look = seen, Phase = 0 }
 	end
-	if t < C.TurnedAt then
-		local up = t - C.ThroughAt
-		local cheer = mix({ Clip = "Lunge", Time = 0.55 + t - C.ImpactAt, Pin = true }, { Clip = "Rise", Time = 1.35 + up * 1.5 }, smooth(up / 0.3))
-		cheer = mix(cheer, { Clip = "Sink", Time = (up - 1.25) * 1.25 }, smooth((up - 1.15) / 0.2))
-		local round = smooth((t - C.CheerUntil + 0.1) / 0.35)
-		return {
-			At = wallEnd,
-			Stance = if round > 0 then mix(cheer, turning(wallEnd), round) else cheer,
-			Look = { Yaw = math.sin(t * 3.1) * 0.2 * (1 - round), Pitch = 0.1 * (1 - round), Jaw = swell(t, C.ThroughAt + 0.2, C.CheerUntil - 0.3, 0.25) },
-			Phase = (t - C.CheerUntil) * 1.35,
-			Gait = if t > C.CheerUntil then beast.Walk else nil,
-		}
+	local way = charge(giant, t)
+	local runs, steps = pace(way.Speed)
+	local e = sinceImpact(t)
+	local place = way.At
+	if t < C.ImpactAt then
+		runs, steps = 1, 1
+		local time, over = BeastClips.TimeAt(rig, "StartRun", CROUCHED, way.Studs)
+		stance = mix({ Clip = "StartRun", Time = time, Moved = way.Studs - over }, { Clip = "Run", Time = way.Phase, Loop = true }, smooth(over / 12))
+	else
+		stance = mix({ Clip = "Walk", Time = way.Phase, Loop = true }, { Clip = "Run", Time = way.Phase, Loop = true }, runs)
+		stance = mix(stand(C.RestAt - 1), stance, steps)
+		-- There it turns round, a quarter at a time, and sits down.
+		local half = C.TurnSeconds / 2
+		local turned = t - C.RestAt
+		if turned > 0 then
+			local quarter = CFrame.Angles(0, math.pi / 2, 0)
+			local sit = turned - C.TurnSeconds
+			local now: BeastClips.Stance = if turned < half
+				then { Clip = "TurnLeft", Time = turned / half * 2.6667 }
+				elseif sit < 0 then { Clip = "TurnLeft", Time = (turned - half) / half * 2.6667, Place = quarter }
+				else mix({ Clip = "SitDown", Time = sit * SIT_SPEED, Up = SIT_LIFT * smooth((sit * SIT_SPEED - 1.4) / 0.6), Place = quarter * quarter }, { Clip = "Sitting", Time = math.max(sit - 4 / SIT_SPEED, 0) / 5, Loop = true, Up = SIT_LIFT, Place = quarter * quarter }, ease((sit - 4 / SIT_SPEED + 0.8) / 1.2))
+			stance = mix(stance, now, ease(turned / 0.7))
+		end
 	end
-	local way = goAlong(giant, giant.ToSea, t, C.TurnedAt, C.ShoreAt, 1, beast.Run)
-	local run: BeastClips.Stance = { Clip = "Run", Time = way.Phase, Loop = true }
-	if way.Swims then
-		return swim(way, run)
-	end
-	return { At = way.At, Stance = if way.Late < 0.4 then mix(turning(way.At), run, smooth(way.Late / 0.4)) else run, Look = NO_LOOK, Phase = way.Phase, Gait = way.Gait }
+	-- Head down, one shoulder first; out on the other side it shakes the ice out of its fur as it runs.
+	local ram = if e < 0 then ease((e + 0.75) / 0.7) else 1 - ease((e - 0.05) / 1)
+	local lean = CFrame.Angles(-0.09 * ram, 0, 0.1 * ram * beast.Side)
+	local look: Look = {
+		Yaw = -0.35 * ram * beast.Side,
+		Pitch = -0.5 * ram - 0.12 * runs,
+		Jaw = 0.7 * swell(e, 0.1, 1.9, 0.5),
+		Shake = swell(e, 1, 3.4, 0.8) * 0.7,
+	}
+	return {
+		At = place * lean,
+		Stance = stance,
+		Look = mixLook(seen, look, ease(way.Late / 0.9)),
+		Phase = way.Phase,
+		Gait = if way.Speed > 3 then (if runs > 0.5 then beast.Run else beast.Walk) else nil,
+	}
 end
 
-local function getState(giant: Giant, t: number, charges: boolean): State
+local function getState(giant: Giant, t: number, first: boolean): State
 	if giant.Clips then
-		return getClipped(giant, t, charges)
+		return getClipped(giant, t, first)
 	end
-	local C = BeastConfig
-	local state = getPosed(giant, t, charges)
-	local pose = alive(land(state.Pose :: Pose, t - (C.LandedAt - 0.12)), t, if state.Gait then 0.5 else 1)
-	state.Pose = if charges then land(pose, t - (C.CheerUntil - 0.12)) else pose
+	local state = getPosed(giant, t, first)
+	local lands = if first then giant.Beast.LandsAt else giant.Beast.OtherLandsAt
+	state.Pose = alive(land(state.Pose :: Pose, t - (lands - 0.12)), t, ease(t / 2) * (if state.Gait then 0.5 else 1))
 	return state
+end
+
+-- How far its body sinks between its legs: under every step, and deep when it lands.
+local function weigh(giant: Giant, t: number, first: boolean, state: State): number
+	local beast, gait = giant.Beast, state.Gait
+	local drop = 0
+	if gait then
+		local much = if gait == beast.Run then BeastConfig.RunDrop else BeastConfig.WalkDrop
+		for _, key in FEET do
+			local at = (state.Phase - gait.Starts[key]) % 1
+			drop += much * math.exp(-at * 9) * math.sin(math.min(at * 14, math.pi))
+		end
+	end
+	if giant.Clips then
+		local lands = if first then beast.LandsAt else beast.OtherLandsAt
+		for index = 0, 1 do
+			-- One front paw, then the other.
+			local late = t - lands - index * BeastConfig.SecondPaw
+			if late > 0 and late < 1.5 then
+				drop += BeastConfig.LandDrop * (1 - index * 0.4) * math.exp(-late * 4) * math.sin(math.min(late * 8, math.pi * 2))
+			end
+		end
+	end
+	return drop
 end
 
 -- Effects -----------------------------------------------------------------------
@@ -608,7 +865,9 @@ local function smashWall()
 	SoundController.Play("Crash", middle)
 	SoundController.Play("Shatter", middle)
 	SoundController.Play("Rumble")
-	shakeFrom(middle, 2, 1.3)
+	shakeFrom(middle, 3.4, 1.2)
+	-- The big pieces first: there is only room for so many. They fly into the forest, past the camera.
+	IceBreakController.Blast(Vector3.new(0, 9, middle.Z), Vector3.new(17, 8, 4), Vector3.new(0, 26, 62), 46)
 	for step = 0, if isLow() then 6 else 16 do
 		local x = wall.Corner.X + wall.Size.X * (step + 0.5) / (if isLow() then 7 else 17)
 		for height = 4, 14, if isLow() then 10 else 5 do
@@ -631,13 +890,21 @@ local function playSteps(giant: Giant, state: State)
 	end
 	local beast = giant.Beast
 	local running = gait == beast.Run
+	if giant.StepGait ~= gait then
+		-- From one gait to the next: its feet are counted anew.
+		giant.StepGait = gait
+		for _, key in FEET do
+			giant.Steps[key] = math.floor(state.Phase - gait.Starts[key])
+		end
+	end
 	for _, key in FEET do
 		local count = math.floor(state.Phase - gait.Starts[key])
 		if giant.Steps[key] ~= count then
 			giant.Steps[key] = count
 			local spot = (giant.Part:FindFirstChild(beast.Feet[key], true) :: Bone).TransformedWorldCFrame.Position
-			local ground = Vector3.new(spot.X, state.At.Position.Y, spot.Z) + state.At.LookVector * 6
-			if ground.Y < BeastConfig.WaterLevel + 1.5 and ground.Z < BeastConfig.Shore.Z then
+			local ground = spot + state.At.LookVector * 3
+			ground = Vector3.new(ground.X, groundAt(ground), ground.Z)
+			if ground.Y < BeastConfig.WaterLevel - 0.3 then
 				puffAt(splash, Vector3.new(ground.X, BeastConfig.WaterLevel, ground.Z), 22)
 			else
 				puffAt(snowPuff, ground + Vector3.yAxis, if running then 12 else 6)
@@ -648,14 +915,16 @@ local function playSteps(giant: Giant, state: State)
 	end
 end
 
-local function playEffects(giant: Giant, t: number, charges: boolean, state: State)
-	local C = BeastConfig
+local function playEffects(giant: Giant, t: number, first: boolean, state: State)
+	local C, O = BeastConfig, BeastConfig.Other
+	local beast = giant.Beast
 	local middle = state.At.Position + Vector3.new(0, 26, 0)
-	if t < C.FreeSeconds then
-		if math.floor(giant.Last / 0.12) ~= math.floor(t / 0.12) then
-			shedIce(giant)
-			shakeFrom(middle, 0.15 + t / C.FreeSeconds * 0.5, 0.4)
-		end
+	local function every(seconds: number): boolean
+		return math.floor(giant.Last / seconds) ~= math.floor(t / seconds)
+	end
+	if t < C.FreeSeconds and every(0.12) then
+		shedIce(giant)
+		shakeFrom(middle, 0.15 + t / C.FreeSeconds * 0.5, 0.4)
 	end
 	if passed(giant, t, C.FreeSeconds) then
 		for _ = 1, if isLow() then 4 else 16 do
@@ -664,37 +933,66 @@ local function playEffects(giant: Giant, t: number, charges: boolean, state: Sta
 		SoundController.Play("Shatter", middle)
 		SoundController.Play("Crash", middle)
 	end
-	if passed(giant, t, C.FreeSeconds + 0.1) or (charges and passed(giant, t, C.ThroughAt + 0.3)) then
-		SoundController.Play(giant.Beast.Roar)
-		shakeFrom(middle, 0.7, 1.6)
-	end
-	-- Down on its front feet again.
-	local early = if giant.Clips then 0.45 else 0.08
-	if passed(giant, t, C.LandedAt - early) or (charges and passed(giant, t, C.CheerUntil - early)) then
-		local spot = state.At.Position + state.At.LookVector * 14 + Vector3.yAxis
-		puffAt(snowPuff, spot, 40)
+	-- Down on its front feet.
+	if passed(giant, t, (if first then beast.LandsAt else beast.OtherLandsAt) ) then
+		local spot = state.At * (if giant.Clips then Vector3.new(30, 1, -32) else Vector3.new(0, 1, -14))
+		puffAt(snowPuff, spot, if first then 40 else 24)
 		SoundController.Play("Crash", spot)
-		shakeFrom(spot, 1.1, 0.6)
+		shakeFrom(spot, if first then 1.4 else 0.8, 0.6)
 	end
-	if charges and not giant.Clips and t > C.ChargeAt - 0.6 and t < C.ChargeAt and math.floor(giant.Last / 0.16) ~= math.floor(t / 0.16) then
-		puffAt(snowPuff, state.At * Vector3.new(6, 1, -8), 5)
+	if giant.Clips and passed(giant, t, (if first then beast.LandsAt else beast.OtherLandsAt) + C.SecondPaw) then
+		local spot = state.At * Vector3.new(-6, 1, -34)
+		puffAt(snowPuff, spot, 16)
+		SoundController.Play("GiantStep", spot)
+		shakeFrom(spot, 0.5, 0.4)
 	end
-	if charges and passed(giant, t, C.ImpactAt) then
-		smashWall()
-		puffAt(snowPuff, Vector3.new(0, 6, wall.Corner.Z), 60)
+	-- What it shakes off.
+	local shakes = if first then giant.Clips ~= nil and t > C.ImpactAt + 1.2 and t < C.ImpactAt + 2.8 else t > O.ShakeAt + 0.3 and t < O.GapAt - 0.4
+	if shakes and every(0.1) then
+		local spot = middle + state.At.LookVector * random:NextNumber(-10, 20) + Vector3.new(random:NextNumber(-6, 6), random:NextNumber(-4, 10), 0)
+		puffAt(snowPuff, spot, 5)
+		IceBreakController.Shatter(spot, if isLow() then 1 else 3)
 	end
-	local shoreAt = if charges then C.ShoreAt else C.OtherShoreAt
-	if passed(giant, t, shoreAt + 0.35) then
-		local spot = Vector3.new(state.At.Position.X, C.WaterLevel, state.At.Position.Z - 14)
-		puffAt(splash, spot, if charges then 90 else 45)
-		SoundController.Play("Wave", spot)
-		shakeFrom(spot, if charges then 0.9 else 0.3, 0.8)
-	end
-	if t > shoreAt and math.floor(giant.Last / 0.22) ~= math.floor(t / 0.22) then
-		local spot = state.At.Position
-		puffAt(foam, Vector3.new(spot.X + random:NextNumber(-7, 7), C.WaterLevel + 0.5, spot.Z + random:NextNumber(-8, 18)), 2)
-		if t < shoreAt + 4 then
-			puffAt(splash, Vector3.new(spot.X + random:NextNumber(-10, 10), C.WaterLevel, spot.Z - 14), 9)
+	if first then
+		if passed(giant, t, C.FreeSeconds + 0.1) or passed(giant, t, C.ImpactAt + 0.45) then
+			SoundController.Play(beast.Roar)
+			shakeFrom(middle, 0.7, 1.6)
+		end
+		if not giant.Clips and t > C.ChargeAt - 1.4 and t < C.ChargeAt and every(0.16) then
+			puffAt(snowPuff, state.At * Vector3.new(6, 1, -8), 5)
+		end
+		if passed(giant, t, C.ImpactAt) and zoneFolder:GetAttribute("WallStood") == true then
+			smashWall()
+			puffAt(snowPuff, Vector3.new(0, 6, wall.Corner.Z), 90)
+			SoundController.Play("Blast", Vector3.new(0, 10, wall.Corner.Z))
+		end
+		if giant.Clips and passed(giant, t, C.RestAt + C.TurnSeconds + 2 / SIT_SPEED) then
+			puffAt(snowPuff, middle - Vector3.new(0, 24, 0) - state.At.LookVector * 8, 26) -- it sits down
+		end
+	else
+		if passed(giant, t, O.ShakeAt) then
+			SoundController.Play("Snap", middle)
+		end
+		-- The mammoth blows water high over itself.
+		if not giant.Clips and t > O.ShoreAt + 2 and t < O.SwimAt and every(0.08) then
+			local tip = (giant.Part:FindFirstChild("BN_Nose_07", true) :: Bone).TransformedWorldCFrame.Position
+			puffAt(splash, tip, 5)
+		end
+		-- Its chest pushes into the water, and the water closes round it.
+		local at = state.At.Position
+		local deep = C.WaterLevel - groundAt(at + state.At.LookVector * 14)
+		if t > O.SwimAt and deep > 7 and not giant.Splashed then
+			giant.Splashed = true
+			local spot = Vector3.new(at.X, C.WaterLevel, at.Z - 18)
+			puffAt(splash, spot, 45)
+			SoundController.Play("Wave", spot)
+			shakeFrom(spot, 0.3, 0.8)
+		end
+		if t > O.SwimAt and deep > 1.5 and every(0.22) then
+			puffAt(foam, Vector3.new(at.X + random:NextNumber(-7, 7), C.WaterLevel + 0.5, at.Z + random:NextNumber(-16, if deep > 7 then 18 else -6)), 2)
+			if deep > 5 and (state.Float or 0) < 0.9 then
+				puffAt(splash, Vector3.new(at.X + random:NextNumber(-10, 10), C.WaterLevel, at.Z - 18), 6)
+			end
 		end
 	end
 	playSteps(giant, state)
@@ -739,57 +1037,57 @@ local function buildScreen(skip: () -> ()): (ScreenGui, { Frame })
 	return screen, bars
 end
 
--- The shots, one after the other. `s` is the animal's side of the zone.
-local function getShot(giant: Giant, t: number): CFrame
+-- The shots, one after the other, and how wide the lens is (degrees). `s` is the animal's side of the zone.
+local function getShot(giant: Giant, t: number): (CFrame, number)
 	local C = BeastConfig
 	local s = giant.Beast.Side
 	local frozen = giant.Beast.Frozen
 	local at = giant.At
-	local head = at.Position + at.LookVector * 20 + Vector3.new(0, giant.Beast.Tall, 0)
-	if t < C.FreeSeconds then
-		-- Low in the snow, creeping closer while the ice cracks.
+	if t < C.OtherAt then
+		-- Low in the snow, creeping closer while the ice cracks; then in one move round to its front, looking up.
 		local way = smooth(t / C.FreeSeconds)
-		return CFrame.lookAt(Vector3.new(s * 4, 5, 30):Lerp(Vector3.new(s * 8, 7, 38), way), frozen.Position + Vector3.new(s * -8, 25 + way * 4, 0))
-	elseif t < C.LandedAt then
-		-- In front of it on the side of the beach, looking up.
-		local way = (t - C.FreeSeconds) / (C.LandedAt - C.FreeSeconds)
-		local spot = frozen * CFrame.Angles(0, -s * (0.75 - way * 0.15), 0) * Vector3.new(0, 7, -78 + way * 5)
-		return CFrame.lookAt(spot, frozen * Vector3.new(0, 34 - way * 9, -16))
+		local low = Vector3.new(s * 4, 5, 30):Lerp(Vector3.new(s * 8, 7, 38), way)
+		local lowAim = frozen.Position + Vector3.new(s * -8, 25 + way * 4, 0)
+		local rise = (t - C.FreeSeconds) / (C.OtherAt - C.FreeSeconds)
+		local front = frozen * CFrame.Angles(0, -s * (0.75 - rise * 0.15), 0) * Vector3.new(0, 7, (if giant.Clips then -96 else -78) + rise * 5) -- the bear comes down towards it
+		local frontAim = frozen * Vector3.new(0, 34 - ease(rise) * 12, -16)
+		local round = ease((t - C.FreeSeconds + 0.4) / 1.3)
+		return CFrame.lookAt(low:Lerp(front, round), lowAim:Lerp(frontAim, round)), 70
 	elseif t < C.YouAt then
-		-- Over its shoulder: the other one, still in the ice.
-		local way = (t - C.LandedAt) / (C.YouAt - C.LandedAt)
-		return CFrame.lookAt(frozen * Vector3.new(s * (30 - way * 3), 40, 34 - way * 5), frozen * Vector3.new(0, 30, -52))
+		-- Over its shoulder: the other one, still in the ice. A long, slow glide.
+		local way = (t - C.OtherAt) / (C.YouAt - C.OtherAt)
+		return CFrame.lookAt(frozen * Vector3.new(s * (35 - way * 9), 35 + way * 5, 42 - way * 9), frozen * Vector3.new(0, 30, -52)), 54 - way * 10
 	elseif t < C.ChargeAt then
-		-- From where you stand: it looks you in the eye.
-		local way = smooth((t - C.YouAt) / (C.ChargeAt - C.YouAt))
-		return CFrame.lookAt(C.You:Lerp(frozen.Position + Vector3.new(0, 6, 0), 0.22 + way * 0.1), frozen.Position + frozen.LookVector * 14 + Vector3.new(0, giant.Beast.Tall - 10, 0))
+		-- From where you stand: its head comes round, and it looks you in the eye while the lens closes in.
+		local way = (t - C.YouAt) / (C.ChargeAt - C.YouAt)
+		local close = ease(way)
+		local lower = if giant.Clips then 0 else ease((t - C.ChargeAt + 1.5) / 0.9) * 8 -- the mammoth lowers its head
+		return CFrame.lookAt(C.You:Lerp(frozen.Position + Vector3.new(0, 6, 0), 0.18 + way * 0.14), frozen.Position + frozen.LookVector * 14 + Vector3.new(0, giant.Beast.Tall - 11 + close * 4 - lower, 0)), 54 - close * 16
 	elseif t < C.ImpactAt - 0.35 then
-		-- Runs along beside it.
+		-- Runs along beside it, low over the snow.
 		local way = (t - C.ChargeAt) / (C.ImpactAt - 0.35 - C.ChargeAt)
-		local spot = Vector3.new(s * -26, 10, 58):Lerp(Vector3.new(s * -34, 8, 104), way)
-		return CFrame.lookAt(spot, at.Position + at.LookVector * 12 + Vector3.new(0, 21, 0))
-	elseif t < C.CheerUntil then
-		-- From the forest: the wall bursts, and there it is.
-		local push = smooth((t - C.ImpactAt) / 2)
-		return CFrame.lookAt(Vector3.new(s * 3, 8, 212):Lerp(Vector3.new(s * 4, 6, 218), push), Vector3.new(at.Position.X * 0.6, 17 + push * 14, 160))
-	elseif t < C.TurnedAt + 0.5 then
-		-- High up: it looks round, and the sea lies open before it.
-		local way = smooth((t - C.CheerUntil) / (C.TurnedAt + 0.5 - C.CheerUntil))
-		return CFrame.lookAt(Vector3.new(s * 5, 44, 218):Lerp(Vector3.new(s * 2, 50, 206), way), Vector3.new(0, 24 - way * 6, 130 - way * 60))
-	elseif t < C.ShoreAt - 0.1 then
-		-- From the water's edge: it comes straight for you, and past.
-		local spot = Vector3.new(s * 27, 6, -34)
-		return CFrame.lookAt(spot, at.Position + at.LookVector * 14 + Vector3.new(0, 22, 0))
+		local spot = Vector3.new(s * -26, 8, 58):Lerp(Vector3.new(s * -34, 6, 104), way)
+		return CFrame.lookAt(spot, at.Position + at.LookVector * 12 + Vector3.new(0, 21, 0)), 64 + way * 12
 	end
-	-- After it, out to sea.
-	local way = smooth((t - C.ShoreAt + 0.1) / (C.CutsceneUntil - C.ShoreAt))
-	local spot = Vector3.new(s * 20, 12, 34):Lerp(Vector3.new(s * 9, 19, 2), way)
-	return CFrame.lookAt(spot, at.Position + Vector3.new(0, 24 - way * 8, 0) + at.LookVector * (10 + way * 26))
+	local late = math.max(t - C.ImpactAt, 0)
+	local into = math.sign(giant.Beast.Rest.X) -- the side it turns to in the forest
+	if late < C.PassAt then
+		-- From the forest: the wall bursts, and there it is. The blow throws the camera back.
+		local back = 1 - math.exp(-late * 4.5)
+		local kick = if late > 0 and not GuiService.ReducedMotionEnabled then math.exp(-late * 4) * 18 else 0
+		return CFrame.lookAt(Vector3.new(into * -3, 7, 201):Lerp(Vector3.new(into * -5, 6, 219), back), Vector3.new(at.Position.X * 0.6, 15 + smooth(late / 1.5) * 8, 160)), 66 + kick
+	end
+	-- Low beside the path it thunders past; the camera swings in behind it, the forest opens, and there stands the palace.
+	local way = (late - C.PassAt) / (C.CutsceneUntil - C.ImpactAt - C.PassAt)
+	local behind = ease((late - C.PassAt - 0.9) / 3.2)
+	local spot = Vector3.new(into * -31, 6 + way * 3, 214):Lerp(Vector3.new(into * (-6 - way * 6), 9 + way * 6, 216 + way * 3), behind)
+	local aim = (at.Position + at.LookVector * 10 * (1 - behind) + Vector3.new(0, 20, 0)):Lerp(Vector3.new(into * 34, 54, 330), behind * (0.25 + way * 0.35))
+	return CFrame.lookAt(spot, aim), 70
 end
 
 -- The camera is held by hand: it is never quite still.
 local function byHand(t: number): CFrame
-	return CFrame.Angles(math.noise(t * 0.7, 1) * 0.022, math.noise(t * 0.6, 5) * 0.026, math.noise(t * 0.5, 9) * 0.014)
+	return CFrame.Angles(math.noise(t * 0.4, 1) * 0.018, math.noise(t * 0.35, 5) * 0.02, math.noise(t * 0.3, 9) * 0.01)
 end
 
 local function startCutscene(giant: Giant, began: number)
@@ -815,7 +1113,22 @@ local function startCutscene(giant: Giant, began: number)
 		end
 	end
 	local screen, bars = buildScreen(stop)
+	local flash = Instance.new("Frame")
+	flash.Name = "Flash"
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = Color3.fromRGB(236, 248, 255)
+	flash.BackgroundTransparency = 1
+	flash.BorderSizePixel = 0
+	flash.ZIndex = 0
+	flash.Parent = screen
+	local dark = flash:Clone()
+	dark.Name = "Dark"
+	dark.BackgroundColor3 = Color3.new(0, 0, 0)
+	dark.ZIndex = 5
+	dark.Parent = screen
 	screen.Parent = gui
+	local before, beforeLens = workspace.CurrentCamera.CFrame, workspace.CurrentCamera.FieldOfView
+	local from = workspace:GetServerTimeNow() - began
 	CameraController.SetCutscene(true)
 	RunService:BindToRenderStep("BeastCutscene", Enum.RenderPriority.Camera.Value + 1, function()
 		local t = workspace:GetServerTimeNow() - began
@@ -823,11 +1136,21 @@ local function startCutscene(giant: Giant, began: number)
 			stop()
 			return
 		end
-		workspace.CurrentCamera.CFrame = getShot(giant, t) * byHand(t)
+		local shot, lens = getShot(giant, t)
+		-- Out of the player's own eyes in one glide, and dark for a moment before going back.
+		local glide = ease((t - from) / 1.1)
+		workspace.CurrentCamera.CFrame = before:Lerp(shot * byHand(t), glide)
+		workspace.CurrentCamera.FieldOfView = beforeLens + (lens - beforeLens) * glide
+		dark.BackgroundTransparency = 1 - smooth((t - BeastConfig.CutsceneUntil + 0.5) / 0.4)
+		-- One soft flash as the wall breaks.
+		local late = t - BeastConfig.ImpactAt
+		flash.BackgroundTransparency = if late > 0 and late < 0.6 and not GuiService.ReducedMotionEnabled then 1 - 0.5 * math.exp(-late * 9) else 1
 	end)
 	endCutscene = function()
 		endCutscene = nil
 		RunService:UnbindFromRenderStep("BeastCutscene")
+		dark.BackgroundTransparency = 0
+		TweenService:Create(dark, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
 		-- Back in the player's own eyes, turned to where it happened.
 		local now = player.Character and player.Character:FindFirstChild("Head")
 		if now and now:IsA("BasePart") then
@@ -844,7 +1167,7 @@ local function startCutscene(giant: Giant, began: number)
 		if button then
 			button:Destroy()
 		end
-		task.delay(0.5, function()
+		task.delay(0.6, function()
 			screen:Destroy()
 		end)
 	end
@@ -852,33 +1175,68 @@ end
 
 -- Life --------------------------------------------------------------------------
 
-local function place(giant: Giant, state: State, dt: number?)
+local function place(giant: Giant, state: State, drop: number, dt: number?)
 	giant.At = state.At
+	giant.Drop += (drop - giant.Drop) * (if dt then 1 - math.exp(-dt / 0.04) else 1)
+	local float = state.Float or 0
 	if giant.Clips then
-		BeastClips.Apply(giant.Clips, state.At, state.Stance :: BeastClips.Stance, state.Look or NO_LOOK)
+		local look = table.clone(state.Look or NO_LOOK)
+		-- While it stands it shifts its weight from one side to the other, and its head is never quite still.
+		local shift = 0
+		if giant.Began then
+			local now = workspace:GetServerTimeNow() - giant.Began
+			local stands = if state.Gait == nil and float < 0.1 and now > BeastConfig.FreeSeconds + 2.6 then 1 else 0
+			if (state.Stance :: any).Clip == "Sitting" or (state.Stance :: any).Clip == "SitDown" then
+				stands = 0.3 -- it sits
+			end
+			giant.Idle += (stands - giant.Idle) * (1 - math.exp(-(dt or 0) / 0.6))
+			shift = (math.sin(now * 0.8) * 0.7 + math.noise(now * 0.4, 77) * 0.8) * BeastConfig.Shift * giant.Idle
+			look.Yaw += math.noise(now * 0.35, 81) * 0.16 * giant.Idle - shift * 0.03
+			look.Pitch += math.noise(now * 0.3, 85) * 0.1 * giant.Idle
+		else
+			giant.Idle = 0
+		end
+		look.Weight = { Drop = giant.Drop, Nod = giant.Drop * BeastConfig.Nod, Float = float, Shift = shift }
+		BeastClips.Apply(giant.Clips, state.At, state.Stance :: BeastClips.Stance, look, groundAt)
 	else
-		BeastRig.Apply(giant.Rig :: BeastRig.Rig, state.At, state.Pose :: Pose, dt)
+		-- Evens out what is left of a jolt between two poses.
+		local pose = state.Pose :: Pose
+		if giant.Shown and dt and dt < 0.2 then
+			pose = blend(giant.Shown, pose, 1 - math.exp(-dt / 0.05))
+		end
+		giant.Shown = pose
+		-- Every foot on the ground under it.
+		local stands: any = table.clone(pose)
+		stands.Lift -= giant.Drop
+		stands.Trunk += giant.Curl
+		-- The trunk is never still: it swings a little, feels about with its tip, and a wave runs down it.
+		if giant.Began then
+			local now = workspace:GetServerTimeNow() - giant.Began
+			local much = ease(now / 4) * (1 - float * 0.5)
+			stands.Sway += now * 1.5
+			stands.TrunkTurn += (math.sin(now * 0.75) * 0.6 + math.noise(now * 0.35, 51) * 0.9) * BeastConfig.TrunkSwing * much
+			stands.TrunkTip += (math.sin(now * 1.1 + 1) * 0.5 + math.noise(now * 0.5, 63) * 1.1) * BeastConfig.TrunkCurl * much
+		end
+		for key, home in STANDS do
+			local foot = home + stands[key]
+			local under = state.At * Vector3.new(foot.X, 0, foot.Z)
+			local level = groundAt(under)
+			local lift = (level - under.Y) * (1 - float)
+			lift += math.max(level - (state.At * foot).Y - lift, 0)
+			stands[key] += Vector3.new(0, lift, 0)
+		end
+		BeastRig.Apply(giant.Rig :: BeastRig.Rig, state.At, stands, dt)
+		if dt then
+			local tip = BeastRig.GetBone(giant.Rig :: BeastRig.Rig, "BN_Nose_07")
+			local short = math.clamp(groundAt(tip) + TRUNK_ABOVE - tip.Y, -4, 8)
+			giant.Curl = math.clamp(giant.Curl + short * math.min(dt, 0.05) * 2, 0, 2.4)
+		end
 	end
 end
 
--- In the ice. `much` 0: dead still. `jolt` 0 to 1: it throws itself against the ice.
-local function placeFrozen(giant: Giant, now: number, much: number, jolt: number)
-	local beast = giant.Beast
-	-- It doesn't move all the time: it stirs, and is quiet again.
-	local stirs = much * smooth(math.noise(now * 0.3, 40) * 1.6 + 0.35 + much * 0.35)
-	if giant.Clips then
-		local stance: any, look = strainStance(now, math.max(jolt, stirs * 0.25))
-		look.Yaw += math.noise(now * 0.6, 9) * 0.5 * stirs
-		look.Pitch += math.noise(now * 0.5, 3) * 0.25 * stirs
-		place(giant, { At = beast.Frozen, Stance = stance, Look = look, Phase = 0 })
-	else
-		local pose = strainPose(beast, now, jolt)
-		if stirs > 0 then
-			pose = alive(pose, now, stirs * 0.8)
-			pose.Roll += math.sin(now * 41) * 0.006 * stirs
-		end
-		place(giant, { At = beast.Frozen, Pose = pose, Phase = 0 })
-	end
+local function placeFrozen(giant: Giant, now: number, much: number, lean: number)
+	giant.Rest = stirring(giant, now, much, lean)
+	place(giant, giant.Rest, 0)
 end
 
 local function freeze(giant: Giant)
@@ -901,6 +1259,7 @@ local function refresh()
 			giant.Began = began
 			giant.Last = workspace:GetServerTimeNow() - began
 			table.clear(giant.Steps)
+			giant.Splashed = nil
 			giant.Model.Parent = workspace
 			if mine and zoneFolder:GetAttribute("WallStood") == true and giant.Last < 1.5 then
 				task.delay(BeastConfig.CutsceneFrom, startCutscene, giant, began)
@@ -943,26 +1302,34 @@ local function step(dt: number)
 		elseif not began then
 			-- Still in the ice: nothing to do until it stirs. One of the two each frame.
 			local late = os.clock() - giant.JoltAt
-			local jolt = if late < BeastConfig.JoltSeconds then giant.Wanted * swell(late, 0, BeastConfig.JoltSeconds, 0.3) else 0
+			-- Slowly in, and more slowly out again.
+			local long = BeastConfig.JoltSeconds
+			local lean = if late < long then (0.4 + giant.Wanted * 0.6) * math.min(ease(late / (long * 0.4)), ease((long - late) / (long * 0.6))) else 0
 			if giant.Much == 0 and giant.Wanted == 0 then
 				continue
 			end
 			local far = (workspace.CurrentCamera.CFrame.Position - giant.At.Position).Magnitude
 			if frames % (if isLow() then 4 else 2) == index % 2 and far < BeastConfig.AliveReach then
-				giant.Much = if math.abs(giant.Wanted - giant.Much) < 0.01 then giant.Wanted else giant.Much + (giant.Wanted - giant.Much) * 0.04
-				placeFrozen(giant, workspace:GetServerTimeNow() % 10000 + index * 37, giant.Much, jolt * 0.8 + math.min(jolt, 0.2))
+				giant.Much = if math.abs(giant.Wanted - giant.Much) < 0.01 then giant.Wanted else giant.Much + (giant.Wanted - giant.Much) * 0.015
+				placeFrozen(giant, workspace:GetServerTimeNow() % 10000 + index * 37, giant.Much, lean)
 			end
 			continue
 		end
 		local t = workspace:GetServerTimeNow() - began
-		if t > BeastConfig.GoneAt then
+		local first = zoneFolder:GetAttribute("Champion") == giant.Beast.Name
+		if not first and t > BeastConfig.Other.GoneAt then
 			giant.Model.Parent = nil -- out of sight
 			continue
+		elseif first and giant.Last > BeastConfig.RestAt + BeastConfig.TurnSeconds + 8 then
+			-- At rest in the forest: it only breathes. Nothing to do for who is far away.
+			local far = (workspace.CurrentCamera.CFrame.Position - giant.At.Position).Magnitude
+			if far > BeastConfig.AliveReach or frames % (if isLow() then 4 else 2) ~= index % 2 then
+				continue
+			end
 		end
-		local charges = zoneFolder:GetAttribute("WallStood") == true and zoneFolder:GetAttribute("Champion") == giant.Beast.Name
-		local state = getState(giant, t, charges)
-		place(giant, state, dt)
-		playEffects(giant, t, charges, state)
+		local state = getState(giant, t, first)
+		place(giant, state, weigh(giant, t, first, state), dt)
+		playEffects(giant, t, first, state)
 		giant.Last = t
 	end
 end
@@ -988,17 +1355,23 @@ function BeastController.Start()
 				Part = part,
 				Rig = if beast.Clips then nil else BeastRig.new(part, beast),
 				Clips = if beast.Clips then BeastClips.new(part) else nil,
-				Charge = newPath(from, Vector3.new(0, 0, 92), BeastConfig.Through),
-				ToSea = newPath(BeastConfig.Through, Vector3.new(6, 0, 60), BeastConfig.Shore),
-				Straight = newPath(from, Vector3.new(beast.Side * 10, 0, 72), BeastConfig.Shore),
+				Charge = newPath(from, Vector3.new(0, 0, 92), BeastConfig.Impact),
+				Into = newPath(BeastConfig.Impact, BeastConfig.GetTurn(beast), beast.Rest),
+				ToSea = newPath(from, Vector3.new(beast.Side * 10, 0, 72), BeastConfig.Shore),
 				Began = nil,
 				Last = 0,
 				Steps = {},
+				Phases = {},
+				Drop = 0,
+				Curl = 0,
+				Idle = 0,
 				At = beast.Frozen,
 				Much = 0,
 				Wanted = 0,
 				JoltAt = 0,
+				Rest = nil,
 			}
+			buildPhases(giant)
 			freeze(giant)
 			watchIce(giant, index)
 			table.insert(giants, giant)

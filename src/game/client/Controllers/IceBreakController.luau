@@ -90,6 +90,15 @@ function IceBreakController.Shatter(position: Vector3, count: number)
 	end
 end
 
+-- `count` big pieces that fly off along `push`: something burst through the ice.
+function IceBreakController.Blast(position: Vector3, spread: Vector3, push: Vector3, count: number)
+	for _ = 1, if isLow() then math.ceil(count / 4) else count do
+		local spot = position + Vector3.new(random:NextNumber(-1, 1), random:NextNumber(-1, 1), random:NextNumber(-1, 1)) * spread
+		local speed = push * random:NextNumber(0.35, 1) + random:NextUnitVector() * push.Magnitude * 0.35
+		add(false, spot, speed, IceShardModel.GetSize(2 + random:NextNumber() ^ 2 * 7, random:NextNumber(0.3, 0.5)), Color3.fromRGB(214, 240, 255), 0, random:NextNumber(1.6, 2.6))
+	end
+end
+
 -- The player's own hit, shown at once: a chip or two that fly back towards the `eye`.
 function IceBreakController.Chip(position: Vector3, eye: Vector3, count: number)
 	local back = eye - position

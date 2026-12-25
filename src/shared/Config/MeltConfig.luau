@@ -93,18 +93,21 @@ MeltConfig.Wind = Vector3.new(1.9, 0, 0.8) -- studs per second squared
 
 -- Clear ice: how it looks from the foot to the top. Whiter where it is cracked.
 MeltConfig.ClearIce = {
-	Transparency = 0.02, -- of the whole piece: anything above 0, so the parts below can be see-through
-	Alpha = 0.46, -- how solid the ice looks: 0 is clear, 1 is solid
+	Material = Enum.Material.SmoothPlastic, -- glass would ignore how solid each spot is (Alpha)
+	Transparency = 0.06, -- of the whole piece; at 0 nothing shows through
+	Alpha = 0.58, -- how solid the ice looks: 0 is clear, 1 is solid
 	FootAlpha = 0.85, -- frosted at the foot ...
 	FootShades = 1.6, -- ... up to about this many sixths of its height
 	CrackAlpha = 0.35, -- more solid where it is cracked
 	Snow = Color3.fromRGB(238, 244, 252), -- lies on what faces up
 	SnowAlpha = 0.97,
-	SnowSlope = 0.55, -- how level it must be (1 is flat)
-	SnowFrom = 0.45, -- only above this part of the height
-	Smooth = 0.7, -- 0: every facet flat, 1: round
-	Reflectance = 0.12,
+	SnowSlope = NumberRange.new(0.35, 0.95), -- how level it must be for the first frost, and for the most
+	SnowMost = 0.8, -- how white the frost gets
+	Smooth = 0.88, -- 0: every facet flat, 1: round
+	Reflectance = 0.1,
 	Tint = Color3.fromRGB(205, 232, 255), -- over all its colours
+	Crystals = 6, -- groups of crystals at the foot of each piece
+	CrystalHeight = NumberRange.new(7, 15), -- studs
 	Glow = Color3.fromRGB(110, 205, 255), -- the light inside each piece; fades as it melts
 	GlowBrightness = 1,
 	GlowRange = 48, -- studs
@@ -112,9 +115,9 @@ MeltConfig.ClearIce = {
 	RockSize = NumberRange.new(1.9, 2.35), -- times a cell
 	RockLow = Color3.fromRGB(116, 192, 230),
 	RockHigh = Color3.fromRGB(214, 242, 252),
-	Jitter = 0.7, -- studs: how uneven its faces are
-	Low = Color3.fromRGB(38, 128, 196),
-	High = Color3.fromRGB(150, 214, 244),
+	Jitter = 0.35, -- studs: how uneven its faces are
+	Low = Color3.fromRGB(44, 138, 204),
+	High = Color3.fromRGB(164, 216, 246),
 	Cracked = Color3.fromRGB(244, 252, 255),
 }
 

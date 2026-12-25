@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BeastIce = require(ReplicatedStorage.Shared.BeastIce)
 local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
@@ -28,74 +29,15 @@ export type Shape = {
 
 local IceShapes = {}
 
--- Zone 1: the mammoth and the polar bear (BeastConfig), each shut in its own iceberg: at least a cell of ice all round it,
--- straight down to the ground and wider at the foot, with pointed crystals growing out. Between them a lump with a penguin.
-type Spike = { Foot: Vector3, Tip: Vector3, Radius: number }
-type Frozen = { Middle: Vector3, Body: { BeastConfig.Capsule }, Spikes: { Spike } }
-
-local COAT = 6.6 -- studs of ice round the animal
-local FOOT_FROM = 26 -- below this height the ice goes straight down ...
-local FOOT_SLOPE = 0.24 -- ... and gets this much wider for every stud
+-- Zone 1: the mammoth and the polar bear, each in its coat of ice (BeastIce). Between them a lump with a penguin.
 local LUMP_RADIUS, LUMP_HEIGHT = 7.5, 9
 
-local function buildFrozen(corner: Vector3): { Frozen }
-	local all = {}
-	for index, beast in BeastConfig.Beasts do
-		local body = BeastConfig.PlaceBody(beast)
-		for _, capsule in body do
-			capsule.From -= corner
-			capsule.To -= corner
-		end
-		local rng = Random.new(40 + index)
-		local middle = beast.Frozen.Position - corner
-		local along, across = beast.Frozen.LookVector, beast.Frozen.RightVector
-		local spikes: { Spike } = {}
-		for step = 1, 11 do
-			local angle = (step + rng:NextNumber(-0.25, 0.25)) / 11 * math.pi * 2
-			local out = along * math.cos(angle) + across * math.sin(angle)
-			local foot = middle + along * (math.cos(angle) * 31 + 2) + across * math.sin(angle) * 17
-			-- Low on the side of the beach, so the animal stays in sight.
-			local tall = if out.Z < -0.2 then rng:NextNumber(12, 19) else rng:NextNumber(26, 44)
-			table.insert(spikes, { Foot = foot, Tip = foot + out * tall * rng:NextNumber(0.3, 0.5) + Vector3.new(0, tall, 0), Radius = 4.4 + tall * 0.13 })
-		end
-		-- Two on its back.
-		for step = 0, 1 do
-			local foot = middle + along * (-8 - step * 13) + Vector3.new(0, 34 - step * 6, 0)
-			table.insert(spikes, { Foot = foot, Tip = foot + along * (-9 - step * 7) + across * (step * 10 - 5) + Vector3.new(0, 31 - step * 9, 0), Radius = 9 })
-		end
-		table.insert(all, { Middle = middle, Body = body, Spikes = spikes })
-	end
-	return all
-end
-
 local beastCorner = MeltConfig.Fields[BeastConfig.Zone].Corner
-local frozen = buildFrozen(beastCorner)
 local lump = Vector3.zero
 for _, penguin in FinaleConfig.Penguins[BeastConfig.Zone] do
 	if not penguin.Colony then
 		lump = Vector3.new(penguin.X, 0, penguin.Z) - beastCorner
 	end
-end
-
-local function inFrozen(one: Frozen, at: Vector3): boolean
-	if BeastConfig.GetDistance(one.Body, at) < -3 then
-		return false -- the animal itself
-	end
-	local coat = COAT + math.noise(at.X / 13, at.Y / 13, at.Z / 13) * 5
-	local below = math.max(FOOT_FROM - at.Y, 0)
-	if BeastConfig.GetDistance(one.Body, Vector3.new(at.X, math.max(at.Y, FOOT_FROM), at.Z)) < coat + below * FOOT_SLOPE then
-		return true
-	end
-	for _, spike in one.Spikes do
-		local up = (at.Y - spike.Foot.Y) / (spike.Tip.Y - spike.Foot.Y)
-		if up >= 0 and up <= 1 then
-			local middle = spike.Foot + (spike.Tip - spike.Foot) * up
-			if (at - middle).Magnitude < spike.Radius * (1 - up) + 0.9 then
-				return true
-			end
-		end
-	end
-	return false
 end
 
 IceShapes.Beasts = {
@@ -105,7 +47,8 @@ IceShapes.Beasts = {
 		if far < LUMP_RADIUS then
 			return true
 		end
-		return inFrozen(if at.X + beastCorner.X < BeastConfig.SplitX then frozen[1] else frozen[2], at)
+		local spot = at + beastCorner
+		return BeastIce.GetDistance(spot) < 0 and BeastIce.GetAnimal(spot) > -3
 	end,
 	GetBand = function(at: Vector3): number
 		return at.Y / 58 * 0.92 + math.noise(at.X / 11, at.Y / 5, at.Z / 11) * 0.34 + 0.06
@@ -114,8 +57,8 @@ IceShapes.Beasts = {
 		if math.abs(x - lump.X) < LUMP_RADIUS + 4 and math.abs(z - lump.Z) < LUMP_RADIUS + 4 then
 			return 68
 		end
-		for _, one in frozen do
-			local off = Vector3.new(x, 0, z) - one.Middle
+		for _, beast in BeastConfig.Beasts do
+			local off = Vector3.new(x, 0, z) + beastCorner - beast.Frozen.Position
 			if off.Magnitude < 62 then
 				return 68
 			end

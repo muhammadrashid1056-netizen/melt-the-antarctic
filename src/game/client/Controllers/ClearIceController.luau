@@ -8,10 +8,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BeastIce = require(ReplicatedStorage.Shared.BeastIce)
 local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ClearIceMesh = require(script.Parent.ClearIceMesh)
 local ClearIceRocks = require(script.Parent.ClearIceRocks)
+local IceBreakController = require(script.Parent.IceBreakController)
+local IceShardModel = require(script.Parent.IceShardModel)
 
 local ClearIceController = {}
 
@@ -32,7 +35,7 @@ local function watch(zoneFolder: Instance, config: MeltConfig.Field)
 	local function isHidden(at: Vector3): boolean
 		return BeastConfig.GetDistance(bodies[if at.X < BeastConfig.SplitX then 1 else 2], at) < -0.5
 	end
-	local smooth = ClearIceMesh.new(cells, isHidden)
+	local smooth = ClearIceMesh.new(cells, isHidden, BeastIce.GetDistance)
 	if smooth then
 		smooth.Part.Transparency = MeltConfig.ClearIce.Transparency
 	end
@@ -66,6 +69,33 @@ local function watch(zoneFolder: Instance, config: MeltConfig.Field)
 		lights[place].Brightness = MeltConfig.ClearIce.GlowBrightness * left[place] / most[place]
 	end
 
+	-- Crystals at the foot. Each stands as long as there is ice in the cell under it.
+	local crystals: { [number]: { BasePart } } = {}
+	for place, beast in BeastConfig.Beasts do
+		local rng = Random.new(20 + place)
+		for number, spot in BeastIce.GetRim(beast, MeltConfig.ClearIce.Crystals, rng:NextNumber()) do
+			local part, size, upright = IceShardModel.newCluster((number + place) % IceShardModel.ClusterKinds + 1)
+			local tall = rng:NextNumber(MeltConfig.ClearIce.CrystalHeight.Min, MeltConfig.ClearIce.CrystalHeight.Max)
+			-- Lower on the side of the beach, so the animal stays in sight.
+			tall = if spot.Out.Z < -0.3 then MeltConfig.ClearIce.CrystalHeight.Min else tall
+			part.Name = "FootCrystal"
+			part.Size = size * tall
+			part.CFrame = CFrame.new(spot.At + spot.Out * 3 + Vector3.new(0, tall * 0.42, 0)) * CFrame.fromAxisAngle(Vector3.yAxis:Cross(spot.Out).Unit, 0.2) * CFrame.Angles(0, rng:NextNumber(0, 6), 0) * upright
+			local cell = (spot.At + Vector3.yAxis - config.Corner) / CELL
+			local key = (math.floor(cell.Z) * config.CellsY + math.floor(cell.Y)) * config.CellsX + math.floor(cell.X)
+			crystals[key] = crystals[key] or {}
+			table.insert(crystals[key], part)
+		end
+	end
+	local function showCrystals(key: number, shown: boolean)
+		for _, part in crystals[key] or {} do
+			if not shown and part.Parent then
+				IceBreakController.Shatter(part.Position, 5)
+			end
+			part.Parent = if shown then workspace else nil
+		end
+	end
+
 	-- The server swaps a row's blocks for new ones: a cell is only empty when the block that filled it last is gone.
 	local owners: { [number]: BasePart } = {}
 	local function eachCell(block: BasePart, visit: (key: number, x: number, y: number, z: number) -> ())
@@ -83,6 +113,7 @@ local function watch(zoneFolder: Instance, config: MeltConfig.Field)
 					count(x, 1)
 				end
 				owners[key] = block
+				showCrystals(key, true)
 				ice:Set(x, y, z, if type(look) == "number" then look else 1)
 			end)
 		end
@@ -93,6 +124,7 @@ local function watch(zoneFolder: Instance, config: MeltConfig.Field)
 			eachCell(block, function(key, x, y, z)
 				if owners[key] == block then
 					owners[key] = nil
+					showCrystals(key, false)
 					count(x, -1)
 					ice:Set(x, y, z, 0)
 				end

@@ -36,7 +36,8 @@ local function draw(zoneId: number, melted: number)
 		for y = 1, countY do
 			materials[x][y], fills[x][y] = {}, {}
 			for z = 1, countZ do
-				local height = (wall.Height + math.noise(x / 2.7, z / 2.1, zoneId + 0.4) * 9) * left
+				local whole = wall.Height + math.noise(x / 2.7, z / 2.1, zoneId + 0.4) * 9 + side ^ 3 * (wall.Rise or 0)
+				local height = whole * left
 				local fill = math.clamp(height / CELL - (y - 1), 0, 1)
 				if fill < 0.1 then
 					fill = 0
@@ -48,7 +49,12 @@ local function draw(zoneId: number, melted: number)
 					continue
 				end
 				fills[x][y][z] = fill
-				materials[x][y][z] = if fill > 0 then MeltConfig.GetSlot(LOOK, math.clamp(math.floor(y / countY * #LOOK.Bands) + 1, 1, #LOOK.Bands), math.floor((1 - left) * (MeltConfig.CrackSteps - 0.01))) else 0
+				-- Deep blue at the foot, paler higher up in uneven layers, and frost along the crest.
+				local up = (y - 0.5) * CELL / whole
+				local band = if not wall.Tunnel and height / CELL - y < 0.6
+					then #LOOK.Bands
+					else 1 + math.floor(up * (#LOOK.Bands - 2) + math.noise(x / 3.3, y / 2.3, z / 3.3 + zoneId) * 2.4 + 0.5)
+				materials[x][y][z] = if fill > 0 then MeltConfig.GetSlot(LOOK, math.clamp(band, 1, #LOOK.Bands), math.floor((1 - left) * (MeltConfig.CrackSteps - 0.01))) else 0
 			end
 		end
 	end

@@ -205,7 +205,7 @@ function BeastRig.Apply(rig: Rig, at: CFrame, pose: Pose, dt: number?)
 	bend(skeleton.EarRight, 0, -pose.Ears, 0)
 	for place, name in skeleton.Trunk do
 		-- A wave runs down the trunk.
-		turns[rig.ByName[name]] = CFrame.fromEulerAnglesYXZ(pose.Trunk / #skeleton.Trunk * (0.6 + place * 0.1), math.sin(pose.Sway - place * 0.6) * 0.06, 0)
+		turns[rig.ByName[name]] = CFrame.fromEulerAnglesYXZ(pose.Trunk / #skeleton.Trunk * (0.6 + place * 0.1) + pose.TrunkTip * (place / #skeleton.Trunk) ^ 2 * 0.4, math.sin(pose.Sway - place * 0.6) * 0.06 + pose.TrunkTurn / #skeleton.Trunk * (0.5 + place * 0.125), 0)
 	end
 	for place, name in skeleton.Tail do
 		turns[rig.ByName[name]] = CFrame.fromEulerAnglesYXZ(-pose.Tail / #skeleton.Tail, math.sin(pose.Sway * 1.3 - place * 0.7) * 0.12, 0)

@@ -6,6 +6,42 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.59 · 2026-12-26 · Milestone 8b: final polish of Zone 1
+- **Changed:** the cliffs on both sides look like real snowy cliffs: snow lies on the ledges and in drifts at the foot, the rock shows in broad soft layers, and the frozen waterfalls stand out. Before, dark, white and cyan patches made a checkerboard. Their shape is the same.
+- **Changed:** the ice wall to Zone 2 rises to meet the cliffs at both ends, in uneven layers with frost along its crest. The wall to Zone 3 has the same new layers.
+- **Changed:** only the rim of the sell pad glows (in every zone); its middle is a calm dark green instead of a bright disc.
+
+## 0.8.58 · 2026-12-26 · Milestone 8b: a living trunk, a more fluid bear (on the owner's feedback)
+- **Added:** the mammoth's trunk is never quite still: it swings slowly from side to side, its tip curls in and out, and a wave runs down it.
+- **Changed:** the bear's movements run into each other: longer, softer changes between them, bones that speed up and slow down gently, head, ears and tail that follow a little after the body, a neck that swings on when the body stops. While it stands it shifts its weight from side to side, and it lifts a paw for a small step instead of sliding it.
+
+## 0.8.57 · 2026-12-26 · Milestone 8b: giants with weight, feet on the ground, a real swim (on the owner's feedback)
+- **Fixed:** no paw or foot goes through the ground any more: each finds the ground under it, also on the slope of the shore and on the sea bed, and stays there when the animal turns or looks round. In the forest both giants walked 2 studs too deep. The mammoth's trunk curls up before it touches the snow, and the bear sits on the snow instead of in it.
+- **Changed:** the giants wade into the sea step by step and only swim once the water is deep enough to carry them. The sea has a deep channel along their way out (it was 9 studs deep, too shallow for them).
+- **Changed:** weight: the bear falls from its lunge as fast as gravity pulls it, lands on one front paw and then the other, and its body sinks between its legs and comes up again. Both sink a little at every step, and the mammoth drops from its hind legs faster and faster.
+- **Fixed:** the mammoth jerked as it stepped into the water. Three small rocks lay in the giants' way and moved aside.
+
+## 0.8.56 · 2026-12-25 · Milestone 8b: the bear lands on its paws, clean transitions, more solid ice (on the owner's feedback)
+- **Changed:** breaking out, the bear finishes the lunge it was frozen in and comes down on all four paws. It no longer stands on its hind legs first.
+- **Changed:** every movement of the bear now begins the way the one before it ends, with real in-between steps from the same free model (setting off, turning round, first step). The mammoth's movements are blended longer, and it turns with its feet on the ground.
+- **Changed:** the cutscene glides out of your own eyes into the first shots, swings from the run to the palace in one move, and fades to black for a moment before you are back.
+- **Changed:** the ice is milkier and more solid, and each animal stands in a broad block of it. About 3,000 blocks instead of 2,200, with the same total HP and shards.
+- **Fixed:** the second giant jerked as it set off, and the bear bobbed too much while swimming.
+
+## 0.8.55 · 2026-12-25 · Milestone 8b: the first giant moves into Zone 2, closer and clearer ice (on the owner's feedback)
+- **Changed:** the first giant charges right through the ice wall without stopping, runs up the forest path, turns round and settles in front of the ice palace: the bear sits down, the mammoth stands. It stays there, and players bump into it.
+- **Changed:** the second giant is the one that leaves by sea, in its own way: it shakes the ice off, looks at the hole in the wall and at you, strolls to the water and stops there. The mammoth sprays water, the bear bends down to it. Then it swims off.
+- **Changed:** the bear moves at the pace of a heavy animal. It stays up on its hind legs to stare at the mammoth, comes down on its paws, growls at you with its head low, and goes through the wall shoulder first. New movements from the same free model.
+- **Changed:** the ice lies close round each animal and follows its shape (`BeastIce`), is real glass with frost on top, and has crystals at its foot that break with it. The ice is about half as many blocks as before, with the same total HP and shards.
+- **Changed:** the cutscene ends with the giant running past you and the palace behind it (18.6 seconds).
+
+## 0.8.54 · 2026-12-25 · Milestone 8b: slower, more cinematic giants and a heavier hit (on the owner's feedback)
+- **Changed:** the freed giant takes its time: about 3 seconds looking at the other one, then almost 4 looking at you (was about 2 together). The head turns softly, the back follows a little later, and the camera glides and slowly closes in.
+- **Changed:** in the ice the giants no longer shake. At a checkpoint they lean slowly against the ice and give up again; in between the head and trunk drift gently.
+- **Changed:** calmer breathing and looking about, and no jump in the pose when the ice bursts.
+- **Changed:** the charge is faster and the hit much harder: a blink of slow motion, one soft flash, a strong shake, a camera thrown back, and big pieces of ice flying past it. No flash or lens kick for players who asked their device for less motion.
+- **Changed:** the cutscene is 23.7 seconds long (was 18.6).
+
 ## 0.8.53 · 2026-12-25 · Milestone 8b: the new polar bear, still giants that wake up, a faster cutscene (on the owner's feedback)
 - **Changed:** the polar bear is a new, much more detailed model with its own ready-made animations ("Realistic Animated Bear 3D Model" by WildMesh 3D, CC BY 4.0, picked by the owner). Fur recolored to white. In the ice it rears up in the middle of a blow.
 - **Fixed:** the mammoth's hind knees bent the wrong way. They now bend like an elephant's, and it no longer gallops but runs with a long, fast, rolling walk.

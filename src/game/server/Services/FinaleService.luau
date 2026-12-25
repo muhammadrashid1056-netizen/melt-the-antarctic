@@ -296,6 +296,13 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	local finaleAt = workspace:GetServerTimeNow()
 	folder:SetAttribute("FinaleAt", finaleAt)
 	folder:SetAttribute("PenguinFree", true)
+	if beast then
+		task.delay(BeastConfig.RestAt + BeastConfig.TurnSeconds + 5, function()
+			if folder:GetAttribute("FinaleAt") == finaleAt then
+				BeastBodies.Rest(beast :: BeastConfig.Beast, folder)
+			end
+		end)
+	end
 	if EventService.IsBusy() then
 		EventService.Cancel() -- a random event gives way
 	end
@@ -351,7 +358,7 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	end
 end
 
--- After the thaw: the second giant's ice can still be melted. At the same share it comes free too, and walks down to the sea.
+-- After the thaw: the second giant's ice can still be melted. At the same share it comes free too, and strolls down to the sea.
 local function freeOther(zoneId: number, field: MeltField.MeltField, state: State)
 	local folder = ZoneService.GetZoneFolder(zoneId)
 	if not folder or folder:GetAttribute("OtherFreeAt") then

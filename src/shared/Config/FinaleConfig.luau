@@ -25,12 +25,13 @@ FinaleConfig.HintDarkBelow = -60 -- studs high: in the dark of the cavern the gl
 FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 
 -- The ice wall across the way to the next zone, by the zone it closes. Low corner and size in studs, multiples of 4.
+-- Rise: studs higher at both ends, where it meets the cliffs.
 -- Tunnel: it fills a tunnel, so the barrier is only as big as the wall.
 -- Sealed: no way through on foot, whatever is thawed. The map's own cliffs fill the gap, so no ice is drawn.
 -- Geyser: with Sealed, the way on is the geyser (GeyserConfig), so thawing the zone before still unlocks this one.
-export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Geyser: boolean?, Tunnel: boolean? }
+export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Geyser: boolean?, Tunnel: boolean?, Rise: number? }
 FinaleConfig.Walls = {
-	[2] = { Corner = Vector3.new(-48, 0, 164), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 0.7 }, -- smashed by a giant (BeastConfig)
+	[2] = { Corner = Vector3.new(-48, 0, 164), Size = Vector3.new(96, 40, 12), Height = 15, Rise = 20, OpenSeconds = 0.4 }, -- smashed by a giant (BeastConfig)
 	[3] = { Corner = Vector3.new(-48, 0, 500), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
 	-- In the tunnel from the far end of the lake's floor down to the cavern.
 	[4] = { Corner = Vector3.new(-24, -44, 868), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
