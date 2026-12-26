@@ -50,8 +50,8 @@ local function build(config: MeltConfig.Field)
 		_band = buffer.create(cells), -- colour band
 		_tough = buffer.create(cells * 4), -- HP of the cell compared with the others
 		_support = buffer.create(cells), -- the support cost each cell starts with
-		_groundSlot = buffer.create(if config.Basin then cells else 0), -- the hollow the ice lies in: material and fill of each cell
-		_groundFill = buffer.create(if config.Basin then cells * 4 else 0),
+		_groundSlot = buffer.create(if config.Basin or config.OnLand then cells else 0), -- the hollow the ice lies in: material and fill of each cell
+		_groundFill = buffer.create(if config.Basin or config.OnLand then cells * 4 else 0),
 		_cells = {} :: { number }, -- all cells that start with ice
 		_fills = 0, -- all starting fills together, tough ones counted for more
 		_hpPerFill = 0,
@@ -107,8 +107,12 @@ local function crackOf(share: number): number
 	return math.clamp(math.floor((1 - share) * MeltConfig.CrackSteps), 0, MeltConfig.CrackSteps - 1)
 end
 
--- Each colour band of a structure, whole and cracked, is one of the terrain's own material slots.
-function MeltField.ApplyLook(look: MeltConfig.Look)
+-- Each colour band of a structure, whole and cracked, is one of the terrain's own material slots. The looks are saved with
+-- the place, and a slot that is right already is left alone: every change makes all clients go over all their terrain,
+-- which crashed clients that were still loading it. After changing a Look in MeltConfig, run ApplyLook in Studio and save.
+-- Returns how many slots it changed.
+function MeltField.ApplyLook(look: MeltConfig.Look): number
+	local terrain = workspace.Terrain
 	local function getVariant(name: string): string
 		local variant = MaterialService:FindFirstChild(name, true)
 		return if variant and variant:IsA("MaterialVariant") and variant.BaseMaterial == look.Base then name else ""
@@ -118,12 +122,24 @@ function MeltField.ApplyLook(look: MeltConfig.Look)
 		table.insert(variants, getVariant(name))
 	end
 	local top = if look.TopVariant then getVariant(look.TopVariant) else variants[1]
+	-- Two bands share their cracked slots: the last one counts.
+	local wanted: { [number]: { Variant: string, Color: Color3 } } = {}
 	for band, color in look.Bands do
 		for crack = 0, if look.BorrowedCracks then 0 else MeltConfig.CrackSteps - 1 do
 			local shade = color:Lerp(look.Cracked, crack / MeltConfig.CrackSteps * 0.8)
-			workspace.Terrain:SetMaterialSlot(MeltConfig.GetSlot(look, band, crack), look.Base, if crack == 0 and band == #look.Bands then top else variants[crack + 1] or "", shade)
+			wanted[MeltConfig.GetSlot(look, band, crack)] = { Variant = if crack == 0 and band == #look.Bands then top else variants[crack + 1] or "", Color = shade }
 		end
 	end
+	local changed = 0
+	for slot, new in wanted do
+		local base, variant, color = terrain:GetMaterialSlot(slot)
+		local off = math.max(math.abs(color.R - new.Color.R), math.abs(color.G - new.Color.G), math.abs(color.B - new.Color.B))
+		if base ~= look.Base or variant ~= new.Variant or off > 1.5 / 255 then
+			terrain:SetMaterialSlot(slot, look.Base, new.Variant, new.Color)
+			changed += 1
+		end
+	end
+	return changed
 end
 
 -- Support: ice resting on ice or ground stands for free. Every cell further out sideways, or hanging down, costs one more.
@@ -230,7 +246,7 @@ function MeltField.new(config: MeltConfig.Field): MeltField
 	local samples = 3
 	local tops: { [number]: number } = {} -- by x, for this row
 	local empty: { [number]: number }, sureLow: { [number]: number }, sureHigh: { [number]: number } = {}, {}, {}
-	if config.Basin then
+	if config.Basin or config.OnLand then
 		readGround(self)
 	end
 	for z = 0, config.CellsZ - 1 do
@@ -324,11 +340,12 @@ function MeltField.Refill(self: MeltField, hpScale: number)
 	end
 end
 
--- Draws what changed. A lot at once is spread over several calls.
-function MeltField.Flush(self: MeltField)
+-- Draws what changed. A lot at once is spread over several calls: each stops after `seconds`. Returns true when all of it
+-- is drawn.
+function MeltField.Flush(self: MeltField, seconds: number?): boolean
 	local config = self.Config
-	local basin = config.Basin ~= nil
-	local sliceEnd = os.clock() + DRAW_SLICE
+	local basin = config.Basin ~= nil or config.OnLand == true
+	local sliceEnd = os.clock() + (seconds or DRAW_SLICE)
 	local rows: { [number]: boolean } = {}
 	for key, dirty in self._dirty do
 		if os.clock() > sliceEnd then
@@ -378,6 +395,7 @@ function MeltField.Flush(self: MeltField)
 			self.OnRow(row % config.CellsY, row // config.CellsY)
 		end
 	end
+	return next(self._dirty) == nil
 end
 
 -- How a cell looks: 0 for none, 1 for whole ice, up to CrackSteps for badly cracked.
@@ -397,6 +415,7 @@ function MeltField.SetWater(self: MeltField, depth: number)
 		return
 	end
 	self._wet = depth > 0
+	local shape = IceShapes.Get(config.Shape)
 	local slots, fills, water = {}, {}, {}
 	for x = 0, config.CellsX - 1 do
 		local slotsZ, fillsZ, waterZ = {}, {}, {}
@@ -405,7 +424,9 @@ function MeltField.SetWater(self: MeltField, depth: number)
 			local ground = buffer.readf32(self._groundFill, index * 4)
 			table.insert(slotsZ, buffer.readu8(self._groundSlot, index))
 			table.insert(fillsZ, ground)
-			table.insert(waterZ, if ground < 1 then math.clamp(depth / CELL, 0, 1) else 0)
+			-- Not in a tunnel that leads out of the hollow: there the shape itself has no floor this low.
+			local own = if shape.GetGround then shape.GetGround((Vector3.new(x, 0, z) + Vector3.one / 2) * CELL) else 0
+			table.insert(waterZ, if ground < 1 and own < CELL then math.clamp(depth / CELL, 0, 1) else 0)
 		end
 		table.insert(slots, { slotsZ })
 		table.insert(fills, { fillsZ })
@@ -748,10 +769,13 @@ function MeltField.RemoveShare(self: MeltField, center: Vector3, radius: number,
 end
 
 -- The numbers of all cells that start with ice and have their middle in a box (studs from the field's corner).
-function MeltField.GetCells(self: MeltField, low: Vector3, high: Vector3): { number }
+function MeltField.GetCells(self: MeltField, low: Vector3, high: Vector3, turned: CFrame?): { number }
 	local result = {}
 	for _, index in self._cells do
 		local place = middleOf(self, index) - self.Low
+		if turned then
+			place = turned:PointToObjectSpace(place)
+		end
 		if place.X >= low.X and place.X <= high.X and place.Y >= low.Y and place.Y <= high.Y and place.Z >= low.Z and place.Z <= high.Z then
 			table.insert(result, index)
 		end

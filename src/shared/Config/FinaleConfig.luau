@@ -25,16 +25,17 @@ FinaleConfig.HintDarkBelow = -60 -- studs high: in the dark of the cavern the gl
 FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 
 -- The ice wall across the way to the next zone, by the zone it closes. Low corner and size in studs, multiples of 4.
+-- NoSign: another structure stands right in front of it (the castle), so a sign would not be seen.
 -- Rise: studs higher at both ends, where it meets the cliffs.
 -- Tunnel: it fills a tunnel, so the barrier is only as big as the wall.
 -- Sealed: no way through on foot, whatever is thawed. The map's own cliffs fill the gap, so no ice is drawn.
 -- Geyser: with Sealed, the way on is the geyser (GeyserConfig), so thawing the zone before still unlocks this one.
-export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Geyser: boolean?, Tunnel: boolean?, Rise: number? }
+export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Geyser: boolean?, Tunnel: boolean?, Rise: number?, NoSign: boolean? }
 FinaleConfig.Walls = {
-	[2] = { Corner = Vector3.new(-48, 0, 164), Size = Vector3.new(96, 40, 12), Height = 15, Rise = 20, OpenSeconds = 0.4 }, -- smashed by a giant (BeastConfig)
-	[3] = { Corner = Vector3.new(-48, 0, 500), Size = Vector3.new(96, 24, 12), Height = 15, OpenSeconds = 4 },
-	-- In the tunnel from the far end of the lake's floor down to the cavern.
-	[4] = { Corner = Vector3.new(-24, -44, 868), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
+	[2] = { Corner = Vector3.new(-48, 0, 228), Size = Vector3.new(96, 40, 12), Height = 15, Rise = 20, OpenSeconds = 0.4 }, -- smashed by a giant (BeastConfig)
+	[3] = { Corner = Vector3.new(196, 0, 480), Size = Vector3.new(56, 60, 20), Height = 46, OpenSeconds = 4, NoSign = true }, -- the gap in the lake's ice wall, behind the castle
+	-- In the tunnel from the right corner of the lake's floor down to the cavern.
+	[4] = { Corner = Vector3.new(-16, -44, 836), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
 	-- Over the cavern's roof: the cliffs behind the lake. The glacier is reached by the geyser.
 	[5] = { Corner = Vector3.new(-72, 0, 900), Size = Vector3.new(144, 72, 16), Height = 54, OpenSeconds = 6, Sealed = true, Geyser = true },
 } :: { [number]: Wall }
@@ -44,13 +45,13 @@ FinaleConfig.Walls = {
 -- finale. Then they all waddle to the sea. Drawn by each client.
 FinaleConfig.Penguins = {
 	[1] = {
-		{ X = 0, Z = 72, Turn = 0.2, Colony = false },
-		{ X = -6, Z = 46, Turn = 2.9, Colony = true },
-		{ X = 1, Z = 43, Turn = 3.3, Colony = true },
-		{ X = 7, Z = 47, Turn = 3.6, Colony = true },
-		{ X = -2, Z = 38, Turn = 3, Colony = true },
-		{ X = 5, Z = 37, Turn = 3.4, Colony = true },
-		{ X = -8, Z = 36, Turn = 2.6, Colony = true },
+		{ X = 0, Z = 136, Turn = 0.2, Colony = false },
+		{ X = -6, Z = 110, Turn = 2.9, Colony = true },
+		{ X = 1, Z = 107, Turn = 3.3, Colony = true },
+		{ X = 7, Z = 111, Turn = 3.6, Colony = true },
+		{ X = -2, Z = 102, Turn = 3, Colony = true },
+		{ X = 5, Z = 101, Turn = 3.4, Colony = true },
+		{ X = -8, Z = 100, Turn = 2.6, Colony = true },
 	},
 } :: { [number]: { Penguin } }
 FinaleConfig.PenguinWakeShare = 0.34 -- the single penguin is free when this share of the ice around it is left
@@ -92,9 +93,9 @@ FinaleConfig.CardSeconds = 9 -- the result card at the end
 FinaleConfig.BannerWait = 3 -- seconds after the thaw before the banners, so they don't cover the end of it
 
 FinaleConfig.PenguinSpeed = 9 -- studs per second
-FinaleConfig.BeachPoint = Vector3.new(-6, 0, 14) -- they pass here, then spread out along the water
-FinaleConfig.SeaZ = -46 -- where they reach the water
-FinaleConfig.SwimToZ = -190 -- where they are gone
+FinaleConfig.BeachPoint = Vector3.new(-6, 0, 78) -- they pass here, then spread out along the water
+FinaleConfig.SeaZ = 18 -- where they reach the water
+FinaleConfig.SwimToZ = -126 -- where they are gone
 FinaleConfig.WaterLevel = -4
 
 -- The water and lights of the cavern (CavernFallsController).

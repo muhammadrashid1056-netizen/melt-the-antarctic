@@ -21,6 +21,7 @@ export type Zone = {
 	Reach: number?, -- studs from Origin (flat) that count as being in the zone; 160 if left out
 	SnowFraction: number?, -- share of the zone's blocks that are soft snow (0 to 1): vehicles plow them, tools melt them fast
 	Open: Vector2?, -- open ground without any ice yet, studs across (X) and deep (Z) round Origin: no blocks are built
+	OpenAt: Vector3?, -- the middle of the open ground, if it is not Origin
 	From: number?, -- everything above ground from this Z on belongs to the zone, however far from Origin
 	Underground: boolean?, -- a cave: no random events there (they need the sky and open ground)
 	GatePosition: Vector3?, -- centre of the gate on the ground, on the way to the zone (nil when open)
@@ -58,7 +59,7 @@ ZoneConfig.Zones = {
 		GridSize = Vector2.new(20, 20),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(0, 0, 80), -- in front of the spawn, on the baseplate
+		Origin = Vector3.new(0, 0, 144), -- in front of the spawn, on the baseplate
 		IceColor = Color3.fromRGB(175, 220, 245),
 		IceReflectance = 0.16,
 		GatePrice = 0,
@@ -77,7 +78,10 @@ ZoneConfig.Zones = {
 		GridSize = Vector2.new(30, 25),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(0, 0, 336),
+		Origin = Vector3.new(80, 0, 292), -- the near side of the bridge to the castle
+		Open = Vector2.new(88, 64), -- the clearing between the camps: events happen here
+		OpenAt = Vector3.new(0, 0, 292),
+		Reach = 250,
 		IceColor = Color3.fromRGB(150, 205, 215),
 		IceReflectance = 0.12,
 		ResetDelay = 10,
@@ -97,7 +101,7 @@ ZoneConfig.Zones = {
 		GridSize = Vector2.new(14, 14),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(0, 0, 716),
+		Origin = Vector3.new(132, 0, 684),
 		Reach = 255,
 		IceColor = Color3.fromRGB(110, 170, 230),
 		IceReflectance = 0.28,

@@ -9,6 +9,9 @@ local BeastIce = {}
 
 local COAT = 3.6 -- studs of ice round the animal
 local UNEVEN = 1.1 -- ... give or take
+local LEDGE_HEIGHT = 9 -- studs: it froze in layers, that stick out one over the other
+local LEDGE_OUT = 2.6 -- ... by up to this much
+local CHIP, CHIP_SIZE = 3.4, 10 -- studs: how deep and wide the broken faces are
 local MELT = 5 -- studs: how softly the parts of the coat run into each other
 local FOOT_FROM, FOOT_WIDER = 14, 0.5 -- below this height the coat gets this much wider for every stud
 
@@ -40,7 +43,13 @@ function BeastIce.GetDistance(at: Vector3): number
 		near = if near == math.huge then far else join(near, far, MELT)
 	end
 	local coat = COAT + math.noise(at.X / 15, at.Y / 15, at.Z / 15) * UNEVEN * 2 + math.max(FOOT_FROM - at.Y, 0) * FOOT_WIDER
-	near -= coat
+	-- Layers, a little tilted, each with its own reach.
+	local layer = (at.Y + math.noise(at.X / 24, 2, at.Z / 24) * 9 + at.X * 0.12) / LEDGE_HEIGHT
+	local reach = math.noise(math.floor(layer) * 7.3, at.X / 30, at.Z / 30)
+	coat += (reach + 0.35) * LEDGE_OUT * (1 - (layer % 1) * 0.6)
+	-- Broken faces: ridges with flat sides, never deeper than the coat allows.
+	coat += (math.abs(math.noise(at.X / CHIP_SIZE, at.Y / (CHIP_SIZE * 1.7), at.Z / CHIP_SIZE + 9)) - 0.12) * CHIP * 2
+	near -= math.max(coat, 2.2)
 	-- The mound: steep at the edge, flat on top.
 	local beast = BeastConfig.Beasts[if at.X < BeastConfig.SplitX then 1 else 2]
 	local own = beast.Frozen:PointToObjectSpace(at)

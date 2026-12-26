@@ -126,9 +126,9 @@ EggOdds.EggOfZone = { [1] = "FrozenEgg", [2] = "ForestEgg", [3] = "LakeEgg", [4]
 
 -- Where each zone's Thaw Station stands: beside the zone's base deposit, on the ground.
 EggOdds.StationPositions = {
-	[1] = Vector3.new(-45, 0, 5),
-	[2] = Vector3.new(-45, 0, 230),
-	[3] = Vector3.new(-45, 0, 546),
+	[1] = Vector3.new(-45, 0, 69),
+	[2] = Vector3.new(-22, 0, 330),
+	[3] = Vector3.new(158, 0, 528),
 	[4] = Vector3.new(-108, -109.7, 1116),
 	[5] = Vector3.new(46, 62.3, 1410), -- at the foot of the mountain
 } :: { [number]: Vector3 }

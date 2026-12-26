@@ -15,6 +15,7 @@ export type Field = {
 	Look: Look,
 	Icicles: Icicles?,
 	ShellReach: number?, -- for ice with models around it: a hit that finds no ice goes to the nearest within this many studs
+	OnLand: boolean?, -- the map's own terrain reaches into the box: it is kept, and is not ice of the field
 	Basin: Basin?, -- the ice lies in a hollow in the ground (saved with the place) instead of standing on flat ground
 	SupportSlack: number?, -- instead of MeltConfig.SupportSlack: higher holds longer
 	CrumbleCells: number?, -- ice that lost its support comes down at least this many cells at a time, from below; all at once if left out
@@ -93,31 +94,36 @@ MeltConfig.Wind = Vector3.new(1.9, 0, 0.8) -- studs per second squared
 
 -- Clear ice: how it looks from the foot to the top. Whiter where it is cracked.
 MeltConfig.ClearIce = {
-	Material = Enum.Material.SmoothPlastic, -- glass would ignore how solid each spot is (Alpha)
+	Material = Enum.Material.Sand, -- matte, so no facet flashes; ice and plastic glint, glass ignores how solid each spot is (Alpha)
 	Transparency = 0.06, -- of the whole piece; at 0 nothing shows through
-	Alpha = 0.58, -- how solid the ice looks: 0 is clear, 1 is solid
+	Alpha = 0.64, -- how solid the ice looks: 0 is clear, 1 is solid
 	FootAlpha = 0.85, -- frosted at the foot ...
 	FootShades = 1.6, -- ... up to about this many sixths of its height
 	CrackAlpha = 0.35, -- more solid where it is cracked
 	Snow = Color3.fromRGB(238, 244, 252), -- lies on what faces up
 	SnowAlpha = 0.97,
-	SnowSlope = NumberRange.new(0.35, 0.95), -- how level it must be for the first frost, and for the most
-	SnowMost = 0.8, -- how white the frost gets
-	Smooth = 0.88, -- 0: every facet flat, 1: round
-	Reflectance = 0.1,
-	Tint = Color3.fromRGB(205, 232, 255), -- over all its colours
+	SnowSlope = NumberRange.new(0.15, 0.8), -- how level it must be for the first frost, and for the most
+	SnowMost = 0.95, -- how white the frost gets
+	Clouds = 0.62, -- how white the milky patches in it are
+	CloudSize = 13, -- studs
+	Smooth = 0.65, -- 0: every facet flat, 1: round
+	Reflectance = 0,
+	Tint = Color3.fromRGB(236, 242, 248), -- over all its colours
+	Warm = Color3.fromRGB(255, 196, 164), -- the evening sky on its upper edges ...
+	WarmMost = 0.4, -- ... this strong at most
+	WarmFrom = Vector3.new(0, 0.8, 0.6), -- ... from there
 	Crystals = 6, -- groups of crystals at the foot of each piece
 	CrystalHeight = NumberRange.new(7, 15), -- studs
-	Glow = Color3.fromRGB(110, 205, 255), -- the light inside each piece; fades as it melts
-	GlowBrightness = 1,
+	Glow = Color3.fromRGB(150, 205, 235), -- the light inside each piece; fades as it melts
+	GlowBrightness = 1.1,
 	GlowRange = 48, -- studs
 	RockTransparency = 0.6, -- ClearIceRocks: the glass rocks it is made of where meshes are not allowed
 	RockSize = NumberRange.new(1.9, 2.35), -- times a cell
 	RockLow = Color3.fromRGB(116, 192, 230),
 	RockHigh = Color3.fromRGB(214, 242, 252),
-	Jitter = 0.35, -- studs: how uneven its faces are
-	Low = Color3.fromRGB(44, 138, 204),
-	High = Color3.fromRGB(164, 216, 246),
+	Jitter = 1.5, -- studs: how uneven its faces are
+	Low = Color3.fromRGB(48, 98, 142),
+	High = Color3.fromRGB(186, 216, 232),
 	Cracked = Color3.fromRGB(244, 252, 255),
 }
 
@@ -125,7 +131,7 @@ MeltConfig.Fields = {
 	-- A mammoth and a polar bear, frozen as they were about to fight, each in its own iceberg (BeastConfig). Freeing one is
 	-- enough, so each holds what a whole zone should: half of the numbers below.
 	[1] = {
-		Corner = Vector3.new(-96, 0, 40),
+		Corner = Vector3.new(-96, 0, 104),
 		CellsX = 48,
 		CellsY = 17,
 		CellsZ = 21,
@@ -153,13 +159,14 @@ MeltConfig.Fields = {
 		Shards = 3540,
 		Blocks = 1200,
 	},
-	-- The ice palace in a clearing in the forest (CastleConfig): the ice behind its walls. Deep blue below, pale on top.
+	-- The ice palace on its hill behind a trench, its back against the ice wall of the lake: it blocks the way in (CastleConfig): the ice behind its walls. Deep blue below, pale on top.
 	[2] = {
-		Corner = Vector3.new(-84, 0, 276),
-		CellsX = 42,
-		CellsY = 48,
-		CellsZ = 32,
+		Corner = Vector3.new(80, 16, 264),
+		CellsX = 50,
+		CellsY = 58,
+		CellsZ = 50,
 		Shape = "Castle",
+		OnLand = true,
 		Look = {
 			Slot = 49, -- to 60
 			Base = Enum.Material.Glacier,
@@ -184,7 +191,7 @@ MeltConfig.Fields = {
 	-- The frozen lake: a thick sheet of ice in a hollow in the ground, mined down from the top. Dark and clear with a
 	-- frosted top; fresh cuts are turquoise.
 	[3] = {
-		Corner = Vector3.new(-216, -32, 572),
+		Corner = Vector3.new(-84, -32, 540),
 		CellsX = 108,
 		CellsY = 11,
 		CellsZ = 72,
@@ -301,7 +308,7 @@ function MeltConfig.IsIce(position: Vector3, material: Enum.Material): boolean
 	for _, field in MeltConfig.Fields do
 		local at = position - field.Corner
 		-- The floor of a basin is higher in places: there the material tells ice from ground.
-		if at.Y > MeltConfig.BareHeight and (not field.Basin or material == field.Look.Base) and at.X >= 0 and at.X <= field.CellsX * MeltConfig.Cell and at.Z >= 0 and at.Z <= field.CellsZ * MeltConfig.Cell then
+		if at.Y > MeltConfig.BareHeight and (not (field.Basin or field.OnLand) or material == field.Look.Base) and at.X >= 0 and at.X <= field.CellsX * MeltConfig.Cell and at.Z >= 0 and at.Z <= field.CellsZ * MeltConfig.Cell then
 			return true
 		end
 	end

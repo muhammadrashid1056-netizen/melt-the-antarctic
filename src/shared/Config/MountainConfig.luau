@@ -28,4 +28,12 @@ MountainConfig.ShowRange = 650 -- studs before the mountain where Low Performanc
 MountainConfig.EffectRange = 520 -- studs from the camera
 MountainConfig.Push = 16 -- studs per second away from the middle as a piece falls
 
+-- The copy of it that stands on the horizon of Zones 1 to 3 (FarMountainController).
+MountainConfig.Far = {
+	At = Vector3.new(0, 64, 1230), -- nearer than the real one, so the haze leaves it clear
+	Scale = 2.1, -- far bigger than the real one: it has to tower over everything
+	LastZone = 3, -- after that you see the real one
+	LowSkips = "Frost", -- the layer Low Performance leaves out
+}
+
 return MountainConfig

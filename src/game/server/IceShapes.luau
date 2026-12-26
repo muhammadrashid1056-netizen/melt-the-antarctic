@@ -140,15 +140,30 @@ local function inCastle(at: Vector3): boolean
 	return isPlain(at) or inTower(at, 0)
 end
 
+-- The castle's plan is turned in its field.
+local function onPlan(at: Vector3): Vector3
+	return CastleConfig.Place:PointToObjectSpace(at)
+end
+
 IceShapes.Castle = {
-	IsSolid = inCastle,
+	IsSolid = function(at: Vector3): boolean
+		return inCastle(onPlan(at))
+	end,
 	IsHidden = function(at: Vector3): boolean
-		return not isPlain(at) and inTower(at, 3)
+		local spot = onPlan(at)
+		return not isPlain(spot) and inTower(spot, 3)
+	end,
+	GetTop = function(x: number, z: number): number
+		local terrace = CastleConfig.Terrace
+		local spot = onPlan(Vector3.new(x, 0, z))
+		local off = math.max(math.abs(spot.X - CastleConfig.Middle) - terrace.Side, terrace.Front - spot.Z, spot.Z - terrace.Back)
+		return if off > 6 then 0 else math.huge -- everything stands on the terrace
 	end,
 	GetBand = function(at: Vector3): number
 		return at.Y / 66 + math.noise(at.X / 24, at.Y / 12, at.Z / 24) * 0.15
 	end,
-	GetToughness = function(at: Vector3): number
+	GetToughness = function(spot: Vector3): number
+		local at = onPlan(spot)
 		if at.Y < CastleConfig.Terrace.Height and not inCastle(at + Vector3.new(0, 6, 0)) then
 			return CastleConfig.FloorFactor
 		end

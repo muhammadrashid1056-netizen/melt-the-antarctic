@@ -47,6 +47,15 @@ local function getOrCreateFolder(parent: Instance, name: string): Folder
 	return folder
 end
 
+local GROUND_SEARCH = 60 -- studs down
+local groundOnly = RaycastParams.new()
+groundOnly.FilterType = Enum.RaycastFilterType.Include
+groundOnly.FilterDescendantsInstances = { workspace.Terrain }
+groundOnly.IgnoreWater = true
+
+local FIRST_DRAW_SLICE = 0.003 -- seconds per frame
+local undrawn: { [number]: boolean } = {} -- far structures, not drawn before someone can see them (MeltConfig.Borrows)
+
 local function zoneName(zoneId: number): string
 	return `Zone{zoneId}`
 end
@@ -205,7 +214,8 @@ function ZoneService.GetEventBounds(zoneId: number): (Vector3, Vector3)
 	local zone = ZoneConfig.Get(zoneId)
 	if zone.Open then
 		local half = Vector3.new(zone.Open.X / 2 - ZoneConfig.OpenMargin, 0, zone.Open.Y / 2 - ZoneConfig.OpenMargin)
-		return zone.Origin - half, zone.Origin + half
+		local middle = zone.OpenAt or zone.Origin
+		return middle - half, middle + half
 	end
 	return ZoneService.GetFieldBounds(zoneId)
 end
@@ -228,9 +238,10 @@ end
 function ZoneService.KeepOpen(zoneId: number, position: Vector3): Vector3
 	local zone = ZoneConfig.Get(zoneId)
 	if zone.Open then
-		local x = math.clamp(position.X, zone.Origin.X - zone.Open.X / 2, zone.Origin.X + zone.Open.X / 2)
-		local z = math.clamp(position.Z, zone.Origin.Z - zone.Open.Y / 2, zone.Origin.Z + zone.Open.Y / 2)
-		return Vector3.new(x, zone.Origin.Y + position.Y, z) -- events count their height from the ground
+		local middle = zone.OpenAt or zone.Origin
+		local x = math.clamp(position.X, middle.X - zone.Open.X / 2, middle.X + zone.Open.X / 2)
+		local z = math.clamp(position.Z, middle.Z - zone.Open.Y / 2, middle.Z + zone.Open.Y / 2)
+		return Vector3.new(x, middle.Y + position.Y, z) -- events count their height from the ground
 	end
 	local field = fields[zoneId]
 	local basin = field and field.Config.Basin
@@ -246,10 +257,21 @@ function ZoneService.KeepOpen(zoneId: number, position: Vector3): Vector3
 	return Vector3.new(middle.X + x / out * basin.OpenHalf.X, position.Y, middle.Z + z / out * basin.OpenHalf.Y)
 end
 
--- World Y of the ground at a spot: 0 for most zones; in a basin, the ice or the floor there.
+-- World Y of the ground at a spot. In a basin, the ice or the floor there; under a structure, the foot of it; next to one,
+-- the snow there (the castle stands on a hill with a trench around it).
 function ZoneService.GetGroundHeight(zoneId: number, position: Vector3): number
 	local field = fields[zoneId]
-	return if field and field.Config.Basin then field:GetHeight(position) else ZoneConfig.Get(zoneId).Origin.Y
+	local base = ZoneConfig.Get(zoneId).Origin.Y
+	if not field then
+		return base
+	elseif field.Config.Basin then
+		return field:GetHeight(position)
+	elseif position.X > field.Low.X and position.X < field.High.X and position.Z > field.Low.Z and position.Z < field.High.Z and (not field.Config.OnLand or field:HasIce(position)) then
+		return field.Low.Y
+	end
+	local from = Vector3.new(position.X, math.max(base, field.Low.Y) + 5, position.Z)
+	local hit = workspace:Raycast(from, Vector3.new(0, -GROUND_SEARCH, 0), groundOnly)
+	return if hit then hit.Position.Y else base
 end
 
 -- A terrain zone that was finished (FinaleService) stays thawed until Reset. Replicated as the attribute Thawed.
@@ -376,6 +398,9 @@ local function watchLooks()
 			end
 			if wanted ~= (taken[zoneId] or false) then
 				taken[zoneId] = wanted
+				if wanted then
+					undrawn[zoneId] = nil
+				end
 				MeltField.ApplyLook(if wanted then config.Look else MeltConfig.Fields[borrows.Zone].Look)
 			end
 		end
@@ -404,6 +429,12 @@ function ZoneService.Start()
 				shells[zoneId] = MountainShell.new(field, getOrCreateFolder(zonesFolder, zoneName(zoneId))) :: any
 			end
 			spawnField(zoneId)
+			-- Drawn now, a little per frame. All zones' ice in one burst can crash a client whose terrain is still loading.
+			-- The glacier is most of it, and out of sight until much later: it waits.
+			undrawn[zoneId] = if fieldConfig.Borrows then true else nil
+			while not undrawn[zoneId] and not field:Flush(FIRST_DRAW_SLICE) do
+				task.wait()
+			end
 			print(`[ZoneService] Built {zone.Name}: {fieldConfig.Shape}, {field.CellsLeft} cells, {field.HpTotal} HP`)
 			continue
 		end
@@ -419,6 +450,9 @@ function ZoneService.Start()
 	task.spawn(function()
 		while true do
 			for zoneId, field in fields do
+				if undrawn[zoneId] then
+					continue
+				end
 				field:Flush()
 				for _, message in field:TakeBreaks(zoneId) do
 					broke:FireAllClients(message)

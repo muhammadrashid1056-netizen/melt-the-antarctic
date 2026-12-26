@@ -35,6 +35,7 @@ local random = Random.new()
 local field = MeltConfig.Fields[CastleConfig.ZoneId]
 local corner = field.Corner
 local middle = corner + Vector3.new(field.CellsX, 0, field.CellsZ) * MeltConfig.Cell / 2
+local heartSpot = corner + CastleConfig.Place * CastleConfig.Heart
 
 local folder: Folder
 local falling: { Falling } = {}
@@ -149,7 +150,7 @@ end
 local function addHeart()
 	local model = Instance.new("Model")
 	model.Name = "IceHeart"
-	local base = corner + CastleConfig.Heart
+	local base = heartSpot
 	for index = 1, 4 do
 		local crystal, size, turn = IceShardModel.newCluster((index - 1) % IceShardModel.ClusterKinds + 1)
 		local tall = if index == 1 then 18 else 8
@@ -182,9 +183,9 @@ local function burstHeart()
 		return
 	end
 	heart = nil
-	SoundController.Play("Shatter", corner + CastleConfig.Heart)
-	SoundController.Play("Crash", corner + CastleConfig.Heart)
-	local base = corner + CastleConfig.Heart
+	SoundController.Play("Shatter", heartSpot)
+	SoundController.Play("Crash", heartSpot)
+	local base = heartSpot
 	for height = 2, 11, 3 do
 		IceBreakController.Shatter(base + Vector3.new(0, height, 0), if isLow() then 2 else 8)
 	end

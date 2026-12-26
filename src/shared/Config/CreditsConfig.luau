@@ -46,6 +46,12 @@ CreditsConfig.Credits = {
 	{ Asset = "Snow Pack", Creator = "AwesomeDevelopers", AssetId = 15391752766 },
 	{ Asset = "Mammoth NPC (Rideable)", Creator = "Godzilla333010", AssetId = 100563032260126 },
 	{ Asset = "Realistic Animated Bear 3D Model (skfb.ly/pwvXN)", Creator = "WildMesh 3D", Note = "CC BY 4.0 (creativecommons.org/licenses/by/4.0), changed: white fur, converted" },
+	{ Asset = "trebuchet", Creator = "uptightJimmy568", AssetId = 841209138 },
+	{ Asset = "tent", Creator = "AmericanMarshal", AssetId = 5177110327 },
+	{ Asset = "Medieval Asset Pack", Creator = "Kenbooks56", AssetId = 16444929189 },
+	{ Asset = "Spike Barricade", Creator = "Kaneke", AssetId = 3045545633 },
+	{ Asset = "Tower", Creator = "HelloVonFaust", AssetId = 11841922819 },
+	{ Asset = "Campfire site", Creator = "flensosten", AssetId = 123752821482741 },
 	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
 } :: { Credit }
 

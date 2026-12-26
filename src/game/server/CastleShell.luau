@@ -37,7 +37,7 @@ local function placePiece(kit: Instance, spec: CastleLayout.Piece, corner: Vecto
 	end
 	local parts: { BasePart } = {}
 	local function add(part: BasePart, at: CFrame)
-		part.CFrame = CFrame.new(corner) * spec.At * at
+		part.CFrame = CFrame.new(corner) * CastleConfig.Place * spec.At * at
 		part.Anchored = true
 		part.CanTouch = false
 		part.Parent = parent
@@ -86,7 +86,7 @@ function CastleShell.new(field: MeltField.MeltField, zoneFolder: Instance)
 	local towers: { [number]: Piece } = {} -- by place in the layout
 	if kit then
 		for place, spec in CastleLayout.Pieces do
-			local cells = field:GetCells(spec.Low, spec.High) -- pieces that overlap share theirs
+			local cells = field:GetCells(spec.Low, spec.High, CastleConfig.Place) -- pieces that overlap share theirs
 			local parts = placePiece(kit, spec, field.Low, height, variant, model)
 			local groups: { [number]: { BasePart } } = {} -- by the share that breaks them
 			for _, part in parts do

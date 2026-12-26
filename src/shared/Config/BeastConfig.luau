@@ -124,8 +124,13 @@ BeastConfig.RestAt = 20.4 -- it has reached its place in the forest
 BeastConfig.TurnSeconds = 5.6 -- there it turns round, to face who comes up the path
 BeastConfig.TurnBy = math.pi
 BeastConfig.Slows = 2.6 -- 1: it keeps its speed to the end; more: it slows down sooner
-BeastConfig.CutsceneUntil = 19.6
+BeastConfig.CutsceneUntil = 20.6
 BeastConfig.PassAt = 1.15 -- seconds after the hit: it runs past the camera
+-- The last shot: from the giant over to the castle, down the line of its bridge.
+BeastConfig.CastleAt = 2.6 -- seconds after PassAt
+BeastConfig.CastleSeconds = 2.8
+BeastConfig.CastleFrom = Vector3.new(4, 13, 246)
+BeastConfig.CastleAim = Vector3.new(180, 62, 364)
 -- The second one, in seconds after OtherFreeAt: no wall to break and nobody to fight.
 BeastConfig.Other = {
 	ShakeAt = 7.4, -- it shakes the ice off
@@ -135,22 +140,22 @@ BeastConfig.Other = {
 	ShoreAt = 24, -- it stops at the water
 	SwimAt = 28, -- in it goes
 	GoneAt = 62, -- far out at sea
-	Gap = Vector3.new(0, 22, 172),
+	Gap = Vector3.new(0, 22, 236),
 }
 
 -- How much an animal stirs in its ice, 0 to 1, by the percentage of that ice which is gone (as in FinaleConfig.Moments).
 BeastConfig.Stirs = { { Percent = 75, Much = 1 }, { Percent = 50, Much = 0.5 }, { Percent = 25, Much = 0.2 } }
 BeastConfig.JoltSeconds = 4.5 -- it slowly leans against the ice when a checkpoint is reached
-BeastConfig.You = Vector3.new(0, 6, 20) -- where it looks when it looks at you
+BeastConfig.You = Vector3.new(0, 6, 84) -- where it looks when it looks at you
 
 BeastConfig.CutsceneFrom = 0.5
 BeastConfig.AliveReach = 190 -- studs from the camera: closer by, an animal in the ice stirs
 BeastConfig.CutsceneReach = 260 -- studs from the middle of the zone: players further away keep their own view
 
-BeastConfig.Impact = Vector3.new(0, 0, 134) -- where its feet are when its nose hits the wall
+BeastConfig.Impact = Vector3.new(0, 0, 198) -- where its feet are when its nose hits the wall
 BeastConfig.ForestLevel = 2 -- the ground behind the wall
-BeastConfig.Shore = Vector3.new(2, 0, -24) -- its front feet are in the water here
-BeastConfig.OutToSea = Vector3.new(-60, 0, -520)
+BeastConfig.Shore = Vector3.new(2, 0, 40) -- its front feet are in the water here
+BeastConfig.OutToSea = Vector3.new(-60, 0, -456)
 BeastConfig.SwimSpeed = 16 -- studs per second
 BeastConfig.WaterLevel = -4
 BeastConfig.SeaBed = -36 -- in the channel they swim out through (made in the place)
@@ -248,14 +253,14 @@ BeastConfig.Beasts = {
 		},
 		Mound = { From = Vector3.new(0, 0, 16), To = Vector3.new(0, 0, -24), Radius = 22 },
 		Heart = Vector3.new(0, 0, 8),
-		Frozen = facing(-54, 86, 20, 76),
+		Frozen = facing(-54, 150, 20, 140),
 		Pose = BeastConfig.NewPose({ Rear = 0.1, Neck = 0.12, Head = 0.1, Trunk = 3.1, Jaw = 0.35, Ears = 0.5, FrontLeft = Vector3.new(0, 11, -8), FrontLeftSole = -0.7, BackRight = Vector3.new(0, 0, 5) }),
 		Walk = { Length = 27, Duty = 0.64, Step = 4, Starts = { BackLeft = 0, FrontLeft = 0.25, BackRight = 0.5, FrontRight = 0.75 } },
 		-- Like an elephant it never gallops: a long, fast, rolling walk.
 		Run = { Length = 56, Duty = 0.46, Step = 5.5, Starts = { BackLeft = 0, FrontLeft = 0.22, BackRight = 0.5, FrontRight = 0.72 } },
 		LandsAt = 2.6,
 		OtherLandsAt = 2.8,
-		Rest = Vector3.new(50, 0, 258),
+		Rest = Vector3.new(-57, 0, 319),
 		RestBody = { Offset = Vector3.new(0, 20, 2), Size = Vector3.new(18, 40, 40) },
 		Rears = 0.3,
 		Roar = "MammothRoar",
@@ -282,14 +287,14 @@ BeastConfig.Beasts = {
 		},
 		Mound = { From = Vector3.new(3, 0, 2), To = Vector3.new(3, 0, -20), Radius = 27 },
 		Heart = Vector3.new(3, 0, -7),
-		Frozen = facing(60, 86, -20, 76),
+		Frozen = facing(60, 150, -20, 140),
 		-- Starts: when each foot comes down in the clip.
 		Walk = { Length = 39.8, Duty = 0.6, Step = 0, Starts = { BackLeft = 0.52, FrontLeft = 0.73, BackRight = 0, FrontRight = 0.24 } },
 		Run = { Length = 99.45, Duty = 0.4, Step = 0, Starts = { BackLeft = 0.88, FrontLeft = 0.12, BackRight = 0, FrontRight = 0.31 } },
 		Amble = { Length = 29.8, Duty = 0.65, Step = 0, Starts = { BackLeft = 0.52, FrontLeft = 0.73, BackRight = 0, FrontRight = 0.24 } },
 		LandsAt = 2.52,
 		OtherLandsAt = 2.52,
-		Rest = Vector3.new(46, 0, 256),
+		Rest = Vector3.new(-56, 0, 318),
 		RestBody = { Offset = Vector3.new(0, 18, 3), Size = Vector3.new(22, 36, 24) },
 		Rears = 0,
 		Roar = "BearRoar",
@@ -307,7 +312,7 @@ end
 
 -- Where its way through the forest bends towards its place.
 function BeastConfig.GetTurn(beast: Beast): Vector3
-	return Vector3.new(-math.sign(beast.Rest.X) * 4, 0, 240)
+	return Vector3.new(-math.sign(beast.Rest.X) * 4, 0, 282)
 end
 
 function BeastConfig.GetRest(beast: Beast): CFrame

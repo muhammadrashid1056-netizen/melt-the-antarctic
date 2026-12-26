@@ -27,9 +27,9 @@ EconomyConfig.PickupRange = 25 -- studs: how close you must be to pick up your o
 
 -- The base deposit of each zone, beside the spawn.
 EconomyConfig.BaseDeposits = {
-	[1] = Vector3.new(-25, 0, 5),
-	[2] = Vector3.new(-25, 0, 230),
-	[3] = Vector3.new(-25, 0, 546),
+	[1] = Vector3.new(-25, 0, 69),
+	[2] = Vector3.new(32, 0, 294), -- near the bridge to the castle
+	[3] = Vector3.new(180, 0, 534),
 	[4] = Vector3.new(-124, -109.2, 1104), -- past the foot of the ramp in the cave
 	[5] = Vector3.new(-46, 62.3, 1410), -- at the foot of the mountain, behind the lake
 } :: { [number]: Vector3 }

@@ -14,6 +14,7 @@ export type Sfx = {
 	MinInterval: number, -- seconds; at most one play per about this time (melting hits many times a second)
 	Range: number?, -- studs: how far away it can be heard, when played at a place
 	Voices: number?, -- how many can sound at once
+	Fade: { In: number, Out: number }?, -- seconds; for long sounds: they swell, die away, and are never cut off by the next one
 }
 
 export type Loop = { Id: number, From: number, To: number, Volume: number, Pitch: number }
@@ -75,6 +76,12 @@ SoundConfig.Sfx = {
 	Wave = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 1, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- meltwater rolls over you
 	Geyser = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 0.6, PitchMin = 1, PitchMax = 1.2, MinInterval = 3, Range = 110 }, -- it erupts
 	Warning = { Clips = ICE_CRACKS, Volume = 0.8, PitchMin = 1, PitchMax = 1.2, MinInterval = 0.8, Range = 110 }, -- an icicle is about to fall
+
+	Thunder = { -- far away over the lake: whole rolls, from their start until they have died away (very quiet recordings)
+		Clips = { { Id = 9120018411, From = 13, To = 38 }, { Id = 9120018421, From = 7, To = 32 }, { Id = 9120018627, From = 13, To = 38 } },
+		Volume = 3, PitchMin = 0.85, PitchMax = 1, MinInterval = 14, Fade = { In = 0.8, Out = 11 },
+	},
+	FireLight = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.3, PitchMin = 0.55, PitchMax = 0.7, MinInterval = 0.2, Range = 70 }, -- an old torch flares up
 
 	-- Tools
 	LavaShot = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.9, PitchMin = 0.8, PitchMax = 0.95, MinInterval = 0.1, Range = 80 },

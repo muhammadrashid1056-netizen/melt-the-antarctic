@@ -21,7 +21,7 @@ local SoundController = {}
 local player = Players.LocalPlayer
 local DEFAULT_VOICES = 3
 
-type Voice = { Audio: AudioPlayer, From: number, Flat: Wire, Place: Attachment? }
+type Voice = { Audio: AudioPlayer, From: number, To: number?, Flat: Wire, Place: Attachment? }
 
 local root: Folder
 local output: AudioDeviceOutput
@@ -88,7 +88,7 @@ local function buildPool(name: string, info: SoundConfig.Sfx)
 			wire(audio, emitter)
 			place = spot
 		end
-		table.insert(pool, { Audio = audio, From = clip.From or 0, Flat = flat, Place = place })
+		table.insert(pool, { Audio = audio, From = clip.From or 0, To = clip.To, Flat = flat, Place = place })
 	end
 	pools[name] = pool
 end
@@ -103,6 +103,19 @@ local function pickVoice(name: string, pool: { Voice }): Voice
 		end
 	end
 	return pool[start]
+end
+
+-- Swells at the start and dies away before the end of the clip, so nothing stops abruptly.
+local function fadeAlong(voice: Voice, times: { In: number, Out: number }, volume: number)
+	local audio = voice.Audio
+	task.spawn(function()
+		while audio.IsPlaying do
+			local done = (audio.TimePosition - voice.From) / audio.PlaybackSpeed
+			local left = ((voice.To or audio.TimeLength) - audio.TimePosition) / audio.PlaybackSpeed
+			audio.Volume = volume * math.clamp(done / times.In, 0, 1) * math.clamp(left / times.Out, 0, 1) ^ 1.5
+			task.wait()
+		end
+	end)
 end
 
 -- `position`: where it is heard from, for sounds with a Range. `loudness`: 1 = as in SoundConfig.
@@ -121,6 +134,9 @@ function SoundController.Play(name: string, position: Vector3?, loudness: number
 	local jitter = SoundConfig.IntervalJitter
 	nextAt[name] = now + info.MinInterval * rng:NextNumber(1 - jitter, 1 + jitter)
 	local voice = pickVoice(name, pool)
+	if info.Fade and voice.Audio.IsPlaying then
+		return -- let it finish
+	end
 	lastVoice[name] = voice
 	if voice.Place and position then
 		voice.Place.WorldPosition = position
@@ -130,7 +146,14 @@ function SoundController.Play(name: string, position: Vector3?, loudness: number
 	audio.Volume = math.min(info.Volume * (loudness or 1) * setting("Sfx"), 3)
 	audio.PlaybackSpeed = rng:NextNumber(info.PitchMin, info.PitchMax)
 	audio.TimePosition = voice.From
+	local volume = audio.Volume
+	if info.Fade then
+		audio.Volume = 0
+	end
 	audio:Play()
+	if info.Fade then
+		fadeAlong(voice, info.Fade, volume)
+	end
 end
 
 -- Music ----------------------------------------------------------------------------------------------------------------

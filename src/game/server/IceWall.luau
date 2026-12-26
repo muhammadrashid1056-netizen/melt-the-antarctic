@@ -86,8 +86,8 @@ function IceWall.Close(zoneId: number)
 
 	barrier.Parent = ZoneService.GetZoneFolder(zoneId) or workspace
 	barriers[zoneId] = barrier
-	if wall.Sealed then
-		return -- the cliffs are the wall: no sign
+	if wall.Sealed or wall.NoSign then
+		return -- the cliffs are the wall, or the castle hides it: no sign
 	end
 
 	local anchor = Instance.new("Attachment")

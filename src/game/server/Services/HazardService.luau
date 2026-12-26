@@ -117,7 +117,8 @@ local function tick()
 						nextIcicle[player] = now + icicles.Interval
 						local angle = math.random() * math.pi * 2
 						local distance = math.random() * icicles.NearRange
-						local target = Vector3.new(root.Position.X + math.cos(angle) * distance, ZoneConfig.Get(zoneId).Origin.Y, root.Position.Z + math.sin(angle) * distance)
+						local spot = root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * distance
+						local target = Vector3.new(spot.X, ZoneService.GetGroundHeight(zoneId, spot), spot.Z)
 						dropIcicle(zoneId, icicles, target)
 					end
 				end

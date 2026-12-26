@@ -353,7 +353,7 @@ local function groundAt(spot: Vector3): number
 	local C = BeastConfig
 	local function cast(z: number): number
 		local hit = workspace:Raycast(Vector3.new(spot.X, 20, z), Vector3.new(0, -80, 0), onGround)
-		return if hit then hit.Position.Y elseif z > 150 then C.ForestLevel elseif z > 0 then 0 else C.SeaBed
+		return if hit then hit.Position.Y elseif z > 214 then C.ForestLevel elseif z > 64 then 0 else C.SeaBed
 	end
 	local from, to = wall.Corner.Z - 4, wall.Corner.Z + wall.Size.Z + 4
 	if spot.Z > from and spot.Z < to then
@@ -1066,7 +1066,7 @@ local function getShot(giant: Giant, t: number): (CFrame, number)
 	elseif t < C.ImpactAt - 0.35 then
 		-- Runs along beside it, low over the snow.
 		local way = (t - C.ChargeAt) / (C.ImpactAt - 0.35 - C.ChargeAt)
-		local spot = Vector3.new(s * -26, 8, 58):Lerp(Vector3.new(s * -34, 6, 104), way)
+		local spot = Vector3.new(s * -26, 8, 122):Lerp(Vector3.new(s * -34, 6, 168), way)
 		return CFrame.lookAt(spot, at.Position + at.LookVector * 12 + Vector3.new(0, 21, 0)), 64 + way * 12
 	end
 	local late = math.max(t - C.ImpactAt, 0)
@@ -1075,14 +1075,16 @@ local function getShot(giant: Giant, t: number): (CFrame, number)
 		-- From the forest: the wall bursts, and there it is. The blow throws the camera back.
 		local back = 1 - math.exp(-late * 4.5)
 		local kick = if late > 0 and not GuiService.ReducedMotionEnabled then math.exp(-late * 4) * 18 else 0
-		return CFrame.lookAt(Vector3.new(into * -3, 7, 201):Lerp(Vector3.new(into * -5, 6, 219), back), Vector3.new(at.Position.X * 0.6, 15 + smooth(late / 1.5) * 8, 160)), 66 + kick
+		return CFrame.lookAt(Vector3.new(into * -3, 7, 261):Lerp(Vector3.new(into * -5, 6, 275), back), Vector3.new(at.Position.X * 0.6, 15 + smooth(late / 1.5) * 8, 224)), 66 + kick
 	end
-	-- Low beside the path it thunders past; the camera swings in behind it, the forest opens, and there stands the palace.
+	-- Low beside the path it thunders past; the camera swings in behind it, then on along the bridge, and there stands the castle.
 	local way = (late - C.PassAt) / (C.CutsceneUntil - C.ImpactAt - C.PassAt)
 	local behind = ease((late - C.PassAt - 0.9) / 3.2)
-	local spot = Vector3.new(into * -31, 6 + way * 3, 214):Lerp(Vector3.new(into * (-6 - way * 6), 9 + way * 6, 216 + way * 3), behind)
-	local aim = (at.Position + at.LookVector * 10 * (1 - behind) + Vector3.new(0, 20, 0)):Lerp(Vector3.new(into * 34, 54, 330), behind * (0.25 + way * 0.35))
-	return CFrame.lookAt(spot, aim), 70
+	local spot = Vector3.new(into * -31, 6 + way * 3, 266):Lerp(Vector3.new(into * (-8 - way * 12), 9 + way * 6, 263 - way * 3), behind)
+	local castle = ease((late - C.PassAt - C.CastleAt) / C.CastleSeconds)
+	spot = spot:Lerp(C.CastleFrom, castle)
+	local toGiant = (at.Position + at.LookVector * 10 * (1 - behind) + Vector3.new(0, 20, 0) - spot).Unit
+	return CFrame.lookAlong(spot, toGiant:Lerp((C.CastleAim - spot).Unit, castle)), 70 - castle * 6
 end
 
 -- The camera is held by hand: it is never quite still.
@@ -1355,9 +1357,9 @@ function BeastController.Start()
 				Part = part,
 				Rig = if beast.Clips then nil else BeastRig.new(part, beast),
 				Clips = if beast.Clips then BeastClips.new(part) else nil,
-				Charge = newPath(from, Vector3.new(0, 0, 92), BeastConfig.Impact),
+				Charge = newPath(from, Vector3.new(0, 0, 156), BeastConfig.Impact),
 				Into = newPath(BeastConfig.Impact, BeastConfig.GetTurn(beast), beast.Rest),
-				ToSea = newPath(from, Vector3.new(beast.Side * 10, 0, 72), BeastConfig.Shore),
+				ToSea = newPath(from, Vector3.new(beast.Side * 10, 0, 136), BeastConfig.Shore),
 				Began = nil,
 				Last = 0,
 				Steps = {},

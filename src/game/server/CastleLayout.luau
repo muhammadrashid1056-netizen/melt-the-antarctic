@@ -9,10 +9,10 @@ local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 export type Piece = {
 	Kit: string, -- model in ServerStorage.CastleKit
 	Slice: number?, -- one part of that model; all of them if nil
-	At: CFrame, -- from the field's corner: the foot of the model
+	At: CFrame, -- on the castle's plan: the foot of the model
 	Scale: Vector3?, -- of the model
 	Size: Vector3?, -- or the size the whole model gets
-	Low: Vector3, -- the box around the ice that holds the piece
+	Low: Vector3, -- the box around the ice that holds the piece, on the plan too
 	High: Vector3,
 	Tower: boolean,
 	Below: number?, -- the piece this one stands on (its place in Pieces), in a tower

@@ -107,7 +107,7 @@ handlers.AlmostMelt = function(player, _arg)
 			end)
 		end
 		ZoneService.PublishField(zoneId)
-		teleportTo(player, if ZoneConfig.Get(zoneId).Underground then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(field.Low.X + 16, field.Low.Y + 6, field.Low.Z - 6))
+		teleportTo(player, if field.Config.Basin then EconomyConfig.BaseDeposits[zoneId] + Vector3.new(0, 5, 0) else Vector3.new(field.Low.X + 16, field.Low.Y + 6, field.Low.Z - 6))
 		return `{math.floor(field:GetMelted() * 100)}% destroyed: the finale starts at {math.floor(FinaleConfig.StartAt * 100)}%`
 	end
 	local ice = ZoneService.GetIceFolder(zoneId)
@@ -161,7 +161,7 @@ end
 handlers.ReplayShore = function(player, _arg)
 	ZoneEventService.Refreeze(1)
 	ZoneAccessService.Reset(player)
-	teleportTo(player, Vector3.new(0, 6, 0))
+	teleportTo(player, Vector3.new(0, 6, 64))
 	return "Shore refrozen, forest locked again"
 end
 
@@ -314,7 +314,7 @@ handlers.Reset = function(player, _arg)
 		MonetizationService.SetTestPass(player, id, false)
 	end
 	EventService.Cancel()
-	teleportTo(player, Vector3.new(0, 6, 0))
+	teleportTo(player, Vector3.new(0, 6, 64))
 	return "Save reset: Zone 1, 0 Meltwater, empty backpack"
 end
 

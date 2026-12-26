@@ -4,8 +4,8 @@
 --   Bay    a stretch of wall: a pointed window between two pillars with pinnacles
 --   Arch   the frame of the gate and the door
 -- CastleLayout (server) turns the numbers below into pieces, IceShapes gives them their ice, CastleShell breaks them.
--- All places are in studs from the low corner of the castle's field (MeltConfig.Fields[2].Corner): X to the right, Z away
--- from the player who comes from the shore. X is mirrored around Middle: a "Side" is the studs left and right of it.
+-- All places are in studs on the castle's own plan, 200 wide and 128 deep: X along its front, Z away from the player who
+-- stands before the gate. Place puts that plan, turned, into the castle's field (MeltConfig.Fields[2]). X is mirrored around Middle: a "Side" is the studs left and right of it.
 
 export type Stage = { Kit: string, Slices: number, Height: number, Radii: { number } } -- of the kit's model; Radii per slice
 export type Tower = { Side: number, Z: number, Foot: number, Scale: number, Kind: string }
@@ -18,7 +18,14 @@ export type Box = { Side0: number, Side1: number, Z0: number, Z1: number, Top: n
 local CastleConfig = {}
 
 CastleConfig.ZoneId = 2
-CastleConfig.Middle = 84
+CastleConfig.Middle = 100
+
+-- From the plan to studs from the field's low corner. The castle stands in the far left corner of the zone, turned 54 degrees:
+-- its bridge points straight at the gate from Zone 1, at (0, 234). Turning it more needs a bigger field, and new ground (the hill and trench are saved with the place).
+CastleConfig.Place = CFrame.new(100, 0, 100) * CFrame.Angles(0, math.atan2(180, 130), 0) * CFrame.new(-CastleConfig.Middle, 0, -64)
+
+-- The plan below is drawn for a castle 168 studs wide. Grow makes it wider (X: sides) and taller (Y: heights); the depth stays.
+CastleConfig.Grow = Vector2.new(1.19, 1.2)
 
 local BASE = { Height = 26.8, Radius = 4.2 }
 CastleConfig.SpireFrom = 18 -- the spire starts this high on its base, behind the base's gables (times the tower's Scale)
@@ -79,7 +86,7 @@ CastleConfig.Boxes = {
 CastleConfig.ArchRise = 1.3
 CastleConfig.Hall = { Half = 16, Front = 48, Back = 80, Height = 22 }
 CastleConfig.Door = { Half = 7, Height = 16 } -- pointed: its top is Half * ArchRise above Height
-CastleConfig.Heart = Vector3.new(84, 4, 64) -- the glowing crystal in the hall
+CastleConfig.Heart = Vector3.new(CastleConfig.Middle, 4, 64) -- the glowing crystal in the hall
 
 -- The whole castle stands on one slab of ice, with a ramp up to the gate.
 CastleConfig.Terrace = { Side = 80, Front = 8, Back = 124, Height = 4, CutCorner = 24, RampHalf = 14, RampLength = 12 }
@@ -107,5 +114,46 @@ CastleConfig.LanternColor = Color3.fromRGB(104, 196, 236) -- darker than Glow: n
 CastleConfig.Lantern = { From = 30, To = 50, Width = 3.4 } -- the light in a belfry, in the kit's studs
 
 CastleConfig.ShowRange = 520 -- studs from the camera
+
+-- Grow, worked into the plan. Feet up to the slab's height stay in it.
+do
+	local wide, tall = CastleConfig.Grow.X, CastleConfig.Grow.Y
+	local function lift(foot: number): number
+		return if foot < CastleConfig.Terrace.Height then foot else foot * tall
+	end
+	for _, tower in CastleConfig.Towers do
+		tower.Side *= wide
+		tower.Foot = lift(tower.Foot)
+		tower.Scale *= tall
+	end
+	for _, row in CastleConfig.Rows do
+		if row.Facing == "Side" then
+			row.Plane *= wide
+		else
+			row.From *= wide
+			row.To *= wide
+		end
+		row.Foot = lift(row.Foot)
+		row.Height *= tall
+	end
+	for _, arch in CastleConfig.Arches do
+		arch.Width *= wide
+		arch.Height *= tall
+	end
+	for _, box in CastleConfig.Boxes do
+		box.Side0 *= wide
+		box.Side1 *= wide
+		box.Top *= tall
+	end
+	CastleConfig.Hall.Half *= wide
+	CastleConfig.Hall.Height *= tall
+	CastleConfig.Door.Half *= wide
+	CastleConfig.Door.Height *= tall
+	CastleConfig.Terrace.Side *= wide
+	for _, step in CastleConfig.Tough do
+		step.Height *= tall
+	end
+	CastleConfig.TowerFoot.Height *= tall
+end
 
 return CastleConfig

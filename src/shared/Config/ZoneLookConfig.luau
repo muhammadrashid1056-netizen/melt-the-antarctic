@@ -66,6 +66,15 @@ ZoneLookConfig.Skies = {
 		Up = "rbxassetid://5132999149",
 		Turn = 120,
 	},
+	-- Our own painting: a dark violet night full of stars over a rose-gold horizon, brightest behind the mountain (+Z).
+	Dusk = {
+		Bk = "rbxassetid://101614972881220",
+		Dn = "rbxassetid://75003946974904",
+		Ft = "rbxassetid://136934344932843",
+		Lf = "rbxassetid://77138433340184",
+		Rt = "rbxassetid://83919470988878",
+		Up = "rbxassetid://80053640249313",
+	},
 	-- Our own painting, seen through the crevice in the cavern's roof. The moon and the big star are up ahead (+Z).
 	CavernNight = {
 		Bk = "rbxassetid://72031086362053",
@@ -118,33 +127,35 @@ ZoneLookConfig.Looks = {
 		SunRaysIntensity = 0.06,
 		DofFar = 0.05,
 	},
-	-- Frozen Forest: enchanted dusk. The sun is almost gone, the sky turns from blue to rose, and the castle lights the snow.
+	-- Frozen Forest: the last of the dusk. Stars everywhere overhead, and a band of rose gold behind the mountain that throws
+	-- its low light at you. (The stars are in the picture; the sun of the clock stands in its glow, hidden.)
 	[2] = {
-		Sky = "Clear",
-		ClockTime = 17.85,
-		Brightness = 1.6,
-		Exposure = 0.05,
-		Ambient = Color3.fromRGB(98, 112, 160),
-		OutdoorAmbient = Color3.fromRGB(104, 122, 174),
-		ColorShiftTop = Color3.fromRGB(255, 190, 196),
-		ColorShiftBottom = Color3.fromRGB(100, 165, 235),
+		Sky = "Dusk",
+		ClockTime = 16.2,
+		Latitude = 56,
+		Brightness = 1.5,
+		Exposure = -0.1,
+		Ambient = Color3.fromRGB(74, 76, 128),
+		OutdoorAmbient = Color3.fromRGB(84, 88, 146),
+		ColorShiftTop = Color3.fromRGB(255, 160, 164),
+		ColorShiftBottom = Color3.fromRGB(110, 110, 220),
 		ShadowSoftness = 0.45,
-		StarCount = 5000,
-		AtmosphereColor = Color3.fromRGB(180, 182, 228),
-		AtmosphereDecay = Color3.fromRGB(255, 150, 186),
-		AtmosphereDensity = 0.33,
-		AtmosphereHaze = 2.3,
-		AtmosphereGlare = 0.3,
-		AtmosphereOffset = 0.2,
-		CloudCover = 0.55,
-		CloudDensity = 0.5,
-		CloudColor = Color3.fromRGB(255, 190, 220),
+		StarCount = 0,
+		AtmosphereColor = Color3.fromRGB(132, 108, 168),
+		AtmosphereDecay = Color3.fromRGB(214, 128, 160),
+		AtmosphereDensity = 0.25,
+		AtmosphereHaze = 0.4,
+		AtmosphereGlare = 0,
+		AtmosphereOffset = 0.1,
+		CloudCover = 0, -- nothing in front of the stars
+		CloudDensity = 0,
+		CloudColor = Color3.fromRGB(190, 130, 170),
 		Tint = Color3.fromRGB(250, 248, 255),
 		Saturation = 0.18,
 		Contrast = 0.12,
 		BloomIntensity = 0.6,
 		BloomThreshold = 1.45,
-		SunRaysIntensity = 0.06,
+		SunRaysIntensity = 0, -- it would burn a white hole in the painted sky
 		DofFar = 0.06,
 	},
 	-- Ice Lakes: a cloudy sunset. The low sun stands ahead of you under a broken grey ceiling lit from below; gold and rose
@@ -163,9 +174,9 @@ ZoneLookConfig.Looks = {
 		StarCount = 0,
 		AtmosphereColor = Color3.fromRGB(214, 186, 202),
 		AtmosphereDecay = Color3.fromRGB(255, 136, 78),
-		AtmosphereDensity = 0.27,
-		AtmosphereHaze = 1.8,
-		AtmosphereGlare = 0.8,
+		AtmosphereDensity = 0.37, -- fog over the lake; LakeMistController adds the banks near you
+		AtmosphereHaze = 2.1,
+		AtmosphereGlare = 0.35, -- more burns the mountain white
 		AtmosphereOffset = 0.1,
 		CloudCover = 0.86,
 		CloudDensity = 0.85,
@@ -254,26 +265,20 @@ ZoneLookConfig.ThawedLooks = {
 		AtmosphereDecay = Color3.fromRGB(180, 156, 188),
 		WaterColor = Color3.fromRGB(18, 72, 94),
 	},
-	-- Frozen Forest: the spell is broken. Golden light comes through the trees.
+	-- Frozen Forest: the spell is broken. The same starry dusk, with warmer light from the horizon.
 	[2] = {
-		ClockTime = 16.7,
-		Brightness = 2.7,
+		Brightness = 2.1,
 		Exposure = 0,
-		ColorShiftTop = Color3.fromRGB(255, 208, 146),
-		AtmosphereColor = Color3.fromRGB(214, 214, 226),
-		AtmosphereDecay = Color3.fromRGB(255, 196, 130),
-		AtmosphereDensity = 0.27,
-		AtmosphereHaze = 1.6,
-		CloudCover = 0.4,
-		CloudColor = Color3.fromRGB(255, 230, 208),
-		SunRaysIntensity = 0.16,
+		ColorShiftTop = Color3.fromRGB(255, 186, 140),
+		AtmosphereColor = Color3.fromRGB(156, 122, 166),
+		AtmosphereDecay = Color3.fromRGB(238, 158, 146),
 	},
 	-- Ice Lakes: the clouds have opened. The same evening, clearer and warmer, over open water.
 	[3] = {
 		ClockTime = 16.2,
 		Brightness = 3.6,
-		AtmosphereDensity = 0.26,
-		AtmosphereHaze = 1.3,
+		AtmosphereDensity = 0.32,
+		AtmosphereHaze = 1.8,
 		CloudCover = 0.66,
 		CloudDensity = 0.5,
 	},
@@ -286,7 +291,7 @@ ZoneLookConfig.ThawedLooks = {
 } :: { [number]: { [string]: any } }
 
 -- Where each zone's look begins, in studs along Z: at the wall or gate in front of it.
-ZoneLookConfig.StartsAt = { 0, 172, 508, 858, 1190 }
+ZoneLookConfig.StartsAt = { 0, 172, 516, 858, 1190 }
 ZoneLookConfig.OverCavern = 960 -- from here on, above ground is Zone 5 and under it the cavern
 ZoneLookConfig.SurfaceBlendSeconds = 1.8 -- between the cavern and above ground: the geyser is quick
 

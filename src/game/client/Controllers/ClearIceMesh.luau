@@ -15,6 +15,7 @@ ClearIceMesh.__index = ClearIceMesh
 local CELL = MeltConfig.Cell
 local SHADES = 6 -- colours from the foot to the top
 local FROSTS = 5 -- ... each from clear to white
+local WARMS = 4 -- ... and each from cold to lit by the evening sky
 local EDGES: { { Vector3 } } = {} -- the 12 edges of a cube, between corners
 for a = 0, 1 do
 	for b = 0, 1 do
@@ -96,7 +97,10 @@ function ClearIceMesh.new(cells: Cells, isHidden: (Vector3) -> boolean, getDista
 			local alpha = math.min(1, look.Alpha + (look.FootAlpha - look.Alpha) * foot + cracked * look.CrackAlpha)
 			for frost = 0, FROSTS - 1 do
 				local white = frost / (FROSTS - 1) * look.SnowMost
-				table.insert(shades, mesh:AddColor(color:Lerp(look.Snow, math.max(foot * 0.35, white)), alpha + (look.SnowAlpha - alpha) * white))
+				local cold = color:Lerp(look.Snow, math.max(foot * 0.15, white))
+				for warm = 0, WARMS - 1 do
+					table.insert(shades, mesh:AddColor(cold:Lerp(look.Warm, warm / (WARMS - 1) * look.WarmMost), alpha + (look.SnowAlpha - alpha) * white))
+				end
 			end
 		end
 		table.insert(self._shades, shades)
@@ -277,7 +281,14 @@ function ClearIceMesh.Update(self: ClearIceMesh, seconds: number): boolean
 					local out = outs[three[at]]
 					local level = if out.Magnitude > 0.01 then out.Unit.Y else flat.Y
 					local frost = math.clamp((level + math.noise(spot.X / 9, spot.Y / 9, spot.Z / 9) * 0.5 - slope.Min) / (slope.Max - slope.Min), 0, 1)
-					colors[at] = self._shades[look][math.floor(up * SHADES) * FROSTS + math.round(frost * (FROSTS - 1)) + 1]
+					-- Milky patches, drawn out along the layers it froze in.
+					local size = MeltConfig.ClearIce.CloudSize
+					local cloud = math.noise(spot.X / size, spot.Y / size * 2.2, spot.Z / size + 5) + math.noise(spot.X / 5, spot.Y / 3, spot.Z / 5) * 0.45
+					frost = math.max(frost, math.clamp(cloud * 2 + 0.3, 0, 1) * MeltConfig.ClearIce.Clouds)
+					-- The glow of the sky along the edges that look towards it, stronger higher up.
+					local toGlow = (if out.Magnitude > 0.01 then out.Unit else flat):Dot(MeltConfig.ClearIce.WarmFrom)
+					local warm = math.clamp((toGlow - 0.25) / 0.6, 0, 1) * (0.35 + up * 0.65)
+					colors[at] = self._shades[look][(math.floor(up * SHADES) * FROSTS + math.round(frost * (FROSTS - 1))) * WARMS + math.round(warm * (WARMS - 1)) + 1]
 				end
 				mesh:SetFaceColors(face, colors)
 				table.insert(faces, face)

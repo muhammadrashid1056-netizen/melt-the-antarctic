@@ -92,4 +92,66 @@ EffectsConfig.Footglow = {
 	LightSeconds = 1.8,
 }
 
+-- The torches and campfires of the siege camp in Zone 2 (FireController). They light up as you come near.
+export type FireLook = { Height: number, Size: number, Rate: number, LightRange: number }
+EffectsConfig.Fires = {
+	Kinds = { -- by the name of the model. Height: where the flame starts, in heights of the model above its middle
+		Torch = { Height = 0.43, Size = 2.8, Rate = 26, LightRange = 34 },
+		Campfire = { Height = 0.15, Size = 4.6, Rate = 30, LightRange = 42 },
+	} :: { [string]: FireLook },
+	LightAt = 46, -- studs from you
+	OutAt = 120,
+	CheckSeconds = 0.35, -- also the pause between two that catch fire
+	Flare = 2.4, -- how much brighter it is as it catches
+	Settle = 2.6,
+	Brightness = 0.65,
+	FlamePicture = "rbxassetid://80939714726790", -- our own, white: the usual fire picture is orange already
+	FlameColor = ColorSequence.new(Color3.fromRGB(150, 64, 255), Color3.fromRGB(96, 30, 235)),
+	CoreColor = ColorSequence.new(Color3.fromRGB(255, 220, 255), Color3.fromRGB(206, 110, 255)),
+	EmberColor = Color3.fromRGB(222, 164, 255),
+	LightColor = Color3.fromRGB(170, 96, 255),
+}
+
+-- Far-off lightning over the lake of Zone 3 (StormController). Keep it subtle: slow, dim and seldom.
+EffectsConfig.Storm = {
+	Zone = 3,
+	AboveY = -24, -- not down in the tunnel
+	WaitMin = 9, -- seconds between two
+	WaitMax = 22,
+	Spread = 55, -- degrees to the left and right of where you look
+	RiseMin = 27, -- degrees above the horizon: over the ice walls
+	RiseMax = 42,
+	Distance = 900,
+	GlowPicture = "rbxassetid://131931772728472", -- our own
+	GlowSize = Vector2.new(840, 480),
+	GlowColor = Color3.fromRGB(214, 206, 255),
+	GlowBrightness = 1.6,
+	GlowAlpha = 0.78,
+	ScreenLift = 0.03, -- how much brighter everything gets with it
+	BoltChance = 0.4,
+	BoltLength = 420,
+	BoltWidth = 5,
+	BoltColor = Color3.fromRGB(236, 228, 255),
+	BoltAlpha = 0.85,
+	ThunderMin = 1.4,
+	ThunderMax = 3.4,
+}
+
+-- Mist that drifts low over the lake of Zone 3 (LakeMistController).
+EffectsConfig.LakeMist = {
+	Zone = 3,
+	AboveY = -24, -- not down in the tunnel
+	Middle = Vector3.new(132, 5, 700), -- of the lake
+	Reach = 150, -- studs from there: the farthest it follows you
+	Ahead = 120, -- none right in front of you: there you would see where a bank cuts the ice
+	Box = Vector3.new(260, 5, 260),
+	Rate = 8, -- banks per second
+	LowShare = 0.3,
+	Seconds = 14,
+	Size = 50,
+	Clear = 0.66, -- how see-through one bank is
+	Color = Color3.fromRGB(236, 214, 232),
+	Wind = Vector3.new(0.35, 0.02, -0.15),
+}
+
 return EffectsConfig

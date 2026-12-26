@@ -6,6 +6,74 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.68 · 2026-12-26 · Milestone 8b: the bridge points at the gate, a castle ending, matte ice, no more crash at the start (on the owner's request)
+- **Changed:** the castle stands about 70 studs closer to Zone 1's gate and is turned 54 degrees, so its ice bridge points straight at the gate. Hill, trench and camp moved with it.
+- **Changed:** Zone 1's cutscene ends on the castle, down the line of its bridge, instead of on the mountain.
+- **Changed:** two animals lie buried in the old battlefield instead of seven, half in the snow on their sides.
+- **Changed:** the giants' ice is matte, without hard glints: deep blue at the foot, pale at the top, a little evening light on its upper edges.
+- **Fixed:** the hole in the way to the castle, left over from the former trench.
+- **Fixed:** the lake's meltwater no longer fills the start of the tunnel.
+- **Fixed:** Studio crashed at the start of about every third playtest. The server rewrote the terrain's material slots each time while clients were still loading the terrain. The looks are now saved with the place and only written when they differ.
+- **Changed:** the glacier's ice is drawn once Zone 4 is thawed or someone gets near it, and the other zones' ice a little per frame. Less to load at the start.
+
+## 0.8.67 · 2026-12-26 · Milestone 8b: the castle in the corner, a short tunnel, natural ice, a towering mountain (on the owner's request)
+- **Changed:** the castle is turned 45 degrees and its back fills the far left corner of Zone 2. Its hill, trench, bridge and the old battlefield moved with it, and the zone reaches further left.
+- **Changed:** the tunnel to the cavern starts in the right corner of the lake's floor and runs almost straight: about 120 studs instead of about 215 to the same spot. The old one is filled in.
+- **Changed:** the ice round the two giants looks natural: broken faces and layers, milky patches, streaks, snow on top, greyer blue.
+- **Changed:** the ice mountain seen from Zones 1 to 3 is about 60% larger (`MountainConfig.Far.Scale`). The real one is the same.
+- **Removed:** the milky way in Zone 2's sky. The stars stay.
+
+## 0.8.66 · 2026-12-26 · Milestone 8b: open land around Zone 2, sharper dusk, fog on the lake (on the owner's request)
+- **Changed:** the land beside Zone 2 is open and rolls out to the horizon again; the terraced cliffs and frozen falls of 0.8.65 are gone. Only the tall cliff beside the gate stays: it hides the castle from Zone 1.
+- **Added:** landmarks in the distance. On the right a great ice arch, a frozen breaking wave, stone pillars with snow caps, a frozen pond and a crown of ice blades; on the left a twisted ice tower, a crown of ice and more pillars.
+- **Changed:** Zone 2's sky is painted again: small sharp stars, a detailed milky way, and the rose gold only close to the horizon.
+- **Fixed:** the ice mountain vanished at the lake. Its light copy now stays in sight in Zones 1 to 3; the real one takes over from Zone 4.
+- **Added:** fog on the lake: more haze in the distance and low banks of mist (`LakeMistController`), far fewer in Low Performance mode.
+- **Fixed:** the thunder was cut off. Whole rolls now swell and die away, and a new one never restarts one that still sounds (`Fade` in `SoundConfig`).
+
+## 0.8.65 · 2026-12-26 · Milestone 8b: the mountain in sight, a starry dusk, fires and far lightning (on the owner's request)
+- **Added:** the ice mountain of Zone 5 is in sight from your first step in Zone 1, between the two giants. It is a light copy (`FarMountainController`, `ReplicatedStorage.FarMountain`) that makes way for the real one in the passage to the lake.
+- **Changed:** the castle stands 92 studs further left, behind a tall cliff beside the gate, so you don't see it from the spawn. Its hill, trench, bridge and the old battlefield moved with it.
+- **Changed:** the way to the lake is a narrower, deep ice passage straight behind the castle (about 34 studs wide, was 44). The lake itself did not move.
+- **Changed:** the freed giant walks on to the far right of Zone 2, so the entrance is open. The end of its cutscene looks at the mountain.
+- **Changed:** Zone 2 has its own painted sky: a dark violet night with thousands of stars and a horizon of rose gold, pink and purple.
+- **Changed:** the land around Zone 2 has terraced cliffs, frozen falls, leaning blades of ice and an ice arch.
+- **Added:** the torches and campfires in Zone 2 flare up in purple when you come near (`FireController`), with four more torches along the way.
+- **Added:** far-off lightning in the clouds over the lake, now and then a thin bolt behind the walls, and quiet thunder (`StormController`). Slow and dim; no flash or bolts with Reduced Motion.
+- **Removed:** a pair of trees and small plants that ended up inside the new cliff.
+
+## 0.8.64 · 2026-12-26 · Milestone 8b: a winding way through Zones 2 and 3 (on the owner's request)
+- **Changed:** Zone 2 is a tapered shape. Its right side slants in towards the castle, so there is no empty corner. Snow banks rise behind the invisible barriers.
+- **Changed:** the castle stands in the far left corner, turned 30 degrees to face you as you come in (`CastleConfig.Place`). Its hill, trench and ice bridge turned with it. An ice wall ties its back to the lake's ring.
+- **Changed:** the whole lake (Zone 3) moved 132 studs left and 32 closer. Its look is the same.
+- **Changed:** the tunnel from the lake to the cavern bends back to the middle, with three more crystals. Zones 1, 4 and 5 did not move.
+- **Changed:** the old battlefield is laid out along the new trench, and the freed giant rests on the right, off the path.
+- **Changed:** events in Zone 2 use the open part of the new clearing.
+- **Fixed:** the debug button "almost melt" put you under the ground at the lake.
+
+## 0.8.63 · 2026-12-26 · Milestone 8b: a shorter Zone 2 (on the owner's request)
+- **Changed:** the ground between Zone 1's ice wall and the bridge is 94 studs long (was 158). All of Zone 1 moved 64 studs towards the castle; the castle and everything behind it stayed.
+- **Changed:** the old camp is closer together, with two tents and two torches less, and the invisible barrier beside it is closer in.
+- **Changed:** events in Zone 2 use a smaller clearing. The freed giant rests nearer the bridge, and its cutscene fits the shorter way.
+
+## 0.8.62 · 2026-12-26 · Milestone 8b: the siege was years ago (on the owner's request)
+- **Changed:** the castle is about a fifth taller and wider (`CastleConfig.Grow`). Its health is the same. The hill and the trench at its sides moved out with it.
+- **Changed:** the siege camp is an old battlefield: trebuchets, barricades, tents, banners and carts are sunken, crooked, faded and snowed in. One watchtower has fallen over. The fires and torches are out.
+- **Added:** three small mammoths and four small polar bears, half buried in the snow and the trench (the free models of Zone 1).
+
+## 0.8.61 · 2026-12-26 · Milestone 8b: Zone 2 becomes a cold siege (on the owner's request)
+- **Changed:** the castle stands on a rocky hill, 16 studs higher than the rest of Zone 2. Behind it the way slopes down to the lake.
+- **Added:** a trench around the castle on its three open sides, an ice bridge over it to the gate, and four snow ramps out of the trench.
+- **Added:** a siege camp from free models: three trebuchets with ice to throw, barricades, two watchtowers, tents, a command tent, campfires, torches, banners, carts and crates.
+- **Removed:** the cliffs and frozen falls at the sides of Zone 2. Now open snow, frozen pools and standing ice, behind an invisible barrier. Some rock stays beside the lake's wall and Zone 1.
+- **Changed:** the sell pad and egg stand of Zone 2 are nearer the bridge. Events happen in the clearing between the camps.
+- **Fixed:** ice chunks and falling icicles find the real ground, so they also land right on the hill and in the trench.
+
+## 0.8.60 · 2026-12-26 · Milestone 8b: the castle blocks the way to the lake (on the owner's request)
+- **Changed:** the ice castle stands 112 studs further back, its back against the lake's ice wall, right in front of the way in. The gap behind it is closed with ice as high as the wall, which melts away once the castle is down. Zone 3 itself is unchanged.
+- **Changed:** Zone 2 keeps only ten big trees and a few small ones, all near its entrance.
+- **Changed:** events in Zone 2 happen in the clearing in front of the castle.
+
 ## 0.8.59 · 2026-12-26 · Milestone 8b: final polish of Zone 1
 - **Changed:** the cliffs on both sides look like real snowy cliffs: snow lies on the ledges and in drifts at the foot, the rock shows in broad soft layers, and the frozen waterfalls stand out. Before, dark, white and cyan patches made a checkerboard. Their shape is the same.
 - **Changed:** the ice wall to Zone 2 rises to meet the cliffs at both ends, in uneven layers with frost along its crest. The wall to Zone 3 has the same new layers.
