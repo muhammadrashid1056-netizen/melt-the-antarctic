@@ -27,6 +27,8 @@ local CHUNK_SIZE = 1.1 -- studs, for a chunk of 1 shard; grows with the cube roo
 local CHUNK_MAX_SIZE = 3
 local CHUNK_HEIGHT = 1.35 -- a chunk is this much taller than its size
 local CHUNK_RISE = 0.5 -- its middle above the ground, times its size: the foot sits in the snow
+local CHUNK_COLOR = Color3.fromRGB(146, 198, 226)
+local CHUNK_LIGHT = 0.5
 local GROUND_CHECK = 0.4 -- seconds between checks of the snow under a chunk
 
 type Visual = {
@@ -77,24 +79,19 @@ local function makePart(shardId: string, look: string?, size: number): (BasePart
 		part, shape, turn = IceShardModel.newCluster(math.random(1, IceShardModel.ClusterKinds))
 		shape *= CHUNK_HEIGHT
 		turn = CFrame.Angles(0, math.random() * 6, 0) * CFrame.Angles((math.random() - 0.5) * 0.5, 0, (math.random() - 0.5) * 0.5) * turn
+		if part:IsA("PartOperation") then
+			part.UsePartColor = true -- one calm blue: the pale facets of the splinters are too bright on snow
+			part.Color = CHUNK_COLOR
+		end
 		if not lowPerformance() then
-			local sparkle = Instance.new("ParticleEmitter")
-			sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-			sparkle.Color = ColorSequence.new(Color3.fromRGB(225, 246, 255))
-			sparkle.LightEmission = 1
-			sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 0) })
-			sparkle.Lifetime = NumberRange.new(0.6, 1)
-			sparkle.Rate = 1.5
-			sparkle.Speed = NumberRange.new(0.2, 0.6)
-			sparkle.Parent = part
 			-- A small light just above it, so it stands out inside a dark tunnel.
 			local above = Instance.new("Attachment")
 			above.Position = turn:VectorToObjectSpace(Vector3.new(0, 3, 0))
 			above.Parent = part
 			local light = Instance.new("PointLight")
 			light.Color = Color3.fromRGB(130, 215, 255)
-			light.Range = 10
-			light.Brightness = 2
+			light.Range = 8
+			light.Brightness = CHUNK_LIGHT
 			light.Shadows = false
 			light.Parent = above
 		end

@@ -23,13 +23,140 @@ ViewConfig.AimSmoothing = 22 -- higher follows the crosshair more tightly
 -- The hand, in studs from the camera (X right, Y up, Z back), and its angles in degrees.
 ViewConfig.RestOffset = Vector3.new(1.35, -1.4, -2.7)
 ViewConfig.UseOffset = Vector3.new(0.95, -1.1, -3.5) -- the arm reaches forward
+ViewConfig.CallOffset = Vector3.new(0.75, -0.75, -3.3) -- the open hand that a thrown weapon comes back to
+ViewConfig.AxeOffset = Vector3.new(-0.2, -0.3, -0.75) -- the axe is held a little lower and further out
+ViewConfig.AxeTurn = 34 -- degrees: shows the side of the blade
 ViewConfig.HiddenOffset = Vector3.new(1.3, -3, -1.8) -- where a tool comes from when you swap
-ViewConfig.ReachSpeed = 11
-ViewConfig.StrokeSize = 0.12 -- studs: the small circles the hand makes while melting
+ViewConfig.StrokeSize = 0.075 -- studs: the small strokes the hand makes while melting
 ViewConfig.StrokeSpeed = 7
-ViewConfig.KickSize = 0.14 -- studs back on each hit
+ViewConfig.KickSize = 0.8 -- studs per second back on each hit of a flame
 ViewConfig.BobSize = 0.07
-ViewConfig.SwaySize = 0.05
+ViewConfig.SwaySize = 0.045
+
+-- The arm (HandRig). Where the hand sits on a tool, from its grip: a small thing is held from below.
+ViewConfig.HandHold = {
+	Lighter = CFrame.new(-0.02, -0.42, 0.04),
+} :: { [string]: CFrame }
+-- Big weapons are held lower and further out (studs), or you would only see their back.
+ViewConfig.Hold = {
+	Flamethrower = Vector3.new(0.05, -0.2, -0.3),
+	FireworkLauncher = Vector3.new(0.1, -0.5, -0.7),
+	PlasmaDrill = Vector3.new(0.05, -0.35, -0.5),
+	StormCoil = Vector3.new(0.05, -0.25, -0.5),
+	LavaCannon = Vector3.new(0.2, -0.6, -0.9),
+	SunfallStaff = Vector3.new(0.1, -0.25, -0.5),
+} :: { [string]: Vector3 }
+ViewConfig.Shoulder = Vector3.new(1.75, -2.9, 0.9) -- studs from the camera: where the forearm comes from
+
+-- How a tool feels in the hand. Stiff: how fast its springs pull it back (less = heavier). Damp: below 1 it swings past.
+-- Loose: how strongly it lags and is pushed about. Step: speed of its bob while you walk. Raise: how fast it comes up and
+-- reaches out. Stroke: size of the small strokes in use.
+export type Handling = { Stiff: number, Damp: number, Loose: number, Sway: number, Step: number, Raise: number, Stroke: number }
+ViewConfig.Handling = {
+	Lighter = { Stiff = 420, Damp = 1, Loose = 0.25, Sway = 0.04, Step = 0.85, Raise = 13, Stroke = 0.45 },
+	Blowtorch = { Stiff = 150, Damp = 0.55, Loose = 1, Sway = 1, Step = 1, Raise = 10, Stroke = 0.6 },
+	EmberAxe = { Stiff = 78, Damp = 0.46, Loose = 1.45, Sway = 1.45, Step = 0.85, Raise = 7, Stroke = 0.3 },
+	SolarLens = { Stiff = 170, Damp = 0.6, Loose = 0.8, Sway = 0.4, Step = 0.95, Raise = 9, Stroke = 0.5 },
+	Flamethrower = { Stiff = 96, Damp = 0.55, Loose = 1.1, Sway = 1.2, Step = 0.9, Raise = 8, Stroke = 0.45 },
+	FireworkLauncher = { Stiff = 92, Damp = 0.52, Loose = 1.15, Sway = 1.2, Step = 0.9, Raise = 8, Stroke = 0.2 },
+	PlasmaDrill = { Stiff = 84, Damp = 0.52, Loose = 1.2, Sway = 1.25, Step = 0.88, Raise = 7.5, Stroke = 0.2 },
+	StormCoil = { Stiff = 100, Damp = 0.55, Loose = 1.1, Sway = 1.15, Step = 0.92, Raise = 8, Stroke = 0.2 },
+	LavaCannon = { Stiff = 62, Damp = 0.48, Loose = 1.5, Sway = 1.5, Step = 0.8, Raise = 6, Stroke = 0.15 },
+	SunfallStaff = { Stiff = 82, Damp = 0.52, Loose = 1.2, Sway = 1.25, Step = 0.86, Raise = 7, Stroke = 0.2 },
+	Other = { Stiff = 110, Damp = 0.55, Loose = 1.15, Sway = 1.15, Step = 0.95, Raise = 9, Stroke = 0.6 },
+} :: { [string]: Handling }
+
+-- How a shot pushes the hand: studs and radians per second.
+ViewConfig.Recoil = {
+	FireworkLauncher = { Push = Vector3.new(0, 1.2, 5.5), Turn = Vector3.new(3.6, 0, 0) },
+	PlasmaDrill = { Push = Vector3.new(0, 0.6, 5), Turn = Vector3.new(2, 0, 0) },
+	StormCoil = { Push = Vector3.new(0, 0.5, 3), Turn = Vector3.new(1.6, 0, 0) },
+	LavaCannon = { Push = Vector3.new(0, 1.4, 7), Turn = Vector3.new(4, 0, 0) },
+	SunfallStaff = { Push = Vector3.new(0, 3.4, -1), Turn = Vector3.new(2.4, 0, 0) }, -- raised to the sky
+} :: { [string]: { Push: Vector3, Turn: Vector3 } }
+
+-- The Star Heart in the hand (OrbHand); its moves are in Config/OrbMoves.
+ViewConfig.Orb = {
+	Size = 0.66, -- studs across, without its tendrils
+	Float = 1.02, -- studs from the middle of the hand to the middle of the orb: it hovers
+	Bob = 0.05, -- studs it floats up and down
+	FullTurn = 2.2, -- radians a second of aiming round that lean the arm as far as it goes
+	KickPush = Vector3.new(0.3, 0.6, 3.5), -- what a burst right in front of you does to the arm, on top of the move
+	KickTurn = Vector3.new(1.6, -0.6, -0.8),
+}
+-- While you steer it, your view stays near where you threw it: the crosshair moves over the picture instead.
+ViewConfig.Steering = {
+	Share = 0.16, -- of your turning that still turns the view
+	MostYaw = 30, -- degrees the crosshair may leave the middle; beyond that the view follows
+	MostPitch = 19,
+	Return = 7, -- how fast the crosshair comes back to the middle afterwards
+}
+
+-- Swings of an axe; they take turns. Turns in degrees around X (back is plus) and Z (to the left is plus), moves in studs.
+-- Lead: where the edge points at the hit. Recover: seconds back to rest.
+export type Swing = { Lift: Vector3, LiftMove: Vector3, Strike: Vector3, StrikeMove: Vector3, Lead: number, Recover: number }
+ViewConfig.Swings = {
+	-- Straight down.
+	{ Lift = Vector3.new(60, 0, -10), LiftMove = Vector3.new(0.05, 0.6, 0.55), Strike = Vector3.new(-84, 0, 8), StrikeMove = Vector3.new(-0.45, 0.1, -1.05), Lead = -8, Recover = 0.42 },
+	-- From the right shoulder down to the left.
+	{ Lift = Vector3.new(46, 0, -44), LiftMove = Vector3.new(0.35, 0.5, 0.5), Strike = Vector3.new(-76, 0, 40), StrikeMove = Vector3.new(-0.95, 0, -0.95), Lead = 24, Recover = 0.46 },
+	-- Backhand, from the left down to the right.
+	{ Lift = Vector3.new(40, 0, 42), LiftMove = Vector3.new(-0.85, 0.5, 0.35), Strike = Vector3.new(-74, 0, -30), StrikeMove = Vector3.new(0.05, 0, -1), Lead = -34, Recover = 0.46 },
+	-- A short chop from high up.
+	{ Lift = Vector3.new(38, 0, -24), LiftMove = Vector3.new(-0.1, 0.85, 0.3), Strike = Vector3.new(-90, 0, 20), StrikeMove = Vector3.new(-0.6, 0.25, -1.15), Lead = 8, Recover = 0.4 },
+} :: { Swing }
+ViewConfig.SwingHold = 0.1 -- seconds the blade is stuck
+ViewConfig.ThrowSwing = { Lift = Vector3.new(74, 0, -20), LiftMove = Vector3.new(0.35, 0.6, 0.8), Strike = Vector3.new(-62, 0, 12), StrikeMove = Vector3.new(-0.5, 0.35, -1.5), Lead = 0, Recover = 0.4 } :: Swing
+ViewConfig.ThrowWindup = 0.3 -- seconds of the whole movement; the axe leaves the hand at ThrowRelease of it
+ViewConfig.ThrowRelease = 0.86
+-- How a caught weapon pulls the arm along: studs and radians per second.
+ViewConfig.Catches = {
+	{ Push = Vector3.new(0.6, -1.4, 5.5), Turn = Vector3.new(4.6, 1.2, -1.5) },
+	{ Push = Vector3.new(2.2, 0.4, 4.4), Turn = Vector3.new(3, -3.2, -3.4) },
+	{ Push = Vector3.new(-0.8, 1.8, 4.6), Turn = Vector3.new(5.6, 0.6, 2.2) },
+}
+
+-- Small movements at rest, every 6 to 13 seconds. Turn in degrees, Waves: how often it goes to and fro (0 = once there and back).
+export type Fidget = { Seconds: number, Turn: Vector3, Move: Vector3, Waves: number }
+ViewConfig.Fidgets = {
+	Lighter = {
+		{ Seconds = 1.5, Turn = Vector3.new(3, 16, 4), Move = Vector3.new(-0.05, 0.05, 0.04), Waves = 0 }, -- looks at its side
+		{ Seconds = 1.1, Turn = Vector3.new(0, 0, 7), Move = Vector3.new(0.02, 0.02, 0), Waves = 1 },
+	},
+	Blowtorch = {
+		{ Seconds = 1.2, Turn = Vector3.new(4, 4, 14), Move = Vector3.new(0, 0.06, 0), Waves = 3 }, -- shakes the bottle
+		{ Seconds = 1.7, Turn = Vector3.new(16, 26, 4), Move = Vector3.new(-0.1, 0.15, 0.15), Waves = 0 },
+	},
+	EmberAxe = {
+		{ Seconds = 1.9, Turn = Vector3.new(26, 0, -10), Move = Vector3.new(0.12, 0.1, 0.35), Waves = 0 }, -- leans it back on the shoulder
+		{ Seconds = 1.4, Turn = Vector3.new(-9, 0, 0), Move = Vector3.new(0, 0.2, 0), Waves = 1 }, -- weighs it
+		{ Seconds = 1.8, Turn = Vector3.new(0, 46, 6), Move = Vector3.new(-0.1, 0.05, 0.1), Waves = 0 }, -- turns the blade
+	},
+	Flamethrower = {
+		{ Seconds = 1.3, Turn = Vector3.new(3, 3, 9), Move = Vector3.new(0, 0.05, 0), Waves = 2 },
+		{ Seconds = 1.8, Turn = Vector3.new(12, 18, 6), Move = Vector3.new(-0.08, 0.1, 0.12), Waves = 0 },
+	},
+	FireworkLauncher = {
+		{ Seconds = 1.7, Turn = Vector3.new(16, 18, 6), Move = Vector3.new(-0.08, 0.12, 0.2), Waves = 0 },
+		{ Seconds = 1.3, Turn = Vector3.new(-7, 0, 0), Move = Vector3.new(0, 0.12, 0), Waves = 1 },
+	},
+	PlasmaDrill = {
+		{ Seconds = 1.8, Turn = Vector3.new(10, 20, 10), Move = Vector3.new(-0.1, 0.1, 0.12), Waves = 0 },
+		{ Seconds = 1.3, Turn = Vector3.new(-6, 0, 3), Move = Vector3.new(0, 0.12, 0), Waves = 1 },
+	},
+	StormCoil = {
+		{ Seconds = 1.6, Turn = Vector3.new(8, 24, 6), Move = Vector3.new(-0.08, 0.1, 0.1), Waves = 0 },
+		{ Seconds = 1.1, Turn = Vector3.new(0, 0, 6), Move = Vector3.new(0, 0.05, 0), Waves = 2 },
+	},
+	LavaCannon = {
+		{ Seconds = 2, Turn = Vector3.new(-9, 0, 3), Move = Vector3.new(0, 0.2, 0.05), Waves = 1 }, -- weighs it
+		{ Seconds = 2.2, Turn = Vector3.new(12, 14, 8), Move = Vector3.new(-0.05, 0.15, 0.2), Waves = 0 },
+	},
+	SunfallStaff = {
+		{ Seconds = 2, Turn = Vector3.new(10, 14, -8), Move = Vector3.new(0.05, 0.14, 0.2), Waves = 0 },
+		{ Seconds = 1.5, Turn = Vector3.new(-5, 0, 0), Move = Vector3.new(0, 0.16, 0), Waves = 1 },
+	},
+} :: { [string]: { Fidget } }
 
 -- Other players' arms and flames are only animated this close to you.
 ViewConfig.PoseRange = 120 -- studs

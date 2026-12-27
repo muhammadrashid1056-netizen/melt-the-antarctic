@@ -12,6 +12,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local VillageConfig = require(ReplicatedStorage.Shared.Config.VillageConfig)
 local CastleLayout = require(script.Parent.CastleLayout)
 local MeltField = require(script.Parent.MeltField)
@@ -277,7 +278,9 @@ function CastleShell.new(field: MeltField.MeltField, zoneFolder: Instance)
 	end
 	local opened = Remotes.Unreliable("ShellOpened")
 	cutter.OnHole = function(at: Vector3, size: number)
-		opened:FireAllClients(at, size)
+		task.delay(ToolConfig.CutSeconds, function() -- with the hole, not before it
+			opened:FireAllClients(at, size)
+		end)
 	end
 	cutter.OnBurst = function(parts: { BasePart }, fell: boolean)
 		self._remote:FireAllClients(parts, fell)

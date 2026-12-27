@@ -54,6 +54,18 @@ CreditsConfig.Credits = {
 	{ Asset = "Medieval Market Stalls", Creator = "Scripted_Kool", AssetId = 16263631766 },
 	{ Asset = "Old Well", Creator = "farmfantasy", AssetId = 15924684660 },
 	{ Asset = "Standing Lantern", Creator = "Hexmixx", AssetId = 7093345093 },
+	{ Asset = "Flip lighter", Creator = "M1ngutu", AssetId = 6430010829 },
+	{ Asset = "Welding Torch", Creator = "MoIitor", AssetId = 124074500268120 },
+	{ Asset = "Engraved double axe", Creator = "jesperx", AssetId = 114164136130143 },
+	{ Asset = "Crystal shards", Creator = "brono0089", AssetId = 14195426107 },
+	{ Asset = "Meteor", Creator = "aurexhd", AssetId = 9117111564 },
+	{ Asset = "New flamethrower", Creator = "buyonegetonefree8", AssetId = 16946786560 },
+	{ Asset = "Firework Rocket", Creator = "Tnt_buckeye", AssetId = 91820724109858 },
+	{ Asset = "Hand Cannon - [ROBLOX GEAR]", Creator = "PacificHaze", AssetId = 1144663121 },
+	{ Asset = "Drill modern", Creator = "LascoGamer", AssetId = 12351059125 },
+	{ Asset = "Plasma Gun", Creator = "Moderna6912", AssetId = 137114779060585 },
+	{ Asset = "Hand Cannon", Creator = "ituzis", AssetId = 12849814706 },
+	{ Asset = "Magical Light Staff", Creator = "XxMewtwo12Xx", AssetId = 1568586364 },
 	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
 } :: { Credit }
 

@@ -53,6 +53,8 @@ local SoundController = require(Controllers:WaitForChild("SoundController"))
 local UiSkin = require(ReplicatedStorage.Shared.Util.UiSkin)
 local CameraController = require(Controllers:WaitForChild("CameraController"))
 local ToolPoseController = require(Controllers:WaitForChild("ToolPoseController"))
+local ThrowController = require(Controllers:WaitForChild("ThrowController"))
+local CometController = require(Controllers:WaitForChild("CometController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local FinaleController = require(Controllers:WaitForChild("FinaleController"))
 local FinaleMomentsController = require(Controllers:WaitForChild("FinaleMomentsController"))
@@ -96,6 +98,8 @@ if not player:GetAttribute("DataLoaded") then
 end
 CameraController.Start() -- first person; before the tool, which aims through it
 ToolPoseController.Start()
+ThrowController.Start()
+CometController.Start()
 ToolController.Start()
 BackpackController.Start()
 ShopController.Start()

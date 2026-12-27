@@ -294,12 +294,17 @@ MeltConfig.Fields = {
 -- Every tool has its own shape (docs/PLAN_OVERHAUL.md section 3).
 MeltConfig.Brushes = {
 	Lighter = { Radius = 5, Power = 0.4 },
-	Blowtorch = { Radius = 4.5, Length = 6, Power = 0.42 },
-	SolarLens = { Radius = 7, Power = 0.65 }, -- times its heat (ToolConfig)
-	Flamethrower = { Radius = 4, EndRadius = 11, Length = 16, Power = 3.5 },
-	PlasmaDrill = { Radius = 6, Power = 2.5 }, -- all along the way of its shot (ToolConfig.Shot), until the power is used up
-	LavaCannon = { Radius = 26, Power = 8 },
+	Blowtorch = { Radius = 3.5, Length = 9, Power = 0.42 },
+	EmberAxe = { Radius = 9, Power = 1 },
+	SolarLens = { Radius = 8, Power = 1 }, -- the comet's tunnel; its burst is in ToolConfig.Comet
+	Flamethrower = { Radius = 4, EndRadius = 12, Length = 18, Power = 4 },
+	FireworkLauncher = { Radius = 12, Power = 1 }, -- each spark; they share the power
+	PlasmaDrill = { Radius = 7, Power = 1 }, -- all along the way of its shot (ToolConfig.Shot), until the power is used up
+	StormCoil = { Radius = 7, Power = 1 }, -- each spot
+	LavaCannon = { Radius = 22, Power = 1 },
+	SunfallStaff = { Radius = 44, Power = 1 },
 } :: { [string]: Brush }
+MeltConfig.RadiusPerForm = 0.08 -- a hole is this much wider with each stronger form of a weapon (ToolConfig.FormLevels)
 MeltConfig.PetBrush = { Radius = 5, Power = 1 } :: Brush
 
 -- Chunks: what melting drops. Shards add up per player until they fill a chunk, so there are few and big ones.
@@ -334,8 +339,13 @@ function MeltConfig.GetFloor(field: Field, position: Vector3): number
 	return if rise and position.X >= rise.FromX then rise.Y elseif rise then field.Corner.Y + 2 else field.Corner.Y
 end
 
-function MeltConfig.GetBrush(toolId: string): Brush
-	return MeltConfig.Brushes[toolId] or MeltConfig.Brushes.Lighter
+function MeltConfig.GetBrush(toolId: string, form: number?): Brush
+	local brush = MeltConfig.Brushes[toolId] or MeltConfig.Brushes.Lighter
+	if not form or form <= 1 then
+		return brush
+	end
+	local wider = 1 + MeltConfig.RadiusPerForm * (form - 1)
+	return { Radius = brush.Radius * wider, Length = brush.Length, EndRadius = brush.EndRadius and brush.EndRadius * wider, Power = brush.Power }
 end
 
 -- The terrain slot of a colour band (1 to #Bands) at a crack step (0 = whole). Two bands share their cracked slots.

@@ -9,12 +9,10 @@
 --   EquippedTool: string
 --   ToolLevel_<Id>: number       level of each tool (0 = not owned)
 --
--- The model in the hand is ServerStorage.ToolModels[toolId] if it exists (a Model with a PrimaryPart
--- and an Attachment named "Tip" where the flame comes out), else the one from Shared.Util.ToolModels.
+-- The model in the hand is built by Shared.Util.ToolModels, in the form that goes with the tool's level.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
@@ -36,17 +34,8 @@ local function getHighestZone(data: PlayerData): number
 	return math.max(data.HighestZone or 1, 1)
 end
 
-local function getToolModel(toolId: string): Model
-	local folder = ServerStorage:FindFirstChild("ToolModels")
-	local custom = folder and folder:FindFirstChild(toolId)
-	if custom and custom:IsA("Model") and custom.PrimaryPart then
-		return custom:Clone()
-	end
-	return ToolModels.Build(toolId)
-end
-
 -- Puts the equipped tool's model in the character's right hand, replacing any old one.
-local function attachModel(player: Player, toolId: string)
+local function attachModel(player: Player, toolId: string, level: number)
 	local character = player.Character
 	if not character then
 		return
@@ -60,7 +49,7 @@ local function attachModel(player: Player, toolId: string)
 		return
 	end
 
-	local model = getToolModel(toolId)
+	local model = ToolModels.Build(toolId, ToolConfig.GetForm(level))
 	model.Name = MODEL_NAME
 	model:SetAttribute("ToolId", toolId)
 	for _, part in model:GetDescendants() do
@@ -97,7 +86,7 @@ end
 local function publish(player: Player, data: PlayerData)
 	player:SetAttribute("EquippedTool", data.Tools.Equipped)
 	publishLevels(player, data)
-	attachModel(player, data.Tools.Equipped)
+	attachModel(player, data.Tools.Equipped, data.Tools.Levels[data.Tools.Equipped] or 1)
 end
 
 local function equip(player: Player, data: PlayerData, toolId: string): boolean
@@ -183,6 +172,9 @@ local function onLevelUpTool(player: Player, toolId: unknown): (boolean, string?
 	lastLevelUpAt[player] = now
 	data.Tools.Levels[toolId] = level + 1
 	publishLevels(player, data)
+	if data.Tools.Equipped == toolId and ToolConfig.GetForm(level + 1) ~= ToolConfig.GetForm(level) then
+		attachModel(player, toolId, level + 1) -- it looks stronger now
+	end
 	task.spawn(DataService.SaveNow, player) -- purchases are saved straight away
 	return true, nil
 end
@@ -230,7 +222,7 @@ function ToolService.Start()
 			local current = DataService.GetData(player)
 			if current then
 				-- Wait a frame so the character's parts are in place.
-				task.defer(attachModel, player, current.Tools.Equipped)
+				task.defer(attachModel, player, current.Tools.Equipped, current.Tools.Levels[current.Tools.Equipped] or 1)
 			end
 		end)
 	end)

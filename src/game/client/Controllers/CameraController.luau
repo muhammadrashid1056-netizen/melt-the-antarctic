@@ -29,11 +29,21 @@ local dot: Frame
 local closer: TextLabel
 local hint: TextLabel
 local pulse = 0
+local crossSize = 24 -- pixels, with the size of the hole the weapon makes
+local crossShown = 24
+local meter: Frame -- the ring that fills while a weapon gets ready again
+local meterHalves: { UIGradient } = {}
+local meterStrokes: { UIStroke } = {}
 local shake = 0 -- studs, fades out
 local shakeFade = 1
 local cutscene = false -- another controller has the camera
 local widen, widenNow = 0, 0 -- degrees added to the field of view
 local turn: { From: number, FromPitch: number, To: number, Pitch: number, Started: number, Seconds: number, Last: Vector3 }? = nil
+
+-- Steering something that flies: your turning moves the aim, and the view only a little (ViewConfig.Steering).
+local steering = false
+local aimYaw, aimPitch = 0, 0 -- radians the aim is away from the middle: to the left, and up
+local steerLast: CFrame? = nil
 
 local function usingMouse(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
@@ -103,8 +113,50 @@ function CameraController.GetAimRay(): Ray
 		local mouse = UserInputService:GetMouseLocation()
 		return camera:ViewportPointToRay(mouse.X, mouse.Y)
 	end
+	if aimYaw ~= 0 or aimPitch ~= 0 then
+		local pitch, yaw = camera.CFrame:ToOrientation()
+		return Ray.new(camera.CFrame.Position, CFrame.fromOrientation(math.clamp(pitch + aimPitch, -1.5, 1.5), yaw + aimYaw, 0).LookVector)
+	end
 	local size = camera.ViewportSize
 	return camera:ViewportPointToRay(size.X / 2, size.Y / 2)
+end
+
+-- Every frame, by ToolController.
+function CameraController.SetSteering(on: boolean)
+	steering = on
+end
+
+-- Right after the camera script turned the view by what you did: gives most of that turn to the aim. The camera script goes on
+-- from the view it finds, so nothing jumps back when the steering ends.
+local function stepSteering(dt: number)
+	local camera = workspace.CurrentCamera
+	if not steering or not firstPerson or cutscene then
+		steerLast = nil
+		local fade = math.exp(-ViewConfig.Steering.Return * dt)
+		aimYaw, aimPitch = aimYaw * fade, aimPitch * fade
+		if math.abs(aimYaw) + math.abs(aimPitch) < 0.002 then
+			aimYaw, aimPitch = 0, 0
+		end
+		return
+	end
+	local now = camera.CFrame
+	local before = steerLast
+	if before then
+		local config = ViewConfig.Steering
+		local pitch, yaw = now:ToOrientation()
+		local oldPitch, oldYaw = before:ToOrientation()
+		local turnedYaw = (yaw - oldYaw + math.pi) % (math.pi * 2) - math.pi
+		local turnedPitch = pitch - oldPitch
+		local mostYaw, mostPitch = math.rad(config.MostYaw), math.rad(config.MostPitch)
+		local newYaw = math.clamp(aimYaw + turnedYaw * (1 - config.Share), -mostYaw, mostYaw)
+		local newPitch = math.clamp(aimPitch + turnedPitch * (1 - config.Share), -mostPitch, mostPitch)
+		-- What the aim doesn't take, the view does.
+		local viewYaw, viewPitch = oldYaw + turnedYaw - (newYaw - aimYaw), math.clamp(oldPitch + turnedPitch - (newPitch - aimPitch), -1.39, 1.39)
+		aimYaw, aimPitch = newYaw, newPitch
+		now = CFrame.new(now.Position) * CFrame.fromOrientation(viewPitch, viewYaw, 0)
+		camera.CFrame = now
+	end
+	steerLast = now
 end
 
 -- Turns the camera by a drag in pixels (the thumb that holds the Melt button).
@@ -119,6 +171,26 @@ function CameraController.SetAimState(ready: boolean, tooFar: boolean)
 	ring.Color = color
 	dot.BackgroundColor3 = color
 	ring.Transparency = if ready then 0.1 else 0.55
+end
+
+-- The crosshair's ring is wider for weapons that make a wider hole (`radius` in studs).
+function CameraController.SetHoleSize(radius: number)
+	crossSize = 16 + math.min(radius, 30) * 2.1
+end
+
+-- A ring round the crosshair that fills from 0 to 1 (a weapon that gets ready again). nil hides it.
+function CameraController.SetMeter(share: number?, color: Color3?)
+	meter.Visible = share ~= nil
+	if not share then
+		return
+	end
+	-- Two half rings: the right one turns in first, then the left one.
+	local turned = math.clamp(share, 0, 1) * 360
+	meterHalves[1].Rotation = math.min(turned, 180)
+	meterHalves[2].Rotation = math.max(turned, 180)
+	for _, stroke in meterStrokes do
+		stroke.Color = color or Color3.fromRGB(255, 176, 66)
+	end
 end
 
 function CameraController.Pulse()
@@ -198,6 +270,44 @@ local function buildGui()
 	outline.Color = Color3.fromRGB(20, 30, 50)
 	outline.Transparency = 0.4
 	outline.Parent = dot
+
+	meter = Instance.new("Frame")
+	meter.Name = "Meter"
+	meter.AnchorPoint = Vector2.new(0.5, 0.5)
+	meter.Position = UDim2.fromScale(0.5, 0.5)
+	meter.Size = UDim2.new(1, 14, 1, 14)
+	meter.BackgroundTransparency = 1
+	meter.Visible = false
+	meter.Parent = crosshair
+	for index, side in { 0.5, 0 } do
+		local half = Instance.new("Frame")
+		half.Name = `Half{index}`
+		half.Position = UDim2.new(side, if index == 1 then 0 else -4, 0, -4)
+		half.Size = UDim2.new(0.5, 4, 1, 8)
+		half.BackgroundTransparency = 1
+		half.ClipsDescendants = true
+		half.Parent = meter
+		local circle = Instance.new("Frame")
+		circle.AnchorPoint = Vector2.new(if index == 1 then 0.5 else 0.5, 0.5)
+		circle.Position = UDim2.fromScale(if index == 1 then 0 else 1, 0.5)
+		circle.Size = UDim2.new(2, -8, 1, -8)
+		circle.BackgroundTransparency = 1
+		circle.Parent = half
+		Instance.new("UICorner", circle).CornerRadius = UDim.new(0.5, 0)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = Color3.new(1, 1, 1)
+		stroke.Parent = circle
+		local gradient = Instance.new("UIGradient")
+		gradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(0.501, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		gradient.Parent = stroke
+		meterStrokes[index], meterHalves[index] = stroke, gradient
+	end
 
 	closer = Instance.new("TextLabel")
 	closer.Name = "GetCloser"
@@ -350,6 +460,7 @@ function CameraController.Start()
 	local trail = Vector3.zero -- how far the camera is behind the character
 	local frame = 1 / 60 -- the usual frame time: the measured one jitters, although the screen's steps are even
 	RunService:BindToRenderStep("MeltSmoothSteps", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		stepSteering(dt)
 		-- A slow frame counts in full; small differences are averaged out.
 		frame = if dt > frame * 1.6 then frame else frame + (dt - frame) * 0.05
 		local step = if dt > frame * 1.6 then dt else frame
@@ -400,8 +511,16 @@ function CameraController.Start()
 		hint.Visible = firstPerson and mouse and not free
 		UserInputService.MouseIconEnabled = not (firstPerson and mouse and not free)
 		pulse *= math.exp(-14 * dt)
-		local size = 24 + pulse * 7
+		crossShown += (crossSize - crossShown) * (1 - math.exp(-12 * dt))
+		local size = crossShown + pulse * 7
 		crosshair.Size = UDim2.fromOffset(size, size)
+		if aimYaw ~= 0 or aimPitch ~= 0 then
+			local ray = CameraController.GetAimRay()
+			local spot = workspace.CurrentCamera:WorldToViewportPoint(ray.Origin + ray.Direction * 50)
+			crosshair.Position = UDim2.fromOffset(spot.X, spot.Y)
+		else
+			crosshair.Position = UDim2.fromScale(0.5, 0.5)
+		end
 	end)
 end
 

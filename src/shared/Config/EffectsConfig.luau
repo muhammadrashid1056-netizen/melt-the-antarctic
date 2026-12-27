@@ -29,9 +29,9 @@ EffectsConfig.Cracks = {
 	Arms = 7,
 	ArmsLow = 4, -- Low Performance: fewer, and no branches
 	Steps = 6, -- bends in an arm
-	StepLength = 0.65, -- studs
+	StepLength = 0.5, -- studs
 	MaxJump = 1.1, -- studs: an arm ends at a deeper edge than this
-	Width = 0.085, -- studs, at the middle; arms end in a point
+	Width = 0.036, -- studs, at the middle; arms end in a point
 	Color = Color3.fromRGB(244, 251, 255),
 	StartGrowth = 0.2, -- share that shows at the first hit
 	GrowSeconds = 2.2, -- of steady melting until it is full
@@ -59,7 +59,7 @@ EffectsConfig.SteamVary = 0.35 -- sizes and speeds differ by up to this share
 EffectsConfig.SteamForward = 1.8 -- studs a puff starts in front of the ice
 EffectsConfig.SteamLean = 22 -- degrees a puff may lean over
 EffectsConfig.HissChance = 0.07 -- per hit: a jet of steam shoots out
-EffectsConfig.SteamByTool = { Lighter = 0.7, Blowtorch = 0.9, SolarLens = 1, Flamethrower = 0.8, PlasmaDrill = 1.3 } :: { [string]: number }
+EffectsConfig.SteamByTool = { Lighter = 0.7, Blowtorch = 0.9, EmberAxe = 1.2, Flamethrower = 0.8 } :: { [string]: number }
 
 -- The mirror lake's light movement (MirrorLakeController). How strong the ripples are is set in the place, on the lake's pictures.
 EffectsConfig.MirrorLake = {

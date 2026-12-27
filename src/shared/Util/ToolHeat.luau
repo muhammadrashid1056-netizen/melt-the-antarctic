@@ -1,51 +1,58 @@
 --!strict
--- ToolHeat: a tool that grows hotter while it stays on one spot (ToolConfig: Heat, the Solar Lens). The server uses it for
--- the melting, the client runs the same for the look of the beam.
+-- ToolHeat: a weapon that gets hot while you hold it (ToolConfig: Overheat, the Flamethrower). Full = it vents steam and is
+-- locked for a moment; letting go in time is always faster. The server counts hits, the client the time, with the same numbers.
 
 local ToolConfig = require(game:GetService("ReplicatedStorage").Shared.Config.ToolConfig)
 
-export type State = { Tool: string, At: Vector3, Value: number, Last: number }
+export type State = { Value: number, Last: number, LockedUntil: number }
 
 local ToolHeat = {}
 
-local FOLLOW = 0.1 -- share of the way the held spot follows the aim on each hit, so it may drift slowly
-local REST = 0.6 -- seconds without a hit before it cools
-local COOL_SECONDS = 1.5
+local PAUSE = 0.4 -- seconds without a hit that still count as holding
+local SERVER_FULL = 1.12 -- the server is this much more patient, for network lag
 
 function ToolHeat.new(): State
-	return { Tool = "", At = Vector3.zero, Value = 0, Last = 0 }
+	return { Value = 0, Last = 0, LockedUntil = 0 }
 end
 
--- A hit at `spot`. Returns the heat, 0 to 1.
-function ToolHeat.Hit(state: State, toolId: string, spot: Vector3, now: number): number
-	local heat = ToolConfig.Tools[toolId].Heat
-	if not heat then
-		return 0
+function ToolHeat.IsLocked(state: State, now: number): boolean
+	return now < state.LockedUntil
+end
+
+function ToolHeat.GetCool(heat: ToolConfig.Overheat, form: number): number
+	return if form > #ToolConfig.FormLevels then heat.BestCool else heat.Cool
+end
+
+-- Client, every frame. Returns true when it just got too hot.
+function ToolHeat.Step(state: State, heat: ToolConfig.Overheat, form: number, firing: boolean, now: number, dt: number): boolean
+	if ToolHeat.IsLocked(state, now) then
+		state.Value = math.max(state.Value - dt / heat.Locked, 0)
+		return false
+	end
+	state.Value = math.clamp(state.Value + (if firing then dt / heat.Seconds else -dt / ToolHeat.GetCool(heat, form)), 0, 1)
+	if state.Value >= 1 then
+		state.LockedUntil = now + heat.Locked
+		return true
+	end
+	return false
+end
+
+-- Server, on each hit. Returns false if the hit doesn't count.
+function ToolHeat.Hit(state: State, heat: ToolConfig.Overheat, form: number, now: number): boolean
+	if ToolHeat.IsLocked(state, now + 0.3) then
+		return false
 	end
 	local gap = now - state.Last
 	state.Last = now
-	if state.Tool ~= toolId then
-		state.Tool, state.Value, state.At = toolId, 0, spot
-		return 0
+	if state.LockedUntil > 0 then
+		state.Value, state.LockedUntil = 0, 0
 	end
-	if gap > REST then
-		state.Value = math.max(state.Value - gap / COOL_SECONDS, 0)
+	state.Value = if gap <= PAUSE then state.Value + gap / heat.Seconds else math.max(state.Value - gap / ToolHeat.GetCool(heat, form), 0)
+	if state.Value >= SERVER_FULL then
+		state.LockedUntil = now + heat.Locked
+		return false
 	end
-	-- Flat distance: the spot sinks while it melts.
-	if Vector3.new(spot.X - state.At.X, 0, spot.Z - state.At.Z).Magnitude > heat.HoldRadius then
-		state.At = spot
-		state.Value *= 0.5
-	else
-		state.At = state.At:Lerp(spot, FOLLOW)
-		state.Value = math.min(state.Value + math.min(gap, 0.3) / heat.Seconds, 1)
-	end
-	return state.Value
-end
-
--- How much stronger the tool is at this heat.
-function ToolHeat.GetPower(toolId: string, value: number): number
-	local heat = ToolConfig.Tools[toolId].Heat
-	return if heat then heat.Low + (heat.High - heat.Low) * value else 1
+	return true
 end
 
 return ToolHeat

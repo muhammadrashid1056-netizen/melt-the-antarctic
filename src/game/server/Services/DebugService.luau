@@ -210,6 +210,23 @@ handlers.AllTools = function(player, _arg)
 	return if before then "Your own tools are back" else "All tools and Thermite lent out. Your save keeps your own; press again to give them back"
 end
 
+-- The level of every tool while they are lent out, to see the stronger forms. Your own tools never change.
+handlers.ToolLevel = function(player, arg)
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	if not data then
+		return "Save not loaded yet"
+	end
+	if not toolsBefore[player] then
+		return "Press All tools first"
+	end
+	local level = if type(arg) == "number" then math.clamp(math.floor(arg), 1, ToolConfig.MaxLevel) else 1
+	for toolId in ToolConfig.Tools do
+		data.Tools.Levels[toolId] = level
+	end
+	ToolService.Publish(player)
+	return `All lent tools are level {level} now`
+end
+
 handlers.FillBackpack = function(player, _arg)
 	local zoneId = nearestZone(player)
 	local added = InventoryService.Add(player, ZoneConfig.Get(zoneId).DropShard, InventoryService.GetSpace(player))

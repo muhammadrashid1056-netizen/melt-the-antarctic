@@ -6,6 +6,82 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.85 · 2026-12-27 · Milestone 8b: a charged Star Heart waits in the hand (on the owner's request)
+- **Changed:** letting go after charging no longer throws the orb: it stays charged in the hand until the next left tap throws it or the right button steers it. Let go before it is full and the charge fades, without a throw. Auto-Melt leaves a charged orb alone.
+
+## 0.8.84 · 2026-12-27 · Milestone 8b: Star Heart: smaller, darker inside, a blue ultimate with an aura, buttons switched (on the owner's request)
+- **Changed:** the orb is about 15% smaller in the hand and in flight, and grows by a fifth when charged. The glowing insides of its folds are darker in every form; the dark outside and the heart are not.
+- **Changed:** the ultimate form is deep blue instead of gold, with an aura: two drawn rings of swirling wisps that turn against each other behind it, flare up while it is charged and blow out as a ring in the burst.
+- **Changed:** buttons. Tap left: throws it straight to the spot, where it bursts. Hold left (from level 7): charges it, letting go throws it. Hold right: throws and steers it, or takes over one that flies already or one you just charged; letting go lets it burst. On touch the extra button is called Steer.
+- **Fixed:** the paint of a form showed up seconds late the first time.
+
+## 0.8.83 · 2026-12-27 · Milestone 8b: the Star Heart sculpted and painted, special moves on the right mouse button (on the owner's request)
+- **Changed:** the orb is made of sculpted, painted pieces now: a two-layered swirl of dark, glossy folds with a glowing lining, and 4 to 6 short tendrils that curl and bend (meshes `OrbShell`, `OrbStrands`, `OrbTendril`, one painting per form in `OrbPaint`, all in `WeaponModels`). The burst is made of the same tendrils. About 14 parts instead of up to 144, 6 in Low Performance.
+- **Changed:** it floats above the hand, is smaller (0.78 studs) and darker, the ultimate one most of all; charged it grows by about a quarter.
+- **Changed:** the right mouse button (L2, or a button on touch) is for special moves: it throws the Ember Axe and calls it back (F no longer does), sets off a flying Plasma Drill shot, and charges the Star Heart.
+- **Changed:** charging happens in the hand (from level 7): hold for 3 seconds, the left hand winds it up; it stays charged until it is thrown. Burst 35% wider and twice as strong, 25% more melting on the way. The server times the charge itself. Every flight lasts up to 4 seconds again.
+- In third person the right mouse button also turns the camera, so only a short click throws the axe there.
+
+## 0.8.82 · 2026-12-27 · Milestone 8b: the Star Heart as living shadow, a real charge, a calm view while steering (on the owner's request)
+- **Changed:** the orb is now swirling, gooey shadow round a glowing heart: thick arms that flow, let go of drops and stick to your palm with a strand. Its burst is a whirl of the same goo with bright threads and dark smoke.
+- **Changed:** charging (from level 7): keep holding for 3 seconds. The orb clenches and swells, lightning crawls over it, your left hand comes up too; its burst is 35% wider and 25% stronger. It can fly for 6 seconds instead of 4 in those forms. The ring round the crosshair fills while it charges.
+- **Changed:** while you steer, the view stays near where you threw it: your turning moves the crosshair (up to 30 degrees sideways, 19 up and down), the view takes only 16% of it. Beyond that the view follows.
+- **Added:** varied hands: 4 throws, 4 ways to steer, 3 ways to let go, 3 reactions to the blast, and 5 tricks while it waits (`OrbMoves`).
+
+## 0.8.81 · 2026-12-27 · Milestone 8b: the Star Heart replaces the Comet Wand (on the owner's request)
+- **Changed:** weapon 4 is now an orb you carry over your open palm: a glowing heart with dark ribbons that curl around it. A flick of the wrist throws it, the raised arm leans into every turn while you steer, the hand clenches when you let go, and the burst throws it back. A new orb grows in the palm while you wait. Bought levels stay.
+- **Added:** its own burst: the ribbons uncurl like a flower and thin away.
+- **Changed:** levels 4, 7 and 10 are a stronger orb (burst 15% wider), a charged one with small lightning (its burst grows by up to 30% the longer it flies) and the ultimate one in black and gold (25% wider, charged, falling stars).
+- **Technical:** `StarOrb`, `OrbHand`, `ViewConfig.Orb`; the ribbons are our own shapes in `WeaponModels` (`OrbRibbon`, `OrbRibbonThin`, `OrbHook`, `StarSeed`).
+
+## 0.8.80 · 2026-12-27 · Milestone 8b: all ten weapons (W2 and W3 of the weapon plan, on the owner's request)
+- **Fixed:** cracks no longer hang in the air around the well, the stalls and other models: their hit shapes now follow what you see. Pieces that are cut out of houses during play keep a rougher shape, because the exact one takes about 7 times as long and would make the walls break late.
+- **Added:** the **Comet Wand** (replaces the Solar Lens, bought levels stay): hold to steer a comet through the ice, let go to burst it.
+- **Added:** the **Firework Launcher**, the **Storm Coil** (lightning that jumps on) and the **Sunfall Staff** (calls down a small sun, crater of 44 studs).
+- **Changed:** the **Flamethrower** overheats after 7 seconds of holding and is then locked for 3. The **Plasma Drill**'s shot goes off at a second press. The **Lava Cannon** throws a real lava bomb.
+- **Changed:** weapons with a wait each have their own clock, shown as a ring round the crosshair; it runs on while you use another one.
+- **Changed:** all seven have new models from free Creator Store assets, recoil, idle movements, sounds and four looks (levels 1, 4, 7, 10). Rockets, bombs and Thermite are real little models with sharp flames instead of glowing balls.
+- **Changed:** prices and power follow `docs/balance/weapons.py`: about 77 minutes for all zones played steadily alone.
+- **Technical:** new `ShotService`, `ShotController`, `CometController`, `BoltEffects` and `ToolComet`; `ToolHeat` rewritten.
+
+## 0.8.79 · 2026-12-27 · Milestone 8b: a steadier lighter, finer cracks, calmer shards (on the owner's request)
+- **Changed:** the Lighter is held almost still when you look round quickly, and its small flame bends much less. No tool jerks any more when the aim jumps from near to far ice.
+- **Changed:** cracks are thinner everywhere: the lines that spread from a hit are less than half as wide and a bit shorter, and the cracks in the worn ice of all zones are redrawn with fine lines.
+- **Changed:** shards on the ground are a calm ice blue with a weak light; their sparkles are gone.
+- **Fixed:** cracks no longer hang in the air around thin things like the village lamps.
+
+## 0.8.78 · 2026-12-27 · Milestone 8b: ice breaks on contact, the axe lands in the hand, calmer colours (on the owner's request)
+- **Fixed:** ice, castle walls and houses now break the moment the axe, a plasma shot or a lobbed shot touches them. The server strikes just ahead of the projectile, by the player's ping plus the time the break needs to show. Damage is unchanged. Swings of the axe are sent a ping early for the same reason.
+- **Fixed:** a called axe comes back in one line from in front of you, slows its tumbling and lands with the handle in the hand. It no longer flies past you or disappears before the catch.
+- **Changed:** the Ember Axe looks less like plastic: blades of worn, scratched steel with a bright honed edge, crystals with facets and veins, gold bands and rivets.
+- **Changed:** the Lighter at level 4 is golden instead of red. The Blowtorch at level 7 has a darker, quieter purple.
+- **Changed:** the Lighter moves much less when you walk and look round, and its idle movements are smaller.
+
+## 0.8.77 · 2026-12-27 · Milestone 8b: a Roblox arm, weapons with weight, calmer light (on the owner's request)
+- **Changed:** the hand in first person is a blocky Roblox arm in your avatar's skin colour, with its shirt as the sleeve.
+- **Changed:** weapons have weight. They lag behind when you look round, dip when you land and swing past before they settle; the axe most of all.
+- **Changed:** no movement is the same twice. The axe has four swings that take turns, lifts slowly, strikes fast and bites into the ice. Weapons at rest are shifted in the hand now and then.
+- **Changed:** throwing the axe starts with a wind-up. Each flight tumbles a little differently, the axe quivers where it sticks, swings back in a bow and pulls your arm along when you catch it.
+- **Changed:** flames, crystals, trails and lights are less bright.
+- **Removed:** the white sparkles around the weapons. Most were star-shaped glints on the snow close by; those now only show further away. Melt drops, splinters and snowflakes are no longer star-shaped.
+- **Added:** small flames lick over what a flame hits, the flame lights the tool softly, the Blowtorch's nozzle heats up and cools down, and crumbs fall when the axe is pulled out.
+
+## 0.8.76 · 2026-12-27 · Milestone 8b: an axe instead of the hammer, a real hand, sharp effects (on the owner's request)
+- **Changed:** the Ember Hammer is now the **Ember Axe**: engraved steel with amethyst blades, brass and an amber gem. Its crystals turn magenta, molten and white-blue at levels 4, 7 and 10.
+- **Changed:** thrown, the axe tumbles along a real arc and sticks where it lands. You can call it back at any moment, also in mid-air: it turns round and curves back to your hand.
+- **Changed:** a real gloved hand holds the weapons. Its fingers close around each grip, open when the axe is thrown and reach out for it when it comes back.
+- **Changed:** new, better models for the Lighter and the Blowtorch.
+- **Changed:** flames are sharp shapes instead of blurry puffs: a drop-shaped flame on the Lighter, blue jets with orange ends on the Blowtorch. The clear ice no longer hides them. The Flamethrower has the new flames too.
+- **Added:** hits of the axe throw out a star of light and small crystals; its edge draws a clean arc of light.
+
+## 0.8.75 · 2026-12-27 · Milestone 8b: weapon overhaul, part 1: Zone 1's weapons (on the owner's request)
+- **Added:** the **Ember Hammer** (Zone 1, 900 Meltwater): one heavy swing a second that cracks a wide dent. From level 4 you can throw it (F, L2 or the Throw button) and call it back; it breaks the ice in its way both times.
+- **Changed:** the Lighter and the Blowtorch have real models, new flames and sparks. The Lighter reaches 8 studs, the Blowtorch 10, with a narrower and deeper hole.
+- **Added:** weapons look stronger at levels 4, 7 and 10, and their holes get 8% wider each time. The shop says what comes next.
+- **Added:** the crosshair's ring is wider for weapons with a wider hole, and a second ring fills while the hammer gets ready to be thrown again.
+- **Fixed:** the shop's "Melts per second" now counts what really melts, so weapons compare fairly.
+- **Design:** the Comet Wand will replace the Solar Lens. The lineup of ten weapons is approved (`docs/PLAN_WEAPONS.md`).
+
 ## 0.8.74 · 2026-12-27 · Milestone 8b: smooth melting, a lake twice as deep, spikes turned towards the entrance (on the owner's request)
 - **Changed:** melting ice moves on every frame. Worn ice sinks in gradually and broken ice shrinks away instead of popping out, in every zone. Falling pieces come loose, crumble and melt away softly.
 - **Changed:** the lake in Zone 3 is about twice as deep (62 studs). It holds the same amount of work. The tunnel to the cavern starts at its new floor.

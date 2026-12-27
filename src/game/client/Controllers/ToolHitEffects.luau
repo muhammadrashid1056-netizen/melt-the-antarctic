@@ -1,6 +1,6 @@
 --!strict
 -- ToolHitEffects: what one hit of a tool looks like on an ice structure, following the tool's shape (MeltConfig.Brushes):
--- chips and steam, frost along a cone, shots that fly in an arc for the Plasma Drill and Lava Cannon. Used for your
+-- chips and steam, frost along a cone; weapons that fire something go to ShotController. Used for your
 -- own hits (ToolController) and for everyone else's (ToolPoseController). Only looks; the server breaks the ice.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,10 +8,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local EffectsConfig = require(ReplicatedStorage.Shared.Config.EffectsConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
+local WeaponLookConfig = require(ReplicatedStorage.Shared.Config.WeaponLookConfig)
 local CrackController = require(script.Parent.CrackController)
+local CrystalEffects = require(script.Parent.CrystalEffects)
 local IceBreakController = require(script.Parent.IceBreakController)
 local LobEffects = require(script.Parent.LobEffects)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
+local ShotController = require(script.Parent.ShotController)
 local SoundController = require(script.Parent.SoundController)
 
 local ToolHitEffects = {}
@@ -22,30 +26,31 @@ function ToolHitEffects.Show(owner: Player, toolId: string, eye: Vector3, tip: V
 	if not tool then
 		return
 	end
-	local lob = tool.Lob
-	if lob then
-		SoundController.Play("LavaShot", tip)
-		LobEffects.Throw(tip, point, ToolConfig.GetFlightSeconds(lob, eye, point), lob.Height, lob.Size, tool.FlameColor, function()
-			LobEffects.Blast(point, MeltConfig.GetBrush(toolId).Radius * 0.8, tool.FlameColor)
-			MeltEffectsController.Burst(point)
-			SoundController.Play("Blast", point)
-			CrackController.Hit(point, eye, true)
-		end)
+	if ToolConfig.IsShot(tool) then
+		ShotController.Fire(owner, tool, eye, tip, point)
 		return
 	end
-	local shot = tool.Shot
-	if shot then
-		SoundController.Play("PlasmaBolt", tip)
-		LobEffects.Shoot(owner, shot, eye, tip, point, tool.FlameColor, function(place: Vector3, from: Vector3)
-			-- Into the ice, or out of it on the other side.
-			MeltEffectsController.Burst(place)
-			IceBreakController.Chip(place, from, 6)
-			CrackController.Hit(place, from, true)
-			SoundController.Play("MeltHit", place)
-		end, function(place: Vector3)
-			LobEffects.Blast(place, MeltConfig.GetBrush(toolId).Radius, tool.FlameColor)
-			MeltEffectsController.Burst(place)
+	local form = ToolConfig.GetPlayerForm(owner, toolId)
+	if tool.Swing then
+		-- One heavy hit: it cracks at once, a small star and crystals jump off, a thin ring runs
+		-- out over the ice, and a few crumbs come along when the blade is pulled out.
+		local look = WeaponLookConfig.Get(toolId, form, tool.FlameColor)
+		local back = eye - point
+		local normal = if back.Magnitude > 0.1 then back.Unit else Vector3.yAxis
+		CrackController.Hit(point, eye, true)
+		SoundController.Play("AxeHit", point)
+		CrystalEffects.Star(point, normal, 2.2 + form * 0.5, look.Color, look.Core)
+		CrystalEffects.Shards(point, normal, 5 + form * 2, look.Color, look.Core)
+		LobEffects.Ring(point, normal, 3.5 + form * 0.9, look.Color, form)
+		IceBreakController.Chip(point, eye, 5 + form)
+		task.delay(ViewConfig.SwingHold + 0.05, function()
+			IceBreakController.Chip(point, eye, 2)
+			MeltEffectsController.Crack(point)
 		end)
+		if terrain then
+			IceBreakController.Shatter(point + normal, 3 + form)
+			MeltEffectsController.Burst(point)
+		end
 		return
 	end
 	CrackController.Hit(point, eye)
@@ -53,7 +58,7 @@ function ToolHitEffects.Show(owner: Player, toolId: string, eye: Vector3, tip: V
 	if not terrain then
 		return
 	end
-	local brush = MeltConfig.GetBrush(toolId)
+	local brush = MeltConfig.GetBrush(toolId, form)
 	local steam = EffectsConfig.SteamByTool[toolId] or 1
 	IceBreakController.Chip(point, eye, 1)
 	if not brush.Length then

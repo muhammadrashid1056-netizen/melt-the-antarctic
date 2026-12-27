@@ -16,6 +16,7 @@ local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local EggOdds = require(ReplicatedStorage.Shared.Config.EggOdds)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local NotificationController = require(script.Parent.NotificationController)
@@ -189,8 +190,13 @@ local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
 		local level = attrNumber("ToolLevel_" .. tool.Id, 0)
 		local shownLevel = math.max(level, 1)
 		local damage = ToolConfig.GetDamage(tool.Id, shownLevel)
-		local perSecond = damage * tool.HitsPerSecond
+		local perSecond = damage * tool.HitsPerSecond * MeltConfig.GetBrush(tool.Id).Power -- what really goes, so tools compare fairly
 		stats.Text = `{tool.Feel}\nMelts {if perSecond < 1000 then trimmed(perSecond) else Format.Short(perSecond)}/s  ·  Range {tool.Range}`
+		-- What the next stronger form brings.
+		local nextForm = tool.Forms and tool.Forms[ToolConfig.GetForm(shownLevel)]
+		if nextForm then
+			stats.Text ..= `\nLevel {ToolConfig.FormLevels[ToolConfig.GetForm(shownLevel)]}: {nextForm}`
+		end
 		if level > 0 then
 			title.Text = `{tool.DisplayName}  Lv {level}/{ToolConfig.MaxLevel}`
 			local cost = ToolConfig.GetLevelCost(tool.Id, level)

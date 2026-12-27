@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
+local WeaponLookConfig = require(ReplicatedStorage.Shared.Config.WeaponLookConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local CameraController = require(script.Parent.CameraController)
 local NotificationController = require(script.Parent.NotificationController)
@@ -29,8 +30,7 @@ local THROW_COLOR = Color3.fromRGB(230, 90, 40)
 local WAIT_COLOR = Color3.fromRGB(110, 90, 85)
 local LOCKED_COLOR = Color3.fromRGB(80, 90, 105)
 local AIM_AHEAD = 30
-local BALL_COLOR = Color3.fromRGB(255, 120, 40)
-local BLAST_COLOR = Color3.fromRGB(255, 140, 40)
+local LOOK = WeaponLookConfig.Fire
 
 local function gadgetAttribute(name: string): any
 	local folder = player:FindFirstChild("GadgetData")
@@ -70,8 +70,9 @@ local function playThrow(position: Vector3, thrower: unknown)
 	local character = if typeof(thrower) == "Instance" and (thrower :: Instance):IsA("Player") then (thrower :: Player).Character else nil
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local start = if root and root:IsA("BasePart") then root.Position + Vector3.new(0, 1, 0) else position + Vector3.new(0, 20, 0)
-	LobEffects.Throw(start, position, GrenadeConfig.FlightSeconds, 14, 1.2, BALL_COLOR, function()
-		LobEffects.Blast(position, GrenadeConfig.BlastRadius, BLAST_COLOR)
+	LobEffects.Throw(start, position, GrenadeConfig.FlightSeconds, { Model = "Comet", Size = 1.3, Height = 14, Look = LOOK, Tail = 1.6 }, function()
+		LobEffects.Blast(position, Vector3.yAxis, GrenadeConfig.CraterRadius * 0.8, LOOK)
+		LobEffects.Ring(position, Vector3.yAxis, GrenadeConfig.CraterRadius * 0.9, LOOK.Color, 2)
 		MeltEffectsController.Burst(position)
 		SoundController.Play("Blast", position)
 	end)

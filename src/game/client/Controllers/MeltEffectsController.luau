@@ -27,6 +27,7 @@ local CHUNKS_PER_BREAK = 12
 
 local steamPoints: { Attachment } = {} -- in random order, each with its own look
 local lastSteam = 0
+local SOLID = "rbxasset://textures/particles/SquareParticle.png"
 local random = Random.new()
 local chunkEmitter: ParticleEmitter
 local dropEmitter: ParticleEmitter -- meltwater
@@ -155,10 +156,10 @@ local function buildEmitters()
 	chunkEmitter = Instance.new("ParticleEmitter")
 	chunkEmitter.Name = "Chunks"
 	chunkEmitter.Enabled = false
-	chunkEmitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	chunkEmitter.Color = ColorSequence.new(Color3.fromRGB(190, 230, 255))
+	chunkEmitter.Texture = SOLID -- not the sparkle picture: its white stars seem to come out of the tool
+	chunkEmitter.Color = ColorSequence.new(Color3.fromRGB(150, 206, 240))
 	chunkEmitter.Transparency = NumberSequence.new(0, 1)
-	chunkEmitter.Size = NumberSequence.new(0.7, 0.15)
+	chunkEmitter.Size = NumberSequence.new(0.2, 0.05)
 	chunkEmitter.Squash = NumberSequence.new(1.6) -- thin splinters that point where they fly
 	chunkEmitter.Orientation = Enum.ParticleOrientation.VelocityParallel
 	chunkEmitter.Lifetime = NumberRange.new(0.5, 0.9)
@@ -170,10 +171,10 @@ local function buildEmitters()
 	dropEmitter = Instance.new("ParticleEmitter")
 	dropEmitter.Name = "Drops"
 	dropEmitter.Enabled = false
-	dropEmitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	dropEmitter.Texture = SOLID
 	dropEmitter.Color = ColorSequence.new(Color3.fromRGB(120, 200, 245))
 	dropEmitter.Transparency = NumberSequence.new(0.15, 0.7)
-	dropEmitter.Size = NumberSequence.new(0.22, 0.12)
+	dropEmitter.Size = NumberSequence.new(0.08, 0.04)
 	dropEmitter.Lifetime = NumberRange.new(0.35, 0.6)
 	dropEmitter.Speed = NumberRange.new(5, 10)
 	dropEmitter.Squash = NumberSequence.new(1)
@@ -252,6 +253,11 @@ end
 function MeltEffectsController.Crack(position: Vector3)
 	steamAt(position, 1, 3)
 	emitAt(chunkEmitter, position, 9)
+end
+
+-- A hot weapon lets off steam: a small puff.
+function MeltEffectsController.Vent(position: Vector3)
+	steamAt(position, 3, 1)
 end
 
 -- Something drops into the water.

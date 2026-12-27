@@ -13,6 +13,7 @@ local CrackController = {}
 local CONFIG = EffectsConfig.Cracks
 local LIFT = 0.07 -- studs above the ice
 local LIFT_TERRAIN = 0.2 -- terrain is drawn a little rougher than what a raycast finds
+local ROUGH_THIN, ROUGH_WIDE = 2, 5 -- studs
 local PROBE_UP, PROBE_DOWN = 2, 2.4 -- studs a bend looks up and down for the surface
 
 type Node = { Offset: Vector3, Place: Vector3?, Point: Attachment }
@@ -34,9 +35,20 @@ local function newPoint(): Attachment
 	return point
 end
 
+-- Thin things like lamps have a rough outline to bump into, wider than what you see: a crack on it would hang in the air.
+local function isRough(part: Instance): boolean
+	if not part:IsA("TriangleMeshPart") or part.CollisionFidelity == Enum.CollisionFidelity.Default or part.CollisionFidelity == Enum.CollisionFidelity.PreciseConvexDecomposition then
+		return false
+	end
+	local size = part.Size
+	local thin = math.min(size.X, size.Y, size.Z)
+	local long = math.max(size.X, size.Y, size.Z)
+	return thin < ROUGH_THIN and size.X + size.Y + size.Z - thin - long < ROUGH_WIDE -- not a flat wall
+end
+
 local function findPlace(crack: Crack, offset: Vector3): Vector3?
 	local result = workspace:Raycast(crack.Center + offset + crack.Normal * PROBE_UP, -crack.Normal * (PROBE_UP + PROBE_DOWN), rayParams)
-	return if result then result.Position + result.Normal * (if result.Instance == workspace.Terrain then LIFT_TERRAIN else LIFT) else nil
+	return if result and not isRough(result.Instance) then result.Position + result.Normal * (if result.Instance == workspace.Terrain then LIFT_TERRAIN else LIFT) else nil
 end
 
 local function addNode(crack: Crack, offset: Vector3): Node?
@@ -133,7 +145,7 @@ local function newCrack(center: Vector3, normal: Vector3, now: number): Crack
 				local fork = angle + random:NextNumber(0.6, 1.1) * (if random:NextNumber() < 0.5 then 1 else -1)
 				local branch = addNode(crack, offset + toward(fork, CONFIG.StepLength * random:NextNumber(0.6, 1.3)))
 				if branch and not isJump(crack, to, branch) then
-					addLine(crack, to, branch, finish, math.min(finish + 0.3, 1), CONFIG.Width * 0.5, 0.03)
+					addLine(crack, to, branch, finish, math.min(finish + 0.3, 1), CONFIG.Width * 0.5, CONFIG.Width * 0.15)
 				end
 			end
 			from = to
@@ -164,7 +176,7 @@ function CrackController.Hit(point: Vector3, eye: Vector3, whole: boolean?)
 		end
 	end
 	local result = workspace:Raycast(point - way.Unit * 3, way.Unit * 5, rayParams)
-	if not result or result.Instance:GetAttribute("Snow") then
+	if not result or result.Instance:GetAttribute("Snow") or isRough(result.Instance) then
 		return
 	end
 	if #cracks >= (if isLow() then CONFIG.MaxLow else CONFIG.Max) then

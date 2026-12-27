@@ -51,6 +51,18 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Medieval Market Stalls (stalls, barrels, crates) | Scripted_Kool | 16263631766 |
 | Old Well (the well) | farmfantasy | 15924684660 |
 | Standing Lantern (the lanterns) | Hexmixx | 7093345093 |
+| Flip lighter (the Lighter; recoloured, brass and gem added) | M1ngutu | 6430010829 |
+| Welding Torch (the Blowtorch; recoloured, tank and nozzle added) | MoIitor | 124074500268120 |
+| Engraved double axe (the Ember Axe; crystal blades and brass added) | jesperx | 114164136130143 |
+| Crystal shards (the axe's crystals, the sparks of its hits) | brono0089 | 14195426107 |
+| Meteor (the lava bomb, the small sun; inner ball replaced) | aurexhd | 9117111564 |
+| New flamethrower (the Flamethrower's gas bottles) | buyonegetonefree8 | 16946786560 |
+| Firework Rocket (the rocket) | Tnt_buckeye | 91820724109858 |
+| Hand Cannon - [ROBLOX GEAR] (the Firework Launcher) | PacificHaze | 1144663121 |
+| Drill modern (the Plasma Drill; glowing bit added) | LascoGamer | 12351059125 |
+| Plasma Gun (the Storm Coil; copper coils added) | Moderna6912 | 137114779060585 |
+| Hand Cannon (the Lava Cannon; glowing rings added) | ituzis | 12849814706 |
+| Magical Light Staff (the Sunfall Staff) | XxMewtwo12Xx | 1568586364 |
 | Our own pictures: the dusk sky of Zone 2, the violet flame, the lightning glow, the ice of the castle and the village | us | 98469034204154 and others, in `ZoneLookConfig`, `EffectsConfig` and the materials `PalaceIce`, `PalaceCore`, `CrackedIce` |
 | All sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
 

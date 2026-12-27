@@ -62,9 +62,9 @@ local function startSnowfall()
 	box.CanQuery = false
 	box.CanTouch = false
 	local flakes = Instance.new("ParticleEmitter")
-	flakes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	flakes.Texture = "rbxasset://textures/particles/smoke_main.dds" -- soft dots, not stars
 	flakes.Color = ColorSequence.new(Color3.fromRGB(240, 248, 255))
-	flakes.LightEmission = 0.35
+	flakes.LightEmission = 0
 	flakes.LightInfluence = 0.4
 	flakes.Shape = Enum.ParticleEmitterShape.Box
 	flakes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
@@ -105,7 +105,7 @@ function SnowController.Start()
 		emitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 225, 255))
 		emitter.LightEmission = 1
 		emitter.LightInfluence = 0
-		emitter.Brightness = 2.5
+		emitter.Brightness = 1.4
 		emitter.Speed = NumberRange.new(0)
 		emitter.Lifetime = NumberRange.new(0.5, 1.1)
 		emitter.Rotation = NumberRange.new(0, 90)
@@ -134,7 +134,7 @@ function SnowController.Start()
 		veils = math.min(veils + dt * MeltConfig.VeilsPerSecond, POOL)
 		while glints >= 1 do
 			glints -= 1
-			local spot = findSnow(4, 45)
+			local spot = findSnow(18, 50) -- not close by: there they look like sparkles that come out of the tool
 			if spot then
 				local point, emitter = nextGlint()
 				point.WorldPosition = spot + Vector3.new(0, 0.12, 0)

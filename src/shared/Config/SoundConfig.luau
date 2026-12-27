@@ -84,12 +84,27 @@ SoundConfig.Sfx = {
 	FireLight = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.3, PitchMin = 0.55, PitchMax = 0.7, MinInterval = 0.2, Range = 70 }, -- an old torch flares up
 
 	-- Tools
+	AxeSwing = { Clips = { { Id = 9114446277, From = 0.15, To = 0.7 } }, Volume = 0.4, PitchMin = 1.25, PitchMax = 1.45, MinInterval = 0.15, Range = 60 }, -- a fiery swish
+	AxeHit = { Clips = { { Id = 9113216700, To = 1.1 }, { Id = 9125366799, To = 1.1 } }, Volume = 0.65, PitchMin = 1.05, PitchMax = 1.25, MinInterval = 0.1, Range = 110 },
+	AxeCatch = { Clips = { { Id = 9120388507, To = 0.5 }, { Id = 9120388733, To = 0.5 } }, Volume = 0.3, PitchMin = 1.2, PitchMax = 1.4, MinInterval = 0.2, Range = 40 }, -- back in the hand
 	LavaShot = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.9, PitchMin = 0.8, PitchMax = 0.95, MinInterval = 0.1, Range = 80 },
 	PlasmaBolt = { Clips = { { Id = 9117405979 }, { Id = 9117406165 } }, Volume = 0.7, PitchMin = 0.8, PitchMax = 1, MinInterval = 0.1, Range = 90 },
 	Blast = { -- lava and thermite
 		Clips = { { Id = 9117985933, From = 0.15, To = 1.4 }, { Id = 9117986652, From = 0.15 } },
 		Volume = 0.8, PitchMin = 0.7, PitchMax = 0.9, MinInterval = 0.15, Range = 160,
 	},
+
+	Vent = { Clips = { { Id = 9120610532, From = 0.15, To = 2.4 } }, Volume = 0.45, PitchMin = 1.7, PitchMax = 1.9, MinInterval = 0.5, Range = 60 }, -- too hot: steam comes out
+	CometLaunch = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.5, PitchMin = 0.95, PitchMax = 1.1, MinInterval = 0.1, Range = 80 },
+	OrbCharged = { Clips = { { Id = 9114446277, From = 0.15, To = 1.2 } }, Volume = 0.55, PitchMin = 1.45, PitchMax = 1.55, MinInterval = 0.3, Range = 80 },
+	CometBurst = { Clips = { { Id = 9113216700, To = 1.4 }, { Id = 9125366799, To = 1.4 } }, Volume = 0.8, PitchMin = 0.75, PitchMax = 0.9, MinInterval = 0.1, Range = 140 },
+	RocketLaunch = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.7, PitchMin = 1.45, PitchMax = 1.65, MinInterval = 0.1, Range = 90 },
+	RocketBurst = { Clips = { { Id = 9117985933, From = 0.15, To = 1.4 }, { Id = 9117986652, From = 0.15 } }, Volume = 0.6, PitchMin = 1.25, PitchMax = 1.4, MinInterval = 0.1, Range = 160 },
+	SparkPop = { Clips = { { Id = 9117985933, From = 0.15, To = 0.9 } }, Volume = 0.32, PitchMin = 1.6, PitchMax = 2, MinInterval = 0.04, Range = 130, Voices = 4 },
+	SparkCrackle = { Clips = { { Id = 9116275998, To = 0.6 } }, Volume = 0.25, PitchMin = 1.3, PitchMax = 1.7, MinInterval = 0.05, Range = 110, Voices = 3 },
+	Zap = { Clips = { { Id = 9116275998 } }, Volume = 0.6, PitchMin = 0.9, PitchMax = 1.05, MinInterval = 0.1, Range = 130 },
+	ZapJump = { Clips = { { Id = 9116275998, To = 0.7 } }, Volume = 0.3, PitchMin = 1.15, PitchMax = 1.4, MinInterval = 0.04, Range = 110, Voices = 4 },
+	SunCall = { Clips = { { Id = 9114446277, From = 0.15 } }, Volume = 0.6, PitchMin = 0.5, PitchMax = 0.55, MinInterval = 0.3, Range = 160 },
 
 	-- Rewards and messages
 	Pickup = { Clips = { { Id = 9126073001 } }, Volume = 0.8, PitchMin = 0.95, PitchMax = 1.3, MinInterval = 0.09, Voices = 4 }, -- shards reach your backpack
@@ -100,13 +115,12 @@ SoundConfig.Sfx = {
 	EventStart = { Clips = { { Id = 9119077201 } }, Volume = 0.35, PitchMin = 0.9, PitchMax = 0.9, MinInterval = 1 }, -- a ship's horn
 } :: { [string]: Sfx }
 
--- What a tool sounds like while it is on, by tool id. The part From..To repeats. The Lava Cannon only has shots.
+-- What a tool sounds like while it is on, by tool id. The part From..To repeats. Weapons that fire something only have shots.
 SoundConfig.ToolLoops = {
 	Lighter = { Id = 9120192582, From = 1.8, To = 6, Volume = 2, Pitch = 1.1 },
 	Blowtorch = { Id = 9114199884, From = 2.7, To = 5.7, Volume = 1.8, Pitch = 1 },
 	Flamethrower = { Id = 9125934760, From = 1, To = 4.4, Volume = 1.8, Pitch = 1 },
-	SolarLens = { Id = 9114245635, From = 0.4, To = 7, Volume = 0.35, Pitch = 1.8 },
-	PlasmaDrill = { Id = 9116950996, From = 0.6, To = 6.8, Volume = 0.8, Pitch = 1.3 },
+	SolarLens = { Id = 9114245635, From = 0.4, To = 7, Volume = 0.3, Pitch = 1.3 }, -- while its comet is out
 } :: { [string]: Loop }
 
 SoundConfig.LoopFade = 12 -- how fast a tool's sound comes and goes (higher = quicker)

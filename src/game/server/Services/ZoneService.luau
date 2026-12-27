@@ -29,6 +29,8 @@ local Remotes = require(script.Parent.Parent.Remotes)
 
 local ZoneService = {}
 
+local wornRemote: RemoteEvent?, brokeRemote: RemoteEvent? = nil, nil
+
 local partySize = 1 -- set from the party's size once the lobby sends parties (milestone 4)
 local zonesFolder: Folder
 local templatesFolder: Folder
@@ -413,6 +415,23 @@ local function watchLooks()
 	end
 end
 
+-- Tells the clients now what a hit just did, instead of with the next round (projectiles: it has to show as they touch it).
+function ZoneService.ShowNow(zoneId: number)
+	local field = fields[zoneId]
+	if not field or undrawn[zoneId] or not wornRemote or not brokeRemote then
+		return
+	end
+	for _, message in field:TakeWorn(zoneId) do
+		wornRemote:FireAllClients(message)
+	end
+	if field.Config.Clear then
+		field:Flush() -- see-through ice is drawn from the server's blocks
+	end
+	for _, message in field:TakeBreaks(zoneId) do
+		brokeRemote:FireAllClients(message)
+	end
+end
+
 function ZoneService.Start()
 	zonesFolder = getOrCreateFolder(workspace, "Zones")
 	templatesFolder = getOrCreateFolder(ServerStorage, "ZoneTemplates")
@@ -453,6 +472,7 @@ function ZoneService.Start()
 	task.spawn(watchLooks)
 	local broke = Remotes.Event("IceBroke")
 	local worn = Remotes.Event("IceWorn")
+	brokeRemote, wornRemote = broke, worn
 	task.spawn(function()
 		local drawAt = 0
 		while true do
