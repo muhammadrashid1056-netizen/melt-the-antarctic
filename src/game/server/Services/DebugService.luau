@@ -27,6 +27,7 @@ local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local GrenadeService = require(script.Parent.GrenadeService)
@@ -98,6 +99,20 @@ handlers.AlmostMelt = function(player, _arg)
 	local field = ZoneService.GetField(zoneId)
 	if field then
 		-- An ice structure keeps a slice at one end, a little more than the finale starts at.
+		local rise = field.Config.Rise
+		if rise then
+			-- The castle goes last: first the village, then from its near side.
+			local upTo = rise.FromX
+			while upTo < field.High.X and field:GetMelted() < FinaleConfig.StartAt - 0.04 do
+				field:RemoveShare(Vector3.new(upTo, field.Low.Y, (field.Low.Z + field.High.Z) / 2), 460, function(spot: Vector3): boolean
+					return spot.X < upTo
+				end)
+				upTo += 4
+			end
+			ZoneService.PublishField(zoneId)
+			teleportTo(player, (ZoneConfig.Get(zoneId).OpenAt or ZoneConfig.Get(zoneId).Origin) + Vector3.new(0, 6, 0))
+			return `{math.floor(field:GetMelted() * 100)}% destroyed: the finale starts at {math.floor(FinaleConfig.StartAt * 100)}%`
+		end
 		local keep = field.High.X
 		local target = FinaleConfig.StartAt - 0.04
 		while keep > field.Low.X and field:GetMelted() < target do
@@ -142,7 +157,7 @@ handlers.CutBase = function(player, arg)
 	end
 	local low, high = field.Low, field.High
 	field:RemoveShare(Vector3.new((low.X + high.X) / 2, low.Y, (low.Z + high.Z) / 2), 460, function(spot: Vector3): boolean
-		if spot.Y > low.Y + 20 or (arg == "Front" and spot.Z > (low.Z + high.Z) / 2) then
+		if spot.Y > MeltConfig.GetFloor(field.Config, spot) + 20 or (arg == "Front" and spot.Z > (low.Z + high.Z) / 2) then
 			return false
 		end
 		return arg ~= "Stumps" or spot.X % 60 > 12 or spot.Z % 60 > 12

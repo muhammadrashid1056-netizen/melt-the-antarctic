@@ -258,7 +258,7 @@ function ZoneService.KeepOpen(zoneId: number, position: Vector3): Vector3
 end
 
 -- World Y of the ground at a spot. In a basin, the ice or the floor there; under a structure, the foot of it; next to one,
--- the snow there (the castle stands on a hill with a trench around it).
+-- the snow there (the castle stands on a hill with a trench around it, the village before it on low ground).
 function ZoneService.GetGroundHeight(zoneId: number, position: Vector3): number
 	local field = fields[zoneId]
 	local base = ZoneConfig.Get(zoneId).Origin.Y
@@ -266,7 +266,12 @@ function ZoneService.GetGroundHeight(zoneId: number, position: Vector3): number
 		return base
 	elseif field.Config.Basin then
 		return field:GetHeight(position)
-	elseif position.X > field.Low.X and position.X < field.High.X and position.Z > field.Low.Z and position.Z < field.High.Z and (not field.Config.OnLand or field:HasIce(position)) then
+	elseif field.Config.OnLand then
+		local ground = field:GetGround(position)
+		if ground then
+			return ground
+		end
+	elseif position.X > field.Low.X and position.X < field.High.X and position.Z > field.Low.Z and position.Z < field.High.Z then
 		return field.Low.Y
 	end
 	local from = Vector3.new(position.X, math.max(base, field.Low.Y) + 5, position.Z)
@@ -447,18 +452,29 @@ function ZoneService.Start()
 
 	task.spawn(watchLooks)
 	local broke = Remotes.Event("IceBroke")
+	local worn = Remotes.Event("IceWorn")
 	task.spawn(function()
+		local drawAt = 0
 		while true do
+			local draw = os.clock() >= drawAt
+			if draw then
+				drawAt = os.clock() + 1 / MeltConfig.DrawsPerSecond - 0.01
+			end
 			for zoneId, field in fields do
 				if undrawn[zoneId] then
 					continue
 				end
-				field:Flush()
+				for _, message in field:TakeWorn(zoneId) do
+					worn:FireAllClients(message)
+				end
+				if draw then
+					field:Flush()
+				end
 				for _, message in field:TakeBreaks(zoneId) do
 					broke:FireAllClients(message)
 				end
 			end
-			task.wait(1 / MeltConfig.UpdatesPerSecond)
+			task.wait(1 / MeltConfig.SendsPerSecond)
 		end
 	end)
 end

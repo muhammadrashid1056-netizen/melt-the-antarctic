@@ -43,7 +43,7 @@ ZoneConfig.SnowHpFactor = 0.1
 ZoneConfig.SnowShardFactor = 0.25
 
 -- Studs high: everything above ground is over this, also the floor of the dug-out lake.
-ZoneConfig.SurfaceAbove = -60
+ZoneConfig.SurfaceAbove = -68
 
 -- Open zones: events keep this far (studs) inside the open ground, so what they put around "the field" still fits.
 ZoneConfig.OpenMargin = 12
@@ -78,10 +78,10 @@ ZoneConfig.Zones = {
 		GridSize = Vector2.new(30, 25),
 		BlockSize = 6,
 		BlockGap = 0.2,
-		Origin = Vector3.new(80, 0, 292), -- the near side of the bridge to the castle
-		Open = Vector2.new(88, 64), -- the clearing between the camps: events happen here
-		OpenAt = Vector3.new(0, 0, 292),
-		Reach = 250,
+		Origin = Vector3.new(0, 0, 332), -- on the path, before the village square
+		Open = Vector2.new(64, 60), -- the village square: events happen here
+		OpenAt = Vector3.new(0, 0, 374),
+		Reach = 330,
 		IceColor = Color3.fromRGB(150, 205, 215),
 		IceReflectance = 0.12,
 		ResetDelay = 10,

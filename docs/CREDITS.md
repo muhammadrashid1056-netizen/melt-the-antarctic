@@ -43,13 +43,15 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Snow Pack (frost on the glacier and canyon) | AwesomeDevelopers | 15391752766 |
 | Mammoth NPC (Rideable) (frozen giant, Zone 1) | Godzilla333010 | 100563032260126 |
 | "Realistic Animated Bear 3D Model" (https://skfb.ly/pwvXN), the frozen bear of Zone 1 with its animations. Licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/). Changed: fur recolored white, mesh and animations converted for Roblox | WildMesh 3D (Sketchfab) | our uploads: mesh 133554560397443, color 135699055028838, normal 128348313958572 |
-| trebuchet (trebuchets of the siege camp, Zone 2) | uptightJimmy568 | 841209138 |
-| tent (canvas tents of the siege camp) | AmericanMarshal | 5177110327 |
-| Medieval Asset Pack (command tent, banners, torches, carts, crates) | Kenbooks56 | 16444929189 |
-| Spike Barricade (barricades along the trench) | Kaneke | 3045545633 |
-| Tower (watchtowers) | HelloVonFaust | 11841922819 |
-| Campfire site (campfires) | flensosten | 123752821482741 |
-| Our own pictures: the dusk sky of Zone 2, the violet flame, the lightning glow | us | 80053640249313 and others, in `ZoneLookConfig` and `EffectsConfig` |
+| Medieval houses (four village houses, Zone 2) | kaiMasonTeam14 | 14409387771 |
+| medieval house (a village house) | Abzec | 5677689527 |
+| Medieval house 1 (By Matt) (a village house on posts) | AbsorbedTitomatt | 18753631337 |
+| Medieval House (the village hall) | VicyX | 1819167267 |
+| frozen windmill (the windmill) | hambur3rplays2 | 13367063109 |
+| Medieval Market Stalls (stalls, barrels, crates) | Scripted_Kool | 16263631766 |
+| Old Well (the well) | farmfantasy | 15924684660 |
+| Standing Lantern (the lanterns) | Hexmixx | 7093345093 |
+| Our own pictures: the dusk sky of Zone 2, the violet flame, the lightning glow, the ice of the castle and the village | us | 98469034204154 and others, in `ZoneLookConfig`, `EffectsConfig` and the materials `PalaceIce`, `PalaceCore`, `CrackedIce` |
 | All sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

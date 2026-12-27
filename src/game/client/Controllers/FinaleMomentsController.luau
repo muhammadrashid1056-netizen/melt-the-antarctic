@@ -48,16 +48,17 @@ local function rumble(zoneId: number, moment: FinaleConfig.Moment)
 	CameraController.Shake(0.5 + moment.Percent / 100, 1.4)
 	SoundController.Play("Rumble")
 	local field = MeltConfig.Fields[zoneId]
-	local wide = field.CellsX * MeltConfig.Cell
+	local lowX = if field.Rise then field.Rise.FromX else field.Corner.X -- the castle, not the village before it
+	local wide = field.Corner.X + field.CellsX * MeltConfig.Cell - lowX
 	local top = field.Corner.Y + field.CellsY * MeltConfig.Cell
 	for _ = 1, if isLow() then 3 else FinaleConfig.MomentShards do
 		-- From wherever the ice is highest at this spot, on the side that faces the beach.
-		local x = field.Corner.X + random:NextNumber(0.08, 0.92) * wide
+		local x = lowX + random:NextNumber(0.08, 0.92) * wide
 		local z = field.Corner.Z + random:NextNumber(0.1, 0.6) * field.CellsZ * MeltConfig.Cell
 		-- In a cave, start under the roof.
 		local from = if field.Basin and field.Basin.Cave then field.Corner.Y + (top - field.Corner.Y) * random:NextNumber(0.3, 0.75) else top + 10
 		local hit = workspace:Raycast(Vector3.new(x, from, z), Vector3.new(0, field.Corner.Y - top - 6, 0), terrainOnly)
-		if hit and hit.Position.Y > field.Corner.Y + 6 then
+		if hit and hit.Position.Y > MeltConfig.GetFloor(field, hit.Position) + 6 then
 			IceBreakController.Shatter(hit.Position + Vector3.new(0, 1, 0), 3)
 			MeltEffectsController.Crack(hit.Position)
 		end

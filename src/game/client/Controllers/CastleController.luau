@@ -1,5 +1,5 @@
 --!strict
--- CastleController: the ice palace of Zone 2 on this client, and the falling peaks of Zone 5. The server owns the pieces (CastleShell, MountainShell) and says when one
+-- CastleController: the ice palace of Zone 2 and the village before it on this client, and the falling peaks of Zone 5. The server owns the pieces (CastleShell, MountainShell) and says when one
 -- breaks (remote ShellBroke); here a copy of it cracks apart, or falls down whole and shatters on the ground. Also the
 -- glowing heart in the hall, which stands until the finale, and the lights in the belfries.
 -- Low Performance: fewer pieces and shards, no lights, no shadows. In Zone 5 also no reflection of the ice mountain, no frost
@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 local MountainConfig = require(ReplicatedStorage.Shared.Config.MountainConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local VillageConfig = require(ReplicatedStorage.Shared.Config.VillageConfig)
 local CameraController = require(script.Parent.CameraController)
 local IceBreakController = require(script.Parent.IceBreakController)
 local IceShardModel = require(script.Parent.IceShardModel)
@@ -26,6 +27,7 @@ local EFFECT_RANGE = 260 -- studs from the camera
 local MAX_FALLING = 40 -- parts at once
 local MAX_FALLING_LOW = 6
 local SHAKE_RANGE = 90
+local MAX_BURSTS = 5 -- parts of one piece that burst into shards: a wall of a house has many
 local HEAVY = 14 -- studs tall: pieces from this size on break loose and land with a deep crash
 
 type Falling = { Parts: { BasePart }, Speed: number, Axis: Vector3, Spin: number, Height: number, Ground: number, Push: Vector3 }
@@ -34,7 +36,6 @@ local player = Players.LocalPlayer
 local random = Random.new()
 local field = MeltConfig.Fields[CastleConfig.ZoneId]
 local corner = field.Corner
-local middle = corner + Vector3.new(field.CellsX, 0, field.CellsZ) * MeltConfig.Cell / 2
 local heartSpot = corner + CastleConfig.Place * CastleConfig.Heart
 
 local folder: Folder
@@ -64,7 +65,6 @@ end
 
 -- The peaks of the mountain send where the ground is and its middle; the palace stands at its field's corner.
 local function onBroke(parts: { BasePart }, fell: boolean, groundY: number?, center: Vector3?)
-	local ground = groundY or corner.Y
 	local range = if center then MountainConfig.EffectRange else EFFECT_RANGE
 	local camera = workspace.CurrentCamera.CFrame.Position
 	local low = isLow()
@@ -82,11 +82,15 @@ local function onBroke(parts: { BasePart }, fell: boolean, groundY: number?, cen
 		return
 	end
 	local place = main.ExtentsCFrame.Position -- not Position: a cut piece keeps that of its whole peak
+	local ground = groundY or MeltConfig.GetFloor(field, place)
 	MeltEffectsController.Crack(place)
 	-- A piece on the ground that was cut through bursts where it stands. Everything higher up comes down.
 	if not fell and foot < ground + 12 or #falling >= (if low then MAX_FALLING_LOW else MAX_FALLING) then
 		SoundController.Play("Shatter", place)
-		for _, part in copies do
+		for number, part in copies do
+			if number > MAX_BURSTS then
+				break
+			end
 			shatter(part, if low then 1 else 3, if low then 1 else 4)
 		end
 		return
@@ -100,7 +104,7 @@ local function onBroke(parts: { BasePart }, fell: boolean, groundY: number?, cen
 	for _, part in copies do
 		local copy = part:Clone()
 		copy:ClearAllChildren()
-		copy.Transparency = 0
+		copy.Transparency = 0 -- whatever arrives first: the server hides the piece at the same moment
 		copy.CanCollide = false
 		copy.CanQuery = false
 		copy.CastShadow = false
@@ -113,6 +117,17 @@ local function onBroke(parts: { BasePart }, fell: boolean, groundY: number?, cen
 	else
 		SoundController.Play("BlockBreak", place)
 	end
+end
+
+-- A tool opened a hole in a wall, or made it bigger.
+local function onOpened(position: Vector3, size: number)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	if (position - eye).Magnitude > EFFECT_RANGE then
+		return
+	end
+	IceBreakController.Open(position, size, eye, MeltConfig.GetFloor(field, position))
+	MeltEffectsController.Crack(position)
+	SoundController.Play("BlockBreak", position)
 end
 
 local function step(dt: number)
@@ -195,6 +210,34 @@ local function burstHeart()
 	model:Destroy()
 end
 
+-- The crystals of the village glow and sparkle while you are near.
+local function setCrystal(part: BasePart, low: boolean)
+	local look = VillageConfig.Crystal
+	local wanted = not low and part.Transparency < 1 and (part.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < look.ShowRange
+	local light = part:FindFirstChildOfClass("PointLight")
+	if wanted == (light ~= nil) then
+		return
+	elseif light then
+		part:ClearAllChildren()
+		return
+	end
+	addLight(part, look.LightRange, look.Brightness)
+	local glow = part:FindFirstChildOfClass("PointLight") :: PointLight
+	glow.Color = part.Color
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkles.Color = ColorSequence.new(part.Color:Lerp(Color3.new(1, 1, 1), 0.4))
+	sparkles.LightEmission = 1
+	sparkles.LightInfluence = 0
+	sparkles.Rate = look.Sparkles
+	sparkles.Lifetime = NumberRange.new(2, 4)
+	sparkles.Speed = NumberRange.new(0.6, 1.6)
+	sparkles.SpreadAngle = Vector2.new(180, 180)
+	sparkles.Acceleration = Vector3.new(0, 0.5, 0)
+	sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.32), NumberSequenceKeypoint.new(1, 0) })
+	sparkles.Parent = part
+end
+
 -- Lights in the belfries that still stand, and shadows, unless this device needs the speed.
 local function setQuality(castle: Instance, low: boolean)
 	for _, part in castle:GetChildren() do
@@ -209,7 +252,9 @@ local function setQuality(castle: Instance, low: boolean)
 			elseif light and not wanted then
 				light:Destroy()
 			end
-		elseif part.Name ~= "Tracery" and part.Name ~= "Frame" then
+		elseif part.Name == "Crystal" then
+			setCrystal(part, low)
+		elseif part.Name ~= "Tracery" and part.Name ~= "Frame" and (part.Name == "Spire" or not VillageConfig.Details[part.Name]) then
 			part.CastShadow = not low
 		end
 	end
@@ -224,7 +269,7 @@ local function watch(zoneFolder: Instance)
 	end)
 	while true do
 		task.wait(CHECK_EVERY)
-		local near = (workspace.CurrentCamera.CFrame.Position - middle).Magnitude < CastleConfig.ShowRange
+		local near = (workspace.CurrentCamera.CFrame.Position - heartSpot).Magnitude < CastleConfig.ShowRange
 		local whole = near and zoneFolder:GetAttribute("FinaleAt") == nil and zoneFolder:GetAttribute("Thawed") ~= true
 		if whole and not heart then
 			addHeart()
@@ -235,6 +280,10 @@ local function watch(zoneFolder: Instance)
 		local castle = zoneFolder:FindFirstChild("Castle")
 		if near and castle then
 			setQuality(castle, isLow())
+		end
+		local village = zoneFolder:FindFirstChild("Village")
+		if near and village then
+			setQuality(village, isLow())
 		end
 	end
 end
@@ -284,6 +333,8 @@ function CastleController.Start()
 	folder.Parent = workspace
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShellBroke") :: RemoteEvent
 	remote.OnClientEvent:Connect(onBroke)
+	local opened = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShellOpened") :: UnreliableRemoteEvent
+	opened.OnClientEvent:Connect(onOpened)
 	task.spawn(watchGlacier)
 	task.spawn(function()
 		watch(workspace:WaitForChild("Zones"):WaitForChild(`Zone{CastleConfig.ZoneId}`))

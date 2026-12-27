@@ -40,6 +40,7 @@ local FinaleService = {}
 type State = {
 	LastHp: number, -- at the last scan
 	Patches: { { number } },
+	Small: { [number]: number }, -- columns of things that were small from the start: how many their patch had
 	Draining: { [number]: number }, -- leftover columns and how much of each has gone (0 to 1)
 	LastPlayer: Player?,
 	LastPosition: Vector3?,
@@ -58,7 +59,7 @@ local resultRemote: RemoteEvent
 local random = Random.new()
 
 local function newState(): State
-	return { LastHp = -1, Patches = {}, Draining = {}, Broken = {} }
+	return { LastHp = -1, Patches = {}, Small = {}, Draining = {}, Broken = {} }
 end
 
 local function showSteam(points: { Vector3 })
@@ -117,6 +118,17 @@ local function scan(field: MeltField.MeltField, state: State)
 	end
 	state.LastHp = field.HpLeft
 	state.Patches = field:GetPatches()
+	if field.Config.OnLand and field.HpLeft >= field.HpTotal then
+		-- Lanterns, stalls and the windmill are small from the start: that alone does not make them leftovers.
+		table.clear(state.Small)
+		for _, patch in state.Patches do
+			if #patch < FinaleConfig.LeftoverColumns * 2 then
+				for _, index in patch do
+					state.Small[index] = #patch
+				end
+			end
+		end
+	end
 	if field.HpLeft >= field.HpTotal then
 		table.clear(state.Draining)
 		table.clear(state.Broken)
@@ -124,7 +136,8 @@ local function scan(field: MeltField.MeltField, state: State)
 		return
 	end
 	for _, patch in state.Patches do
-		if #patch <= FinaleConfig.LeftoverColumns then
+		local first = state.Small[patch[1]]
+		if #patch <= (if first then first / 2 else FinaleConfig.LeftoverColumns) then
 			for _, index in patch do
 				state.Draining[index] = state.Draining[index] or 0
 			end

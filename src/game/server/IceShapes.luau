@@ -11,8 +11,10 @@ local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local VillageConfig = require(ReplicatedStorage.Shared.Config.VillageConfig)
 local CastleLayout = require(script.Parent.CastleLayout)
 local MountainHeights = require(script.Parent.MountainHeights)
+local VillageLayout = require(script.Parent.VillageLayout)
 
 export type Shape = {
 	IsSolid: (Vector3) -> boolean,
@@ -68,7 +70,8 @@ IceShapes.Beasts = {
 } :: Shape
 
 -- Zone 2: the ice palace (CastleConfig) on a slab of ice. Walls and hall are real ice behind their models. The towers are
--- too slender for terrain: their ice is hidden, only the models show (CastleShell).
+-- too slender for terrain: their ice is hidden, only the models show (CastleShell). The village before it (VillageLayout) is in
+-- the same field, on lower ground: its ice counts for the zone too.
 
 -- How far a spot is from the middle of an eight-sided tower, measured to its flat sides.
 local function eightSided(x: number, z: number): number
@@ -145,24 +148,41 @@ local function onPlan(at: Vector3): Vector3
 	return CastleConfig.Place:PointToObjectSpace(at)
 end
 
+local castleCorner = MeltConfig.Fields[CastleConfig.ZoneId].Corner
+local villageTo = VillageConfig.ToX - castleCorner.X
+
 IceShapes.Castle = {
 	IsSolid = function(at: Vector3): boolean
-		return inCastle(onPlan(at))
+		if at.X < villageTo then
+			return VillageLayout.IsSolid(at + castleCorner)
+		end
+		local spot = onPlan(at)
+		return spot.Y >= 0 and inCastle(spot)
 	end,
 	IsHidden = function(at: Vector3): boolean
+		if at.X < villageTo then
+			return VillageLayout.IsHidden(at + castleCorner)
+		end
 		local spot = onPlan(at)
 		return not isPlain(spot) and inTower(spot, 3)
 	end,
 	GetTop = function(x: number, z: number): number
+		if x < villageTo then
+			return if VillageLayout.HasColumn(x + castleCorner.X, z + castleCorner.Z) then 60 else 0
+		end
 		local terrace = CastleConfig.Terrace
 		local spot = onPlan(Vector3.new(x, 0, z))
 		local off = math.max(math.abs(spot.X - CastleConfig.Middle) - terrace.Side, terrace.Front - spot.Z, spot.Z - terrace.Back)
 		return if off > 6 then 0 else math.huge -- everything stands on the terrace
 	end,
 	GetBand = function(at: Vector3): number
-		return at.Y / 66 + math.noise(at.X / 24, at.Y / 12, at.Z / 24) * 0.15
+		local up = if at.X < villageTo then at.Y / 66 + 0.35 else onPlan(at).Y / 66
+		return up + math.noise(at.X / 24, at.Y / 12, at.Z / 24) * 0.15
 	end,
 	GetToughness = function(spot: Vector3): number
+		if spot.X < villageTo then
+			return VillageConfig.Tough
+		end
 		local at = onPlan(spot)
 		if at.Y < CastleConfig.Terrace.Height and not inCastle(at + Vector3.new(0, 6, 0)) then
 			return CastleConfig.FloorFactor
@@ -181,7 +201,7 @@ IceShapes.Castle = {
 -- Zone 3: a frozen lake in a hollow. An oval with bays and headlands, broken up by pressure ridges. Heights are fills: the
 -- terrain's surface shows LAKE_LIFT studs higher.
 local LAKE_LIFT = 2
-local LAKE_SHORE = 32 - LAKE_LIFT -- the ground around it, at y = 0 in the world
+local LAKE_SHORE = 64 - LAKE_LIFT -- the ground around it, at y = 0 in the world
 local LAKE_MIDDLE = Vector3.new(216, 0, 144)
 local LAKE_HALF = Vector3.new(196, 0, 125)
 
@@ -195,7 +215,7 @@ end
 
 local function lakeFloor(x: number, z: number): number
 	local reach = lakeReach(x, z)
-	local up = math.clamp((reach - 0.6) / 0.41, 0, 1)
+	local up = math.clamp((reach - 0.48) / 0.53, 0, 1)
 	local deep = 0.5 + math.noise(x / 23, z / 23, 1.7) * 1.3
 	return math.max(deep, 0) + (LAKE_SHORE - math.max(deep, 0)) * up * up * (3 - 2 * up)
 end
@@ -229,7 +249,7 @@ IceShapes.Lake = {
 			end
 			return if frost > -0.1 then 0.3 else 0.1
 		end
-		return math.clamp(0.76 - under / 30 * 0.72 + math.noise(at.X / 13, at.Y / 7, at.Z / 13) * 0.3, 0, 0.79)
+		return math.clamp(0.76 - under / 62 * 0.72 + math.noise(at.X / 13, at.Y / 7, at.Z / 13) * 0.3, 0, 0.79)
 	end,
 	GetToughness = function(at: Vector3): number
 		return if at.Y < 4 then 0.6 else 1 -- the last layer goes faster

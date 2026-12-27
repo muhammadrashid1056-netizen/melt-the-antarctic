@@ -3,7 +3,7 @@ Buys the Solar Lens first (8,000), then whatever upgrade or tool level is cheape
 Pets, quests, finds and events come on top. Not a timed play. Run: python docs/balance/castle.py"""
 FINISH, FINALE_S, TRIP = .90, 7, 9
 
-def play(hp=55000, shards=2300, value=36, uptime=.6, power=5, yld=4, bag=6, torch=5, collapse=.15, start=300):
+def play(hp=62000, shards=2590, value=36, uptime=.6, power=5, yld=4, bag=6, torch=5, collapse=.15, start=300):
     lv = dict(power=power, yld=yld, bag=bag, tool=torch); tool = "torch"
     base = {"torch": 2 * 9 * .42, "lens": 7.5 * 8 * .65 * 1.6}; price = {"torch": 130, "lens": 8000}  # 1.6: mostly hot
     t = gone = held = earned = 0.; coins = start; log = {}
@@ -26,7 +26,7 @@ def play(hp=55000, shards=2300, value=36, uptime=.6, power=5, yld=4, bag=6, torc
     return (t + FINALE_S) / 60, {k: round(v / 60, 1) for k, v in log.items()}, round(earned), lv
 
 if __name__ == "__main__":
-    for hp in (40000, 55000, 70000):
+    for hp in (48000, 62000, 76000):
         for name, up in (("steady", .6), ("slow", .42)):
             c, log, earned, lv = play(hp=hp, uptime=up)
             print(f"{hp:6d} HP {name:6s} clear {c:4.1f} min  {log}  earned {earned}  {lv}")

@@ -153,7 +153,7 @@ function StormController.Start()
 	task.spawn(function()
 		while true do
 			task.wait(rng:NextNumber(config.WaitMin, config.WaitMax))
-			if player:GetAttribute("LookZone") == config.Zone and workspace.CurrentCamera.CFrame.Position.Y > config.AboveY and not skyIsTaken() then
+			if player:GetAttribute("LookZone") == config.Zone and EffectsConfig.IsOverLake(workspace.CurrentCamera.CFrame.Position) and not skyIsTaken() then
 				strike(flash)
 			end
 		end

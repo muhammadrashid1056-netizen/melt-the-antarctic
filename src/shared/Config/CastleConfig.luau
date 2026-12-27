@@ -20,9 +20,10 @@ local CastleConfig = {}
 CastleConfig.ZoneId = 2
 CastleConfig.Middle = 100
 
--- From the plan to studs from the field's low corner. The castle stands in the far left corner of the zone, turned 54 degrees:
--- its bridge points straight at the gate from Zone 1, at (0, 234). Turning it more needs a bigger field, and new ground (the hill and trench are saved with the place).
-CastleConfig.Place = CFrame.new(100, 0, 100) * CFrame.Angles(0, math.atan2(180, 130), 0) * CFrame.new(-CastleConfig.Middle, 0, -64)
+-- From the plan to studs from the field's low corner. The castle stands on its hill (16 studs up) on the left side of the
+-- zone, turned a quarter: its gate and bridge face the village (VillageConfig). Its middle is at (224, 376) in the world; the
+-- hill, trench and bridge are terrain, saved with the place.
+CastleConfig.Place = CFrame.new(368, 16, 136) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(-CastleConfig.Middle, 0, -64)
 
 -- The plan below is drawn for a castle 168 studs wide. Grow makes it wider (X: sides) and taller (Y: heights); the depth stays.
 CastleConfig.Grow = Vector2.new(1.19, 1.2)
@@ -97,17 +98,24 @@ CastleConfig.Tough = { { Height = 28, Factor = 3.5 }, { Height = 48, Factor = 1.
 CastleConfig.FloorFactor = 0.4
 CastleConfig.TowerFoot = { Height = 24, Factor = 1.8 } -- on top of Tough: a tower comes down whole once its foot is cut
 
--- A piece breaks off once this share of its ice is gone. A wall bay goes in two steps: first its window, then its pillars.
-CastleConfig.TowerBreak = 0.5
-CastleConfig.WindowBreak = 0.12
-CastleConfig.WallBreak = 0.35
+-- Tools bore holes through the walls and towers (ShellCutter); what is around them stands. The crumbs that are left of a piece
+-- break once this share of its ice is gone. Windows are too fine to cut: they break sooner, or when a hole gets to them.
+CastleConfig.TowerBreak = 0.9
+CastleConfig.WindowBreak = 0.3
+CastleConfig.WallBreak = 0.92
+CastleConfig.HoleSize = { Wall = 9, Tower = 6.5 } -- studs: the hole that one cell of ice leaves in the model around it
+CastleConfig.WallCarries = 0.4 -- a bored wall carries what is above it while this share of it stands
+-- The spot a tool hits opens at once and grows: Stages say after how much HP, and how big compared with the full hole. A
+-- full one is Share of the tool's width, in studs from Least to Most. Deep: how
+-- long it is along the way the tool points, compared with its width, so it goes through all layers of a wall.
+CastleConfig.Strike = { Stages = { { Hp = 0.6, Size = 0.4 }, { Hp = 3, Size = 0.6 }, { Hp = 7, Size = 0.8 }, { Hp = 12, Size = 1 } }, Least = 7.5, Most = 24, Share = 0.8, Deep = 1.7 }
 
 -- Looks. Colours from the foot to the top; a piece cracks while it is worn down.
 CastleConfig.Material = Enum.Material.Glacier
 CastleConfig.Variant = "PalaceIce" -- a MaterialVariant saved with the place: big frosted blocks of ice; on parts it never stretches
-CastleConfig.Cracks = { { From = 0.06, Variant = "PalaceIceCracked1" }, { From = 0.5, Variant = "PalaceIceCracked2" } } -- From: share of the wear that breaks a piece
-CastleConfig.Colors = { Color3.fromRGB(150, 200, 236), Color3.fromRGB(196, 226, 248), Color3.fromRGB(236, 247, 255) }
-CastleConfig.Worn = Color3.fromRGB(150, 204, 240)
+CastleConfig.Cracks = { { From = 0.12, Variant = "PalaceIceCracked1" }, { From = 0.5, Variant = "PalaceIceCracked2" } } -- From: share of the wear that breaks a piece
+CastleConfig.Colors = { Color3.fromRGB(196, 220, 242), Color3.fromRGB(226, 239, 251), Color3.fromRGB(250, 253, 255) } -- pale: the blue is in the texture
+CastleConfig.Worn = Color3.fromRGB(190, 222, 246)
 CastleConfig.Glow = Color3.fromRGB(120, 214, 255)
 CastleConfig.Reflectance = 0.06
 CastleConfig.LanternColor = Color3.fromRGB(104, 196, 236) -- darker than Glow: neon shines by itself

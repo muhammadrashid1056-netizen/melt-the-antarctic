@@ -15,6 +15,7 @@ ClearIceMesh.__index = ClearIceMesh
 local CELL = MeltConfig.Cell
 local SHADES = 6 -- colours from the foot to the top
 local FROSTS = 5 -- ... each from clear to white
+local STEP = 1 / 30 -- seconds between two steps of ice that shrinks
 local WARMS = 4 -- ... and each from cold to lit by the evening sky
 local EDGES: { { Vector3 } } = {} -- the 12 edges of a cube, between corners
 for a = 0, 1 do
@@ -49,6 +50,9 @@ local function build(cells: Cells, mesh: EditableMesh, part: MeshPart, isHidden:
 		_getDistance = getDistance, -- studs from a spot to the surface of the untouched ice, negative in it
 		_depths = {} :: { [Vector3]: number }, -- the same for the middles of cells, kept
 		_looks = buffer.create(cells.X * cells.Y * cells.Z),
+		_fills = buffer.create(cells.X * cells.Y * cells.Z * 4), -- how full each cell is drawn: follows its look, never in one jump
+		_moving = {} :: { [number]: { Cell: Vector3, Goal: number } }, -- cells on their way there; Goal 0: broken, shrinks away
+		_stepAt = 0,
 		_dirty = {} :: { [Vector3]: boolean }, -- cells whose sides have to be made again
 		_faces = {} :: { [Vector3]: { number } },
 		_corners = {} :: { [Vector3]: number }, -- by cube
@@ -108,6 +112,15 @@ function ClearIceMesh.new(cells: Cells, isHidden: (Vector3) -> boolean, getDista
 	return self
 end
 
+local function getFill(self: ClearIceMesh, x: number, y: number, z: number): number
+	local cells = self._cells
+	y = math.max(y, 0)
+	if x < 0 or z < 0 or x >= cells.X or y >= cells.Y or z >= cells.Z then
+		return 0
+	end
+	return buffer.readf32(self._fills, ((z * cells.Y + y) * cells.X + x) * 4)
+end
+
 local function getLook(self: ClearIceMesh, x: number, y: number, z: number): number
 	local cells = self._cells
 	if y < 0 then
@@ -119,16 +132,7 @@ local function getLook(self: ClearIceMesh, x: number, y: number, z: number): num
 	return buffer.readu8(self._looks, (z * cells.Y + y) * cells.X + x)
 end
 
-function ClearIceMesh.Set(self: ClearIceMesh, x: number, y: number, z: number, look: number)
-	local cells = self._cells
-	if x < 0 or x >= cells.X then
-		return
-	end
-	local index = (z * cells.Y + y) * cells.X + x
-	if buffer.readu8(self._looks, index) == look then
-		return
-	end
-	buffer.writeu8(self._looks, index, look)
+local function markAround(self: ClearIceMesh, x: number, y: number, z: number)
 	for dx = -1, 1 do
 		for dy = -1, 1 do
 			for dz = -1, 1 do
@@ -138,14 +142,72 @@ function ClearIceMesh.Set(self: ClearIceMesh, x: number, y: number, z: number, l
 	end
 end
 
+function ClearIceMesh.Set(self: ClearIceMesh, x: number, y: number, z: number, look: number)
+	local cells = self._cells
+	if x < 0 or x >= cells.X then
+		return
+	end
+	local index = (z * cells.Y + y) * cells.X + x
+	local before = buffer.readu8(self._looks, index)
+	local moving = self._moving[index]
+	if (if moving and moving.Goal == 0 then 0 else before) == look then
+		return
+	end
+	local goal = if look > 0 then MeltConfig.CrackFill[look] else 0
+	if before > 0 and (look == 0 or look >= before) then
+		self._moving[index] = { Cell = Vector3.new(x, y, z), Goal = goal }
+	else
+		self._moving[index] = nil
+		buffer.writef32(self._fills, index * 4, goal)
+	end
+	if look == 0 and before > 0 then
+		return -- still drawn until it has shrunk away (glide)
+	end
+	buffer.writeu8(self._looks, index, look)
+	markAround(self, x, y, z)
+end
+
+-- Worn cells sink in and broken ones shrink away, a small step at a time.
+local function glide(self: ClearIceMesh)
+	if next(self._moving) == nil then
+		self._stepAt = 0
+		return
+	end
+	local now = os.clock()
+	if self._stepAt == 0 then
+		self._stepAt = now
+	end
+	local dt = now - self._stepAt
+	if dt < STEP then
+		return
+	end
+	self._stepAt = now
+	dt = math.min(dt, 0.1)
+	for index, moving in self._moving do
+		local fill = buffer.readf32(self._fills, index * 4)
+		if moving.Goal > 0 then
+			fill += (moving.Goal - fill) * (1 - math.exp(-dt / MeltConfig.SinkSeconds))
+			if math.abs(moving.Goal - fill) < 0.01 then
+				fill = moving.Goal
+				self._moving[index] = nil
+			end
+		else
+			fill -= dt / MeltConfig.VanishSeconds
+			if fill <= 0.05 then
+				fill = 0
+				self._moving[index] = nil
+				buffer.writeu8(self._looks, index, 0)
+			end
+		end
+		buffer.writef32(self._fills, index * 4, fill)
+		markAround(self, moving.Cell.X, moving.Cell.Y, moving.Cell.Z)
+	end
+end
+
 -- How full a cell is, evened out with the ones around it.
 local function fillOf(self: ClearIceMesh, x: number, y: number, z: number): number
-	local function own(cx: number, cy: number, cz: number): number
-		local look = getLook(self, cx, cy, cz)
-		return if look > 0 then MeltConfig.CrackFill[look] else 0
-	end
-	local around = own(x + 1, y, z) + own(x - 1, y, z) + own(x, y + 1, z) + own(x, y - 1, z) + own(x, y, z + 1) + own(x, y, z - 1)
-	return own(x, y, z) * 0.45 + around / 6 * 0.55
+	local around = getFill(self, x + 1, y, z) + getFill(self, x - 1, y, z) + getFill(self, x, y + 1, z) + getFill(self, x, y - 1, z) + getFill(self, x, y, z + 1) + getFill(self, x, y, z - 1)
+	return getFill(self, x, y, z) * 0.45 + around / 6 * 0.55
 end
 
 local function depthOf(self: ClearIceMesh, cell: Vector3): number
@@ -171,8 +233,7 @@ local function cornerOf(self: ClearIceMesh, cube: Vector3): (Vector3, Vector3)
 			if depth > 0 then
 				-- There never was ice in the empty one: the surface lies where the shape has it, a bit deeper when cracked.
 				local inside = math.max(-depthOf(self, ice), 0.4)
-				local look = getLook(self, ice.X, ice.Y, ice.Z)
-				way = math.clamp(inside / (inside + depth) - (1 - MeltConfig.CrackFill[look]), 0.03, 0.97)
+				way = math.clamp(inside / (inside + depth) - (1 - getFill(self, ice.X, ice.Y, ice.Z)), 0.03, 0.97)
 				sum += ice:Lerp(air, way)
 				out += (air - ice) * (inside + depth) / CELL
 			else
@@ -191,6 +252,7 @@ end
 
 -- Makes what changed again. Stops after `seconds`; returns true when all of it is done.
 function ClearIceMesh.Update(self: ClearIceMesh, seconds: number): boolean
+	glide(self)
 	if next(self._dirty) == nil then
 		return true
 	end

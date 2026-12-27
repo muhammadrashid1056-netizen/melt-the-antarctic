@@ -21,7 +21,7 @@ FinaleConfig.ScanEvery = 1 -- seconds
 -- Glow hint: shown to a player near the zone who has melted nothing with a tool for this long.
 FinaleConfig.HintAfter = 10 -- seconds
 FinaleConfig.HintReach = 40 -- studs outside the field where it still shows
-FinaleConfig.HintDarkBelow = -60 -- studs high: in the dark of the cavern the glow is much fainter
+FinaleConfig.HintDarkBelow = -66 -- studs high: in the dark of the cavern the glow is much fainter
 FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 
 -- The ice wall across the way to the next zone, by the zone it closes. Low corner and size in studs, multiples of 4.
@@ -35,7 +35,7 @@ FinaleConfig.Walls = {
 	[2] = { Corner = Vector3.new(-48, 0, 228), Size = Vector3.new(96, 40, 12), Height = 15, Rise = 20, OpenSeconds = 0.4 }, -- smashed by a giant (BeastConfig)
 	[3] = { Corner = Vector3.new(196, 0, 480), Size = Vector3.new(56, 60, 20), Height = 46, OpenSeconds = 4, NoSign = true }, -- the gap in the lake's ice wall, behind the castle
 	-- In the tunnel from the right corner of the lake's floor down to the cavern.
-	[4] = { Corner = Vector3.new(-16, -44, 836), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
+	[4] = { Corner = Vector3.new(-16, -64, 836), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
 	-- Over the cavern's roof: the cliffs behind the lake. The glacier is reached by the geyser.
 	[5] = { Corner = Vector3.new(-72, 0, 900), Size = Vector3.new(144, 72, 16), Height = 54, OpenSeconds = 6, Sealed = true, Geyser = true },
 } :: { [number]: Wall }

@@ -15,6 +15,7 @@ export type Field = {
 	Look: Look,
 	Icicles: Icicles?,
 	ShellReach: number?, -- for ice with models around it: a hit that finds no ice goes to the nearest within this many studs
+	Rise: { FromX: number, Y: number }?, -- from this world X on, the structure stands on ground of this height (for falling pieces)
 	OnLand: boolean?, -- the map's own terrain reaches into the box: it is kept, and is not ice of the field
 	Basin: Basin?, -- the ice lies in a hollow in the ground (saved with the place) instead of standing on flat ground
 	SupportSlack: number?, -- instead of MeltConfig.SupportSlack: higher holds longer
@@ -62,7 +63,8 @@ export type Brush = {
 }
 
 -- One hit's shape in the world: a line with a radius at both ends. From and To are the same for a round patch.
-export type Stroke = { From: Vector3, To: Vector3, FromRadius: number, ToRadius: number }
+-- Way: where the tool pointed.
+export type Stroke = { From: Vector3, To: Vector3, FromRadius: number, ToRadius: number, Way: Vector3? }
 
 local BeastConfig = require(script.Parent.BeastConfig)
 
@@ -73,11 +75,16 @@ MeltConfig.Cell = 4 -- studs: Roblox's fixed terrain cell size
 -- Getting out of a mined pit: walk against a wall steeper than SteepNormal, within Reach studs, and rise at Speed studs/s.
 MeltConfig.PitClimb = { Speed = 16, Reach = 2.8, SteepNormal = 0.6 }
 
-MeltConfig.UpdatesPerSecond = 10 -- broken ice is drawn and sent this often
+MeltConfig.DrawsPerSecond = 10 -- the server's own picture of melting ice, for collisions and for far away
+MeltConfig.SendsPerSecond = 20 -- worn and broken cells are told to the clients, which draw every frame (MeltGlideController)
+MeltConfig.MaxWornSent = 1400 -- cells per message
 MeltConfig.ChunkCells = 8
 MeltConfig.LeastFill = 0.25 -- share of a cell: a thinner edge of a shape is left out
 MeltConfig.CrackSteps = 3 -- a cell looks whole, cracked, then badly cracked before it breaks out
-MeltConfig.CrackFill = { 1, 0.88, 0.68 } -- how full a cell still looks at each step, so the ice sinks in where you hit it
+MeltConfig.SinkMost = 0.4 -- a cell sinks in by up to this share while it is worn down ...
+MeltConfig.SinkSeconds = 0.12 -- ... following the hits this softly
+MeltConfig.VanishSeconds = 0.34 -- a broken cell shrinks away; seconds for a whole one
+MeltConfig.CrackFill = { 1, 0.88, 0.68 } -- clear ice: how full a cell looks at each crack step
 MeltConfig.BareHeight = 0.3 -- studs above the field's corner: terrain lower than this is ground, not ice
 
 -- Collapsing. Ice may reach this many cells further out, sideways or hanging, than it did in the untouched structure.
@@ -161,39 +168,40 @@ MeltConfig.Fields = {
 	},
 	-- The ice palace on its hill behind a trench, its back against the ice wall of the lake: it blocks the way in (CastleConfig): the ice behind its walls. Deep blue below, pale on top.
 	[2] = {
-		Corner = Vector3.new(80, 16, 264),
-		CellsX = 50,
-		CellsY = 58,
-		CellsZ = 50,
+		Corner = Vector3.new(-144, 0, 240),
+		CellsX = 110,
+		CellsY = 62,
+		CellsZ = 58,
 		Shape = "Castle",
 		OnLand = true,
+		Rise = { FromX = 152, Y = 16 },
 		Look = {
 			Slot = 49, -- to 60
 			Base = Enum.Material.Glacier,
 			Variant = "PalaceCore",
 			Cracks = { "CrackedIce1", "CrackedIce2" },
 			Bands = {
-				Color3.fromRGB(96, 158, 216),
-				Color3.fromRGB(108, 172, 224),
-				Color3.fromRGB(122, 184, 232),
-				Color3.fromRGB(136, 196, 238),
-				Color3.fromRGB(152, 208, 243),
-				Color3.fromRGB(172, 220, 247),
+				Color3.fromRGB(152, 192, 230),
+				Color3.fromRGB(159, 201, 235),
+				Color3.fromRGB(169, 209, 240),
+				Color3.fromRGB(178, 217, 244),
+				Color3.fromRGB(188, 224, 247),
+				Color3.fromRGB(201, 232, 250),
 			},
-			Cracked = Color3.fromRGB(150, 204, 240),
+			Cracked = Color3.fromRGB(187, 222, 245),
 		},
-		SupportSlack = 5,
+		SupportSlack = 16, -- like the ice mountain: bored through, the rest stands until nothing holds it
 		ShellReach = 16,
-		Hp = 55000, -- docs/balance/castle.py
-		Shards = 2300,
-		Blocks = 600,
+		Hp = 62000, -- docs/balance/castle.py; the village has 5900 of it
+		Shards = 2590,
+		Blocks = 680,
 	},
 	-- The frozen lake: a thick sheet of ice in a hollow in the ground, mined down from the top. Dark and clear with a
 	-- frosted top; fresh cuts are turquoise.
 	[3] = {
-		Corner = Vector3.new(-84, -32, 540),
+		Corner = Vector3.new(-84, -64, 540),
 		CellsX = 108,
-		CellsY = 11,
+		CellsY = 19,
 		CellsZ = 72,
 		Shape = "Lake",
 		Look = {
@@ -212,7 +220,7 @@ MeltConfig.Fields = {
 			},
 			Cracked = Color3.fromRGB(236, 252, 255),
 		},
-		Basin = { WaterDepth = 4, FillSeconds = 5, OpenHalf = Vector2.new(196, 130), ClimbTo = 37.5 },
+		Basin = { WaterDepth = 4, FillSeconds = 5, OpenHalf = Vector2.new(196, 130), ClimbTo = 69.5 },
 		Hp = 850000, -- docs/balance/lake.py
 		Shards = 2500,
 		Blocks = 600,
@@ -315,6 +323,17 @@ function MeltConfig.IsIce(position: Vector3, material: Enum.Material): boolean
 	return false
 end
 
+-- The same for what a ray hit. Models that melt but do not look like ice (the houses in Zone 2) carry the attribute Melts.
+function MeltConfig.IsIceHit(result: RaycastResult): boolean
+	return result.Instance:GetAttribute("Melts") == true or MeltConfig.IsIce(result.Position, result.Material)
+end
+
+-- World Y of the ground under a structure, roughly: where broken pieces land.
+function MeltConfig.GetFloor(field: Field, position: Vector3): number
+	local rise = field.Rise
+	return if rise and position.X >= rise.FromX then rise.Y elseif rise then field.Corner.Y + 2 else field.Corner.Y
+end
+
 function MeltConfig.GetBrush(toolId: string): Brush
 	return MeltConfig.Brushes[toolId] or MeltConfig.Brushes.Lighter
 end
@@ -331,7 +350,7 @@ end
 
 -- Where a hit lands, seen from the player's `eye`. Cones are flat, at the height of the aim point.
 function MeltConfig.GetStroke(brush: Brush, eye: Vector3, point: Vector3): Stroke
-	local round = { From = point, To = point, FromRadius = brush.Radius, ToRadius = brush.Radius }
+	local round: Stroke = { From = point, To = point, FromRadius = brush.Radius, ToRadius = brush.Radius, Way = point - eye }
 	local length = brush.Length
 	if not length then
 		return round

@@ -6,6 +6,46 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.74 · 2026-12-27 · Milestone 8b: smooth melting, a lake twice as deep, spikes turned towards the entrance (on the owner's request)
+- **Changed:** melting ice moves on every frame. Worn ice sinks in gradually and broken ice shrinks away instead of popping out, in every zone. Falling pieces come loose, crumble and melt away softly.
+- **Changed:** the lake in Zone 3 is about twice as deep (62 studs). It holds the same amount of work. The tunnel to the cavern starts at its new floor.
+- **Changed:** the ice wall around the lake is turned: the entrance is in the middle between two spikes, and the spike across the lake points straight at you. There are six spikes instead of five, so their feet still touch. The sell pad and the Lake Egg moved a little.
+- **Changed:** the stars in the town are fewer, smaller, softer and twinkle more slowly.
+
+## 0.8.73 · 2026-12-27 · Milestone 8b: faster, fuller destruction in Zone 2, dimmer houses (on the owner's request)
+- **Changed:** a wall opens on the first touch and the hole grows in steps, instead of popping open after a wait. Holes follow the way the tool points and go through all layers of a wall.
+- **Added:** splinters, lumps of ice and frost fly out of every hole. Pieces of wall that are cut off fall down and shatter instead of vanishing.
+- **Changed:** the houses and the windmill are filled with ice right up to their walls, so a hole shows solid cracked ice. The village takes about as much work as before.
+- **Changed:** the houses are about a quarter darker, and so are their windows and crystals. The castle is as bright as before.
+
+## 0.8.72 · 2026-12-27 · Milestone 8b: bore through the castle and the houses, a darker Zone 2, stars in the air (on the owner's request)
+- **Changed:** tools bore real holes through the castle and the village, like in the ice mountain. The rest stays up; a part only comes down when almost nothing carries it any more. Bigger tools make bigger holes.
+- **Changed:** Zone 2 is much darker, before and after the thaw. The castle and the houses glow softly by themselves, so they stand out with the windows, crystals and lanterns.
+- **Added:** little white, cyan and violet stars drift and twinkle in the air of the village and around the castle. Fewer in Low Performance mode.
+- Stalls, barrels, crates, lanterns, the well and the castle's fine window lattices still break whole.
+
+## 0.8.71 · 2026-12-27 · Milestone 8b: polished ice, a darker sky, a lower cliff in Zone 2 (on the owner's request)
+- **Changed:** new ice textures for the castle, the village and the ice inside them: polished blocks with frosted edges, facets and small bubbles, and new cracks. The tints are paler, so the texture shows.
+- **Changed:** Zone 2's sky is much darker, before and after the thaw. The stars are as bright as before.
+- **Changed:** the tall cliff on the left between Zones 1 and 2 is about 64 studs high instead of 140, like the walls beside it. The tips of the castle's towers now show above it from Zone 1's beach.
+- **Changed:** the ridge behind the village has frozen falls instead of small angular patches of ice.
+
+## 0.8.70 · 2026-12-27 · Milestone 8b: the village turns to ice (on the owner's request)
+- **Changed:** the whole village is made of the castle's frosted ice: pale walls, deeper blue beams and roofs, darker violet-blue doors. The houses are 12% smaller (`VillageConfig.Scale`).
+- **Added:** glowing leaded windows in cyan, violet or sea green, small castle spires on the roofs, icicles under the eaves, and glowing crystals that sparkle beside the houses, on roofs, stalls, crates and in the well.
+- **Changed:** all details break off with the part of the house they sit on. The smaller houses take as long to melt as before.
+- Crystals shine and sparkle only close to you, and not at all in Low Performance mode.
+
+## 0.8.69 · 2026-12-27 · Milestone 8b: a frozen village before the castle (on the owner's request)
+- **Changed:** Zone 2 is wider. The castle stands on the left, turned a full quarter: its gate and ice bridge face the village.
+- **Added:** a cobble path from Zone 1's gate to a village square, where it turns left to the bridge and the castle.
+- **Added:** a village along the path: 11 houses, a hall, a windmill, a well, market stalls, barrels, crates and lanterns, all existing free models. The lanterns light up violet when someone comes near.
+- **Added:** everything in the village melts like the castle. Walls turn to cracked ice, half a house breaks off with the floors above it, and the ice inside is left to melt. It pays out and counts for the zone.
+- **Removed:** the siege camp with all its weapons, and the buried animals.
+- **Changed:** Zone 2 has 62000 HP and 2590 shards (was 55000 and 2300): the castle is as tough as before, the village comes on top.
+- **Changed:** Zone 1's cutscene ends on the castle over the roofs of the village. Icicles only fall at the castle.
+- **Fixed:** small things that stand alone no longer count as leftovers, which melt by themselves.
+
 ## 0.8.68 · 2026-12-26 · Milestone 8b: the bridge points at the gate, a castle ending, matte ice, no more crash at the start (on the owner's request)
 - **Changed:** the castle stands about 70 studs closer to Zone 1's gate and is turned 54 degrees, so its ice bridge points straight at the gate. Hill, trench and camp moved with it.
 - **Changed:** Zone 1's cutscene ends on the castle, down the line of its bridge, instead of on the mountain.

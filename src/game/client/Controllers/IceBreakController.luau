@@ -21,14 +21,16 @@ local MAX_PIECES = 110
 local MAX_PIECES_LOW = 14
 local SHARDS_PER_MESSAGE = 14
 local CHUNKS_PER_MESSAGE = 24
-local FADE_TIME = 0.35 -- seconds at the end of a piece's life
+local FADE_TIME = 0.55 -- seconds at the end of a piece's life: it melts away
+local GROW_TIME = 0.12 -- seconds until a big piece has its full size: it comes loose, it does not pop up
+local CRUMBLE_TIME = 0.22 -- seconds a big piece takes to break down once it hit the ground
 local CLEAR = 0.2 -- transparency of a piece
 local SHOW_RANGE = 260 -- studs from the camera
 local BIG_FALL = 12 -- cells that fall at once with a deep crack
 local HUGE_FALL = 60 -- cells told at once from where the pieces are bigger: a mountain comes down
 local AWAY = CFrame.new(0, -500, 0)
 
-type Piece = { Part: BasePart, Speed: Vector3, Place: Vector3, Turn: CFrame, Axis: Vector3, Spin: number, Until: number, Floor: number, Chunk: boolean, Kind: number, Resting: boolean }
+type Piece = { Part: BasePart, Speed: Vector3, Place: Vector3, Turn: CFrame, Axis: Vector3, Spin: number, Until: number, Floor: number, Chunk: boolean, Kind: number, Resting: boolean, Size: Vector3, Born: number, Fade: number }
 
 local player = Players.LocalPlayer
 local folder: Folder
@@ -53,7 +55,7 @@ local function add(chunk: boolean, position: Vector3, speed: Vector3, size: Vect
 		part = new
 	end
 	local ready = part :: BasePart
-	ready.Size = size
+	ready.Size = if chunk then size * 0.4 else size
 	ready.Color = color
 	ready.Transparency = CLEAR
 	table.insert(pieces, {
@@ -68,6 +70,9 @@ local function add(chunk: boolean, position: Vector3, speed: Vector3, size: Vect
 		Chunk = chunk,
 		Kind = kind,
 		Resting = false,
+		Size = size,
+		Born = os.clock(),
+		Fade = FADE_TIME,
 	})
 end
 
@@ -87,6 +92,21 @@ end
 function IceBreakController.Shatter(position: Vector3, count: number)
 	for _ = 1, count do
 		addShard(position, Vector3.zero, Color3.fromRGB(226, 246, 255), position.Y - 3)
+	end
+end
+
+-- A hole opens in a wall: splinters and lumps from all over it, most of them towards the `eye`.
+function IceBreakController.Open(position: Vector3, size: number, eye: Vector3, floor: number)
+	local low = isLow()
+	local back = eye - position
+	local push = if back.Magnitude > 0.5 then back.Unit * 7 else Vector3.zero
+	local color = Color3.fromRGB(196, 222, 246)
+	for _ = 1, if low then 2 else math.clamp(math.round(size * 1.5), 4, 20) do
+		addShard(position + random:NextUnitVector() * size * 0.4, push, color, floor)
+	end
+	for _ = 1, if low then 0 else math.clamp(math.round(size / 3), 1, 6) do
+		local lump = IceShardModel.GetSize(random:NextNumber(0.2, 0.42) * size, random:NextNumber(0.45, 0.7))
+		add(false, position + random:NextUnitVector() * size * 0.3, push * random:NextNumber(0.4, 1) + random:NextUnitVector() * 3, lump, color, floor, random:NextNumber(1.3, 2.1))
 	end
 end
 
@@ -140,11 +160,11 @@ local function onBroke(message: buffer)
 		if fell then
 			local big = if count > HUGE_FALL and not low then 2.2 else 1
 			local size = IceShardModel.GetSize(random:NextNumber(4, 8) * big, random:NextNumber(0.32, 0.5))
-			add(true, position, Vector3.new(random:NextNumber(-2, 2), 0, random:NextNumber(-5, 1)), size, color, config.Corner.Y, 4)
+			add(true, position, Vector3.new(random:NextNumber(-2, 2), 0, random:NextNumber(-5, 1)), size, color, MeltConfig.GetFloor(config, position), 4)
 		else
 			local shards = if low then 1 elseif count <= 3 then 6 elseif count <= 10 then 3 else 1
 			for _ = 1, shards do
-				addShard(position, Vector3.zero, color, config.Corner.Y)
+				addShard(position, Vector3.zero, color, MeltConfig.GetFloor(config, position))
 			end
 			if bursts < 3 then
 				bursts += 1
@@ -176,8 +196,16 @@ local function step(dt: number)
 		local done = now >= piece.Until
 		if place.Y < piece.Floor + 0.4 then
 			if piece.Chunk then
-				done = true
+				-- Its splinters fly while it crumbles.
 				table.insert(landed, piece)
+				piece.Chunk = false
+				piece.Resting = true
+				piece.Place = Vector3.new(place.X, piece.Floor + 0.4, place.Z)
+				piece.Speed = Vector3.zero
+				piece.Spin = 0
+				piece.Fade = CRUMBLE_TIME
+				piece.Until = now + CRUMBLE_TIME
+				done = false
 			else
 				-- A shard bounces a little, slides to rest and lies there.
 				piece.Resting = piece.Speed.Y > -9
@@ -194,8 +222,15 @@ local function step(dt: number)
 			table.remove(pieces)
 		else
 			local rest = piece.Until - now
-			if rest < FADE_TIME then
-				piece.Part.Transparency = 1 - (1 - CLEAR) * rest / FADE_TIME
+			if rest < piece.Fade then
+				local share = rest / piece.Fade
+				piece.Part.Transparency = 1 - (1 - CLEAR) * share
+				piece.Part.Size = piece.Size * (0.35 + 0.65 * share)
+			elseif piece.Chunk then
+				local share = math.min((now - piece.Born) / GROW_TIME, 1)
+				if share < 1 or piece.Part.Size ~= piece.Size then
+					piece.Part.Size = piece.Size * (0.4 + 0.6 * share)
+				end
 			end
 			piece.Turn = CFrame.fromAxisAngle(piece.Axis, piece.Spin * dt) * piece.Turn
 			table.insert(places, CFrame.new(piece.Place) * piece.Turn)

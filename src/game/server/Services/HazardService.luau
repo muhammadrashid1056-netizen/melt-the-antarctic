@@ -109,7 +109,7 @@ local function tick()
 			local zoneId = zoneAt(root.Position)
 			if zoneId then
 				local icicles = HazardConfig.IciclesByZone[zoneId]
-				if icicles then
+				if icicles and root.Position.X >= (icicles.FromX or -math.huge) then
 					local due = nextIcicle[player]
 					if not due then
 						nextIcicle[player] = now + icicles.Interval

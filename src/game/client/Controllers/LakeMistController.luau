@@ -52,7 +52,7 @@ function LakeMistController.Start()
 	task.spawn(function()
 		while true do
 			local camera = workspace.CurrentCamera.CFrame
-			local here = player:GetAttribute("LookZone") == config.Zone and camera.Position.Y > config.AboveY
+			local here = player:GetAttribute("LookZone") == config.Zone and EffectsConfig.IsOverLake(camera.Position)
 			mist.Enabled = here
 			if here then
 				mist.Rate = config.Rate * (if player:GetAttribute("LowPerformance") == true then config.LowShare else 1)

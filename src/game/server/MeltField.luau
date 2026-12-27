@@ -5,8 +5,9 @@
 -- Cells that nothing holds up any more fall down (Settle).
 --
 -- It knows nothing about players: IceService checks hits and pays for them. Every function that removes ice returns the HP
--- taken, so payouts and percent always match what really went. The server draws the terrain, which Roblox sends to everyone;
--- clients only get the cells that broke, for flying shards (TakeBreaks).
+-- taken, so payouts and percent always match what really went. The server draws the terrain, for collisions and for everyone
+-- far away: Roblox passes it on only about 4 times a second. So clients also get every cell that wore down (TakeWorn) and
+-- draw the frames in between themselves (MeltGlideController), and the cells that broke, for flying shards (TakeBreaks).
 
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +22,7 @@ type Dirty = { X0: number, X1: number, Y0: number, Y1: number, Z0: number, Z1: n
 
 -- A big structure is worked on in slices of this many seconds, so no frame stalls.
 local SLICE = 0.004
-local DRAW_SLICE = 0.01
+local DRAW_SLICE = 0.005
 local REST = 8 -- after looking for support, wait this many times as long as it took
 
 export type Removed = { Hp: number, Position: Vector3 } -- Position: the middle of what went
@@ -42,6 +43,8 @@ local function build(config: MeltConfig.Field)
 		Unsettled = false, -- something broke since the last Settle
 		OnWorn = nil :: ((index: number, steps: number) -> ())?, -- a cell cracked by this many of its CrackSteps (all that were left when it goes)
 		OnRow = nil :: ((y: number, z: number) -> ())?, -- a row of cells along X looks different now (only with Field.Clear)
+		OnHit = nil :: ((stroke: MeltConfig.Stroke, hp: number) -> ())?, -- a tool or pet hit, and what it was worth here (ShellCutter)
+		Bears = nil :: ((index: number) -> boolean)?, -- whether a wall still stands where this ice is gone, and carries what is above (CastleShell)
 		OnGone = nil :: ((index: number, fallen: boolean) -> ())?, -- called for every cell that goes (CastleShell)
 		_hidden = buffer.create(cells), -- 1: not drawn, a model shows this ice
 		_shock = buffer.create(cells), -- the least crack step a cell shows, because the ice next to it was hit
@@ -58,7 +61,13 @@ local function build(config: MeltConfig.Field)
 		_broken = {} :: { number }, -- not told to the clients yet
 		_fallen = {} :: { number },
 		_wet = false, -- there is water in the hollow
+		_shown = buffer.create(cells * 4), -- how big each cell is drawn (0 to 1): follows what is left of it, never in one jump
+		_moving = {} :: { [number]: boolean }, -- cells whose drawn size is on its way
+		_worn = {} :: { [number]: boolean }, -- cells that look different now, not told to the clients yet
+		_reset = false, -- it froze again: the clients must forget what they were drawing
+		_glideAt = 0, -- os.clock of the last step of that
 		_dirty = {} :: { [number]: Dirty }, -- by chunk
+		_order = {} :: { number }, -- the same chunks, the one that waited longest first
 		_loose = {} :: { number }, -- cells without support that still have to come down, the next one last
 		_wave = 0, -- how many of them go at a time
 		_round = 0, -- goes up with every Refill
@@ -99,6 +108,7 @@ local function markDirty(self: MeltField, index: number)
 		dirty.Z0, dirty.Z1 = math.min(dirty.Z0, z), math.max(dirty.Z1, z)
 	else
 		self._dirty[key] = { X0 = x, X1 = x, Y0 = y, Y1 = y, Z0 = z, Z1 = z }
+		table.insert(self._order, key)
 	end
 end
 
@@ -149,6 +159,10 @@ local function findSupport(self: MeltField, costs: buffer)
 	local width, height, depth = config.CellsX, config.CellsY, config.CellsZ
 	local layer = width * height -- one step in z
 	local left = self._left
+	local bears = self.Bears
+	local function carries(index: number): boolean
+		return buffer.readf32(left, index * 4) > 0 or bears ~= nil and buffer.readf32(self._start, index * 4) > 0 and bears(index)
+	end
 	local sliceEnd = os.clock() + SLICE
 	local count = 0
 	local spent = 0
@@ -157,6 +171,17 @@ local function findSupport(self: MeltField, costs: buffer)
 	for z = 0, depth - 1 do
 		for x = 0, width - 1 do
 			local index = z * layer + x
+			if config.OnLand then
+				-- Any ice in the ground, or right on top of it.
+				for y = 0, height - 1 do
+					if carries(index) and (y == 0 or buffer.readf32(self._groundFill, index * 4) > 0 or buffer.readf32(self._groundFill, (index - width) * 4) > 0) then
+						buffer.writeu8(costs, index, 0)
+						table.insert(current, index)
+					end
+					index += width
+				end
+				continue
+			end
 			if config.Basin then
 				-- The lowest ice of a column lies on the floor of the hollow.
 				local y = 0
@@ -171,7 +196,7 @@ local function findSupport(self: MeltField, costs: buffer)
 				local y = index % layer // width
 				rests = y == 0 or buffer.readf32(self._groundFill, index * 4) > 0 or buffer.readf32(self._groundFill, (index - width) * 4) > 0
 			end
-			if rests and buffer.readf32(left, index * 4) > 0 then
+			if rests and carries(index) then
 				buffer.writeu8(costs, index, 0)
 				table.insert(current, index)
 			end
@@ -181,7 +206,7 @@ local function findSupport(self: MeltField, costs: buffer)
 	while #current > 0 do
 		local nextOnes: { number } = {}
 		local function reach(index: number, price: number, list: { number })
-			if buffer.readf32(left, index * 4) > 0 and buffer.readu8(costs, index) > price then
+			if buffer.readu8(costs, index) > price and carries(index) then
 				buffer.writeu8(costs, index, price)
 				table.insert(list, index)
 			end
@@ -335,7 +360,40 @@ function MeltField.Refill(self: MeltField, hpScale: number)
 	self.Unsettled = false
 	table.clear(self._broken)
 	table.clear(self._fallen)
+	table.clear(self._moving)
+	table.clear(self._worn)
+	self._reset = true
 	for _, index in self._cells do
+		buffer.writef32(self._shown, index * 4, 1)
+		markDirty(self, index)
+	end
+end
+
+-- Lets the drawn size of worn and broken cells follow what is left of them: a worn one sinks in, a broken one shrinks away.
+local function glide(self: MeltField)
+	local now = os.clock()
+	local dt = math.min(now - self._glideAt, 0.1)
+	self._glideAt = now
+	local ease = 1 - math.exp(-dt / MeltConfig.SinkSeconds)
+	local vanish = dt / MeltConfig.VanishSeconds
+	for index in self._moving do
+		local shown = buffer.readf32(self._shown, index * 4)
+		local left = buffer.readf32(self._left, index * 4)
+		if left > 0 then
+			local wanted = 1 - MeltConfig.SinkMost * (1 - left / buffer.readf32(self._start, index * 4))
+			shown += (wanted - shown) * ease
+			if math.abs(wanted - shown) < 0.006 then
+				shown = wanted
+				self._moving[index] = nil
+			end
+		else
+			shown -= vanish
+			if shown <= 0 then
+				shown = 0
+				self._moving[index] = nil
+			end
+		end
+		buffer.writef32(self._shown, index * 4, shown)
 		markDirty(self, index)
 	end
 end
@@ -347,10 +405,15 @@ function MeltField.Flush(self: MeltField, seconds: number?): boolean
 	local basin = config.Basin ~= nil or config.OnLand == true
 	local sliceEnd = os.clock() + (seconds or DRAW_SLICE)
 	local rows: { [number]: boolean } = {}
-	for key, dirty in self._dirty do
+	glide(self)
+	local order = self._order
+	local done = 0
+	for _, key in order do
 		if os.clock() > sliceEnd then
 			break
 		end
+		done += 1
+		local dirty = self._dirty[key]
 		self._dirty[key] = nil
 		if config.Clear then
 			for y = dirty.Y0, dirty.Y1 do
@@ -369,12 +432,12 @@ function MeltField.Flush(self: MeltField, seconds: number?): boolean
 					local index = cellAt(config, x, y, z)
 					local left = buffer.readf32(self._left, index * 4)
 					local ground = if basin then buffer.readf32(self._groundFill, index * 4) else 0
-					if left > 0 and buffer.readu8(self._hidden, index) == 0 then
+					local shown = buffer.readf32(self._shown, index * 4)
+					if shown > 0 and buffer.readu8(self._hidden, index) == 0 then
 						local start = buffer.readf32(self._start, index * 4)
-						local crack = crackOf(left / start)
-						local shown = math.max(crack, buffer.readu8(self._shock, index))
-						table.insert(slotsY, MeltConfig.GetSlot(config.Look, buffer.readu8(self._band, index), shown))
-						table.insert(fillsY, math.min(ground + start * MeltConfig.CrackFill[crack + 1], 1))
+						local crack = math.max(crackOf(left / start), buffer.readu8(self._shock, index))
+						table.insert(slotsY, MeltConfig.GetSlot(config.Look, buffer.readu8(self._band, index), crack))
+						table.insert(fillsY, math.min(ground + start * shown, 1))
 					else
 						table.insert(slotsY, if basin then buffer.readu8(self._groundSlot, index) else 0)
 						table.insert(fillsY, ground)
@@ -389,6 +452,9 @@ function MeltField.Flush(self: MeltField, seconds: number?): boolean
 		local low = self.Low + Vector3.new(dirty.X0, dirty.Y0, dirty.Z0) * CELL
 		local high = self.Low + Vector3.new(dirty.X1 + 1, dirty.Y1 + 1, dirty.Z1 + 1) * CELL
 		workspace.Terrain:WriteVoxelChannels(Region3.new(low, high), CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills } :: any)
+	end
+	if done > 0 then
+		table.move(order, done + 1, #order + done, 1)
 	end
 	if self.OnRow then
 		for row in rows do
@@ -436,6 +502,74 @@ function MeltField.SetWater(self: MeltField, depth: number)
 	workspace.Terrain:WriteVoxelChannels(Region3.new(self.Low, high), CELL, { SolidMaterialIndex = slots, SolidOccupancy = fills, LiquidOccupancy = water } :: any)
 end
 
+-- How the cells that wore down since the last call should look now, for the clients' own drawing (MeltGlideController):
+-- zone (1 byte), then for each cell its number (4 bytes, the highest bit set when it is gone), fill (1 byte, 255 is full) and
+-- material slot (1 byte). A message with only the zone: forget everything, it froze again. Ice that nobody can see is left
+-- out, and so is what is too much for one message: there the server's own drawing has to do.
+function MeltField.TakeWorn(self: MeltField, zoneId: number): { buffer }
+	local config = self.Config
+	local messages = {}
+	if self._reset then
+		self._reset = false
+		local message = buffer.create(1)
+		buffer.writeu8(message, 0, zoneId)
+		table.insert(messages, message)
+	end
+	if config.Clear then
+		table.clear(self._worn) -- drawn by ClearIceController
+	end
+	if next(self._worn) == nil then
+		return messages
+	end
+	local width, height, depth = config.CellsX, config.CellsY, config.CellsZ
+	local layer = width * height
+	local basin = config.Basin ~= nil or config.OnLand == true
+	local message = buffer.create(1 + MeltConfig.MaxWornSent * 6)
+	buffer.writeu8(message, 0, zoneId)
+	local at = 1
+	for index in self._worn do
+		if at + 6 > buffer.len(message) then
+			break
+		end
+		if buffer.readu8(self._hidden, index) == 1 then
+			continue
+		end
+		local x, y, z = placeOf(config, index)
+		local left = self._left
+		local gone = buffer.readf32(left, index * 4) <= 0
+		local seen = gone
+			or x == 0 or y == 0 or z == 0 or x == width - 1 or y == height - 1 or z == depth - 1
+			or buffer.readf32(left, (index + 1) * 4) <= 0
+			or buffer.readf32(left, (index - 1) * 4) <= 0
+			or buffer.readf32(left, (index + width) * 4) <= 0
+			or buffer.readf32(left, (index - width) * 4) <= 0
+			or buffer.readf32(left, (index + layer) * 4) <= 0
+			or buffer.readf32(left, (index - layer) * 4) <= 0
+		if not seen then
+			continue
+		end
+		local fill = if basin then buffer.readf32(self._groundFill, index * 4) else 0
+		local slot = if basin then buffer.readu8(self._groundSlot, index) else 0
+		if not gone then
+			local start = buffer.readf32(self._start, index * 4)
+			local share = buffer.readf32(left, index * 4) / start
+			fill = math.min(fill + start * (1 - MeltConfig.SinkMost * (1 - share)), 1)
+			slot = MeltConfig.GetSlot(config.Look, buffer.readu8(self._band, index), math.max(crackOf(share), buffer.readu8(self._shock, index)))
+		end
+		buffer.writeu32(message, at, if gone then index + 2 ^ 31 else index)
+		buffer.writeu8(message, at + 4, math.round(fill * 255))
+		buffer.writeu8(message, at + 5, slot)
+		at += 6
+	end
+	table.clear(self._worn)
+	if at > 1 then
+		local short = buffer.create(at)
+		buffer.copy(short, 0, message, 0, at)
+		table.insert(messages, short)
+	end
+	return messages
+end
+
 -- The cells that broke since the last call, for the clients' effects: zone (1 byte), kind (1: 0 broken by a hit, 1 fallen),
 -- then each cell's number (4 bytes). A long list is thinned out.
 function MeltField.TakeBreaks(self: MeltField, zoneId: number): { buffer }
@@ -474,8 +608,12 @@ local function spreadCracks(self: MeltField, index: number, broke: boolean)
 				local nx, ny, nz = x + dx, y + dy, z + dz
 				if steps > 0 and crack > 0 and nx >= 0 and ny >= 0 and nz >= 0 and nx < config.CellsX and ny < config.CellsY and nz < config.CellsZ then
 					local near = cellAt(config, nx, ny, nz)
+					if broke and steps == 1 then
+						self._worn[near] = true -- in sight from now on, and maybe worn already
+					end
 					if buffer.readf32(self._left, near * 4) > 0 and buffer.readu8(self._shock, near) < crack then
 						buffer.writeu8(self._shock, near, crack)
+						self._worn[near] = true
 						markDirty(self, near)
 					end
 				end
@@ -506,6 +644,10 @@ local function take(self: MeltField, index: number, hp: number, fallen: boolean)
 		end
 	end
 	buffer.writef32(self._left, index * 4, after)
+	if not self.Config.Clear and buffer.readu8(self._hidden, index) == 0 then
+		self._moving[index] = true
+		self._worn[index] = true
+	end
 	if steps > 0 then
 		markDirty(self, index)
 		if not fallen then
@@ -602,6 +744,9 @@ function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: numbe
 		budget -= gone
 		tally.Hp += gone
 		tally.Sum += middleOf(self, target.Index) * gone
+	end
+	if self.OnHit then
+		self.OnHit(stroke, if only then damage else tally.Hp)
 	end
 	return finish(self, tally, stroke.From)
 end
@@ -923,12 +1068,29 @@ function MeltField.GetHeight(self: MeltField, position: Vector3): number
 			if buffer.readf32(self._left, index * 4) > 0 then
 				return self.Low.Y + (y + buffer.readf32(self._start, index * 4)) * CELL
 			end
-			if config.Basin and buffer.readf32(self._groundFill, index * 4) > 0 then
+			if (config.Basin or config.OnLand) and buffer.readf32(self._groundFill, index * 4) > 0 then
 				return self.Low.Y + (y + buffer.readf32(self._groundFill, index * 4) + 0.5) * CELL -- terrain shows half a cell higher
 			end
 		end
 	end
 	return self.Low.Y
+end
+
+-- World Y of the bare ground at a position in a field on land, with or without ice on it. Nil where there is none in the box.
+function MeltField.GetGround(self: MeltField, position: Vector3): number?
+	local config = self.Config
+	local at = (position - self.Low) / CELL
+	local x, z = math.floor(at.X), math.floor(at.Z)
+	if x < 0 or x >= config.CellsX or z < 0 or z >= config.CellsZ then
+		return nil
+	end
+	for y = config.CellsY - 1, 0, -1 do
+		local fill = buffer.readf32(self._groundFill, cellAt(config, x, y, z) * 4)
+		if fill > 0 then
+			return self.Low.Y + (y + fill + 0.5) * CELL
+		end
+	end
+	return nil
 end
 
 -- True while there is ice in the column at a position.
@@ -960,6 +1122,26 @@ function MeltField.GetShareLeft(self: MeltField, low: Vector3, high: Vector3): n
 		end
 	end
 	return if all > 0 then left / all else 0
+end
+
+-- True while there is ice in a box (world). `first`: whether there was any at the start.
+function MeltField.HasIceNear(self: MeltField, low: Vector3, high: Vector3, first: boolean?): boolean
+	local fills = if first then self._start else self._left
+	local config = self.Config
+	local from, to = (low - self.Low) / CELL, (high - self.Low) / CELL
+	local x0, x1 = cellRange(from.X, to.X, config.CellsX)
+	local y0, y1 = cellRange(from.Y, to.Y, config.CellsY)
+	local z0, z1 = cellRange(from.Z, to.Z, config.CellsZ)
+	for z = z0, z1 do
+		for y = y0, y1 do
+			for x = x0, x1 do
+				if buffer.readf32(fills, cellAt(config, x, y, z) * 4) > 0 then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 -- Share of one of the two pieces destroyed.

@@ -114,13 +114,13 @@ function LobEffects.Shoot(owner: Player, shot: ToolConfig.Shot, eye: Vector3, ti
 		ball.Position = place + aside * math.max(1 - flown / 0.25, 0)
 		local way = place - before
 		local into = workspace:Raycast(before, way, rayParams)
-		if into and not MeltConfig.IsIce(into.Position, into.Material) then
+		if into and not MeltConfig.IsIceHit(into) then
 			stop(into.Position)
 			return
 		end
 		local out = workspace:Raycast(place, -way, rayParams)
 		for _, hit in { into, out } do
-			if hit and MeltConfig.IsIce(hit.Position, hit.Material) then
+			if hit and MeltConfig.IsIceHit(hit) then
 				crossed(hit.Position, hit.Position + hit.Normal * 4)
 			end
 		end

@@ -1,7 +1,9 @@
 --!strict
 -- CastleShell: the walls, towers and spires of the ice palace (server only). The ice itself, with its HP, is a MeltField;
--- this puts the models of CastleLayout around it. Each piece knows the cells that hold it: it cracks as they wear down, and
--- breaks off once enough are gone. The parts are only hidden, so a refrozen castle gets them back.
+-- this puts the models of CastleLayout around it. ShellCutter bores a hole through the models wherever a cell of that ice
+-- goes, so what is left stands. Each piece also knows the cells that hold it: it cracks as they wear down, and its last
+-- crumbs break once nearly all are gone. The parts are only hidden, so a refrozen castle gets them back.
+-- The houses of the village (VillageConfig) work the same way, but keep their own looks: they are a second model, Village.
 --   ShellBroke(parts, fell)  server -> client: a piece just broke (or fell, because what was under it went), for effects
 
 local MaterialService = game:GetService("MaterialService")
@@ -10,14 +12,18 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local VillageConfig = require(ReplicatedStorage.Shared.Config.VillageConfig)
 local CastleLayout = require(script.Parent.CastleLayout)
 local MeltField = require(script.Parent.MeltField)
 local Remotes = require(script.Parent.Remotes)
+local ShellCutter = require(script.Parent.ShellCutter)
+local VillageLayout = require(script.Parent.VillageLayout)
 
 local CastleShell = {}
 CastleShell.__index = CastleShell
 
-type Piece = { Parts: { BasePart }, Colors: { Color3 }, Cells: { number }, Left: number, Steps: number, Worn: number, Broken: boolean, Tower: boolean, BreakAt: number, Above: { Piece } }
+type Look = { Color: Color3, Material: Enum.Material, Variant: string, Transparency: number, Solid: boolean } -- of a part while it is whole
+type Piece = { Parts: { BasePart }, Looks: { Look }, Village: boolean, Cells: { number }, Left: number, Steps: number, Worn: number, Broken: boolean, Hidden: boolean, BreakAt: number, Fell: number, Bodies: { ShellCutter.Body } } -- Hidden: a tower or a small thing, its ice is not drawn
 
 local function colorAt(up: number): Color3
 	local colors = CastleConfig.Colors
@@ -25,10 +31,10 @@ local function colorAt(up: number): Color3
 	return colors[at // 1]:Lerp(colors[at // 1 + 1], at % 1)
 end
 
-local function placePiece(kit: Instance, spec: CastleLayout.Piece, corner: Vector3, height: number, variant: string, parent: Instance): { BasePart }
+local function placePiece(kit: Instance, spec: CastleLayout.Piece, corner: Vector3, foot: number, height: number, variant: string, parent: Instance): ({ BasePart }, BasePart?)
 	local model = kit:FindFirstChild(spec.Kit)
 	if not model then
-		return {}
+		return {}, nil
 	end
 	local scale = spec.Scale or Vector3.one
 	local size = spec.Size
@@ -36,10 +42,15 @@ local function placePiece(kit: Instance, spec: CastleLayout.Piece, corner: Vecto
 		scale = size / Vector3.new(model:GetAttribute("Width") :: any, model:GetAttribute("Height") :: any, model:GetAttribute("Depth") :: any)
 	end
 	local parts: { BasePart } = {}
+	local stand: BasePart? = nil -- looks like Frame and Pillars, but can be cut: takes their place at the first hole
 	local function add(part: BasePart, at: CFrame)
 		part.CFrame = CFrame.new(corner) * CastleConfig.Place * spec.At * at
 		part.Anchored = true
 		part.CanTouch = false
+		if part.Name == "Stand" then
+			stand = part
+			return
+		end
 		part.Parent = parent
 		table.insert(parts, part)
 	end
@@ -52,7 +63,7 @@ local function placePiece(kit: Instance, spec: CastleLayout.Piece, corner: Vecto
 			part.Material = CastleConfig.Material
 			part.MaterialVariant = variant
 			part.Reflectance = CastleConfig.Reflectance
-			part.Color = colorAt((part.Position.Y - corner.Y) / height)
+			part.Color = colorAt((part.Position.Y - foot) / height)
 			part.CastShadow = spec.Tower or part.Name == "Pillars"
 		end
 	end
@@ -67,7 +78,99 @@ local function placePiece(kit: Instance, spec: CastleLayout.Piece, corner: Vecto
 		light.Size = Vector3.new(lantern.To - lantern.From, lantern.Width, lantern.Width) * scale
 		add(light, CFrame.new(Vector3.new(0, (lantern.From + lantern.To) / 2, 0) * scale) * CFrame.Angles(0, 0, math.pi / 2))
 	end
-	return parts
+	return parts, stand
+end
+
+local function lookOf(part: BasePart): Look
+	return { Color = part.Color, Material = part.Material, Variant = part.MaterialVariant, Transparency = part.Transparency, Solid = part.CanQuery }
+end
+
+-- The houses and small things before the castle. `add` takes each finished piece.
+local function buildVillage(field: MeltField.MeltField, model: Instance, cutter: ShellCutter.ShellCutter, add: (Piece) -> ())
+	local kits = ServerStorage:FindFirstChild("VillageKit")
+	if not kits then
+		warn("[CastleShell] ServerStorage.VillageKit is missing: the village is bare ice")
+		return
+	end
+	local places = field:GetPlaces()
+	local cellsOf = VillageLayout.SortCells(places)
+	for number, spot in VillageLayout.Spots do
+		local kit = kits:FindFirstChild(spot.Kit)
+		if not kit then
+			warn(`[CastleShell] no village model {spot.Kit}`)
+			continue
+		end
+		local config = VillageConfig.Kits[spot.Kit]
+		local bounds: { [string]: { Low: Vector3, High: Vector3 } } = {}
+		local cells: { [string]: { number } } = {}
+		for _, source in kit:GetChildren() do
+			local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+			for _, part in source:GetChildren() do
+				if part:IsA("BasePart") and (part.Name == "Window" or not VillageConfig.Details[part.Name]) then
+					local frame, size = part.ExtentsCFrame, part.ExtentsSize / 2
+					local half = frame.RightVector:Abs() * size.X + frame.UpVector:Abs() * size.Y + frame.LookVector:Abs() * size.Z
+					low, high = low:Min(frame.Position - half), high:Max(frame.Position + half)
+				end
+			end
+			bounds[source.Name] = { Low = low, High = high }
+			cells[source.Name] = {}
+		end
+		for _, index in cellsOf[number] do
+			-- By floor and side; a cell that no piece has goes to the nearest one.
+			local at = spot.Frame:PointToObjectSpace(places[index]) / spot.Scale
+			local best, bestOff = nil :: string?, math.huge
+			for name, box in bounds do
+				if config and config.Cells and config.Cells[name] then
+					continue
+				end
+				local off = (at - at:Max(box.Low):Min(box.High)).Magnitude
+				-- Roof halves reach down over the floor below: the lower piece has what both could have.
+				if off < bestOff or off == bestOff and best and name < best then
+					best, bestOff = name, off
+				end
+			end
+			if best then
+				table.insert(cells[best], index)
+			end
+		end
+		for _, source in kit:GetChildren() do
+			local parts: { BasePart }, looks: { Look } = {}, {}
+			for _, original in source:GetChildren() do
+				if original:IsA("BasePart") then
+					local part = original:Clone()
+					part.Size = original.Size * spot.Scale
+					part.CFrame = spot.Frame * (original.CFrame.Rotation + original.Position * spot.Scale)
+					if part.Name == "Window" then
+						part.Color = VillageConfig.Glows[number % #VillageConfig.Glows + 1]
+					end
+					local dim = if part.Name == "Window" or part.Name == "Crystal" then VillageConfig.DimGlow else VillageConfig.Dim
+					part.Color = Color3.new():Lerp(part.Color, dim)
+					part.Anchored = true
+					part.CanTouch = false
+					part:SetAttribute("Melts", true) -- tools work on it (MeltConfig.IsIceHit)
+					part.Parent = model
+					table.insert(parts, part)
+					table.insert(looks, lookOf(part))
+				end
+			end
+			local name = source.Name
+			local mine = cells[if config and config.Cells then config.Cells[name] or name else name]
+			local floor = tonumber(string.sub(name, 1, 1)) or 1
+			while #mine == 0 and floor > 1 do
+				floor -= 1 -- a thin roof goes with the floor under it
+				mine = cells[`{floor}{string.sub(name, 2)}`] or mine
+			end
+			if #mine == 0 then
+				warn(`[CastleShell] no ice behind piece {name} of a {spot.Kit} at {spot.Frame.Position}`)
+			end
+			local isProp = config == nil
+			local bodies: { ShellCutter.Body } = {}
+			for _, part in if isProp then {} else parts do
+				table.insert(bodies, cutter:Add({ part }, nil, VillageConfig.HoleSize, VillageConfig.Details[part.Name] == true))
+			end
+			add({ Parts = parts, Looks = looks, Village = true, Cells = mine, Left = #mine, Steps = 0, Worn = 0, Broken = false, Hidden = isProp, BreakAt = if isProp then VillageConfig.PropBreakAt else VillageConfig.BreakAt, Fell = 0, Bodies = bodies })
+		end
+	end
 end
 
 function CastleShell.new(field: MeltField.MeltField, zoneFolder: Instance)
@@ -82,38 +185,44 @@ function CastleShell.new(field: MeltField.MeltField, zoneFolder: Instance)
 	end
 	local found = MaterialService:FindFirstChild(CastleConfig.Variant, true)
 	local variant = if found then CastleConfig.Variant else ""
-	local height = field.High.Y - field.Low.Y
-	local towers: { [number]: Piece } = {} -- by place in the layout
+	local foot = field.Low + CastleConfig.Place.Position * Vector3.yAxis
+	local height = field.High.Y - foot.Y
+	local cutter = ShellCutter.new(field)
+	local function add(piece: Piece)
+		for _, index in piece.Cells do
+			local list = piecesOf[index] or {}
+			piecesOf[index] = list
+			table.insert(list, piece)
+		end
+		table.insert(pieces, piece)
+	end
 	if kit then
-		for place, spec in CastleLayout.Pieces do
+		for _, spec in CastleLayout.Pieces do
 			local cells = field:GetCells(spec.Low, spec.High, CastleConfig.Place) -- pieces that overlap share theirs
-			local parts = placePiece(kit, spec, field.Low, height, variant, model)
+			local parts, stand = placePiece(kit, spec, field.Low, foot.Y, height, variant, model)
 			local groups: { [number]: { BasePart } } = {} -- by the share that breaks them
 			for _, part in parts do
-				local isWindow = part.Name == "Tracery" or (part.Name == "Frame" and spec.Kit == "Bay")
+				local isWindow = part.Name == "Tracery"
 				local breakAt = if spec.Tower then CastleConfig.TowerBreak elseif isWindow then CastleConfig.WindowBreak else CastleConfig.WallBreak
 				groups[breakAt] = groups[breakAt] or {}
 				table.insert(groups[breakAt], part)
 			end
 			for breakAt, group in groups do
-				local colors = {}
+				local looks: { Look } = {}
 				for _, part in group do
-					table.insert(colors, part.Color)
+					table.insert(looks, lookOf(part))
 				end
-				local piece: Piece = { Parts = group, Colors = colors, Cells = cells, Left = #cells, Steps = 0, Worn = 0, Broken = false, Tower = spec.Tower, BreakAt = breakAt, Above = {} }
-				for _, index in cells do
-					local list = piecesOf[index] or {}
-					piecesOf[index] = list
-					table.insert(list, piece)
-				end
-				table.insert(pieces, piece)
+				local bodies: { ShellCutter.Body } = {}
 				if spec.Tower then
-					towers[place] = piece
-					local below = spec.Below and towers[spec.Below]
-					if below then
-						table.insert(below.Above, piece)
+					for _, part in group do
+						table.insert(bodies, cutter:Add({ part }, nil, CastleConfig.HoleSize.Tower, part.Name == "Lantern"))
 					end
+				elseif breakAt == CastleConfig.WallBreak then
+					table.insert(bodies, cutter:Add(group, stand, CastleConfig.HoleSize.Wall, false))
+				else
+					table.insert(bodies, cutter:Add(group, nil, CastleConfig.HoleSize.Wall, true))
 				end
+				add({ Parts = group, Looks = looks, Village = false, Cells = cells, Left = #cells, Steps = 0, Worn = 0, Broken = false, Hidden = spec.Tower, BreakAt = breakAt, Fell = 0, Bodies = bodies })
 			end
 			if #cells == 0 then
 				warn(`[CastleShell] no ice behind a {spec.Kit} at {spec.At.Position}`)
@@ -121,10 +230,17 @@ function CastleShell.new(field: MeltField.MeltField, zoneFolder: Instance)
 		end
 	end
 	model.Parent = zoneFolder
+	task.wait()
+	local village = Instance.new("Model")
+	village.Name = "Village"
+	village.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- few parts, and in sight from the gate
+	buildVillage(field, village, cutter, add)
+	village.Parent = zoneFolder
 
 	local self = setmetatable({
 		_field = field,
 		_pieces = pieces,
+		_cutter = cutter,
 		_loose = {} :: { { Cells: { number }, Fell: boolean } }, -- ice that goes with a broken tower piece
 		_remote = Remotes.Event("ShellBroke"),
 	}, CastleShell)
@@ -137,6 +253,34 @@ function CastleShell.new(field: MeltField.MeltField, zoneFolder: Instance)
 		for _, piece in piecesOf[index] or {} do
 			self:_lose(piece, fallen)
 		end
+		cutter:Bore(index)
+	end
+	local carrying: { [Piece]: { At: number, Yes: boolean } } = {} -- asked for every cell: worked out a few times a second
+	field.Bears = function(index: number): boolean
+		for _, piece in piecesOf[index] or {} do
+			if piece.Broken or #piece.Bodies == 0 then
+				continue
+			end
+			local last = carrying[piece]
+			if not last or os.clock() - last.At > 0.2 then
+				last = { At = os.clock(), Yes = cutter:GetStanding(piece.Bodies) >= CastleConfig.WallCarries }
+				carrying[piece] = last
+			end
+			if last.Yes then
+				return true
+			end
+		end
+		return false
+	end
+	field.OnHit = function(stroke: MeltConfig.Stroke, hp: number)
+		cutter:Strike(stroke, hp)
+	end
+	local opened = Remotes.Unreliable("ShellOpened")
+	cutter.OnHole = function(at: Vector3, size: number)
+		opened:FireAllClients(at, size)
+	end
+	cutter.OnBurst = function(parts: { BasePart }, fell: boolean)
+		self._remote:FireAllClients(parts, fell)
 	end
 	return self
 end
@@ -145,29 +289,34 @@ export type CastleShell = typeof(CastleShell.new((nil :: any) :: MeltField.MeltF
 
 local function setShown(piece: Piece, shown: boolean)
 	for number, part in piece.Parts do
-		part.Transparency = if shown then 0 else 1
-		part.CanCollide = shown
-		part.CanQuery = shown
-		part.Color = piece.Colors[number]
-		if part.Name ~= "Lantern" then
-			part.MaterialVariant = CastleConfig.Variant
+		local look = piece.Looks[number]
+		part.Transparency = if shown then look.Transparency else 1
+		part.CanCollide = shown and look.Solid
+		part.CanQuery = shown and look.Solid
+		part.Color = look.Color
+		part.Material = look.Material
+		part.MaterialVariant = look.Variant
+		for _, picture in part:GetChildren() do
+			if picture:IsA("Decal") then
+				picture.Transparency = if shown then 0 else 1
+			end
 		end
 	end
 end
 
--- Breaks a piece, and lets down whatever stood on it.
+-- Breaks what is left of a piece.
 function CastleShell._break(self: any, piece: Piece, fell: boolean)
 	if piece.Broken then
 		return
 	end
 	piece.Broken = true
-	self._remote:FireAllClients(piece.Parts, fell)
-	setShown(piece, false)
-	if piece.Tower then
-		table.insert(self._loose, { Cells = piece.Cells, Fell = fell })
+	local parts = if #piece.Bodies > 0 then self._cutter:Close(piece.Bodies) else piece.Parts
+	if #parts > 0 then
+		self._remote:FireAllClients(parts, fell)
 	end
-	for _, above in piece.Above do
-		self:_break(above, true)
+	setShown(piece, false)
+	if piece.Hidden then
+		table.insert(self._loose, { Cells = piece.Cells, Fell = fell })
 	end
 end
 
@@ -176,10 +325,10 @@ function CastleShell._lose(self: any, piece: Piece, fallen: boolean)
 		return
 	end
 	piece.Left -= 1
-	local gone = 1 - piece.Left / #piece.Cells
-	if gone >= piece.BreakAt then
-		self:_break(piece, fallen)
-		return
+	piece.Fell += if fallen then 1 else 0
+	if 1 - piece.Left / #piece.Cells >= piece.BreakAt then
+		-- It comes down whole if much of its ice did, or else its last crumbs burst.
+		self:_break(piece, piece.Fell / #piece.Cells > 0.3)
 	end
 end
 
@@ -199,15 +348,23 @@ function CastleShell._wear(self: any, piece: Piece, steps: number)
 	if worn ~= piece.Worn then
 		piece.Worn = worn
 		for number, part in piece.Parts do
-			if part.Name ~= "Lantern" then
+			local look = piece.Looks[number]
+			if piece.Village then
+				if not VillageConfig.Details[part.Name] then
+					part.Material = CastleConfig.Material
+					part.MaterialVariant = CastleConfig.Cracks[worn].Variant
+					part.Color = look.Color:Lerp(Color3.new():Lerp(VillageConfig.Frost, VillageConfig.Dim), VillageConfig.FrostShare)
+				end
+			elseif part.Name ~= "Lantern" then
 				part.MaterialVariant = CastleConfig.Cracks[worn].Variant
-				part.Color = piece.Colors[number]:Lerp(CastleConfig.Worn, worn / #CastleConfig.Cracks * 0.35)
+				part.Color = look.Color:Lerp(CastleConfig.Worn, worn / #CastleConfig.Cracks * 0.35)
 			end
 		end
+		self._cutter:Match(piece.Bodies)
 	end
 end
 
--- Takes the ice that went with broken towers out of the field. Returns what went, to be paid for.
+-- Takes the ice that went with broken towers and small things out of the field. Returns what went, to be paid for.
 function CastleShell.TakeLoose(self: CastleShell): { MeltField.Removed }
 	local result = {}
 	while #self._loose > 0 do
@@ -223,8 +380,10 @@ end
 -- A whole castle again (after the field's Refill).
 function CastleShell.Restore(self: CastleShell)
 	table.clear(self._loose)
+	self._cutter:Restore()
 	for _, piece in self._pieces do
 		piece.Broken = false
+		piece.Fell = 0
 		piece.Worn = 0
 		piece.Steps = 0
 		piece.Left = #piece.Cells

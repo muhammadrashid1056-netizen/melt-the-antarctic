@@ -106,9 +106,9 @@ local function findAim(root: BasePart, toolRange: number, keep: boolean): Aim
 		return { Ice = false, FlameEnd = reachEnd, TooFar = true }
 	end
 	if ToolConfig.GetReach(root.Position, position) > range then
-		return { Ice = false, FlameEnd = reachEnd, TooFar = MeltConfig.IsIce(position, result.Material) }
+		return { Ice = false, FlameEnd = reachEnd, TooFar = MeltConfig.IsIceHit(result) }
 	end
-	if MeltConfig.IsIce(position, result.Material) then
+	if MeltConfig.IsIceHit(result) then
 		return { Point = position, Ice = true, FlameEnd = position }
 	end
 	return { Ice = false, FlameEnd = position }

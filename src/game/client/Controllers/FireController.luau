@@ -1,5 +1,5 @@
 --!strict
--- FireController: the old torches and campfires of the siege camp in Zone 2 (Workspace.Scenery.SiegeCamp) are out. Come near and
+-- FireController: the lanterns of the village in Zone 2 (Workspace.Zones.Zone2.Village) are out. Come near and
 -- they flare up by themselves, one after the other, with a violet flame; walk away and they die down again.
 -- Low Performance: no embers, and the light reaches less far. Effects only, on this client. Numbers: EffectsConfig.Fires.
 
@@ -105,22 +105,23 @@ local function setLit(fire: Fire, lit: boolean)
 	end
 end
 
--- The camp streams in and out, so look again for what is there.
+-- The village streams in, and its lanterns break and freeze again: look again for what is there.
 local function look()
-	local scenery = workspace:FindFirstChild("Scenery")
-	local camp = scenery and scenery:FindFirstChild("SiegeCamp")
-	for part in fires do
-		if not part.Parent or not part:IsDescendantOf(workspace) then
+	local zones = workspace:FindFirstChild("Zones")
+	local zone = zones and zones:FindFirstChild("Zone2")
+	local village = zone and zone:FindFirstChild("Village")
+	for part, fire in fires do
+		if not part:IsDescendantOf(workspace) or part.Transparency >= 1 then
+			fire.Place:Destroy()
 			fires[part] = nil
 		end
 	end
-	if not camp then
+	if not village then
 		return
 	end
-	for _, model in camp:GetChildren() do
-		local kind = config.Kinds[model.Name]
-		local part = kind and model:FindFirstChildWhichIsA("BasePart", true)
-		if kind and part and not fires[part] then
+	for _, part in village:GetChildren() do
+		local kind = config.Kinds[part.Name]
+		if kind and part:IsA("BasePart") and part.Transparency < 1 and not fires[part] then
 			fires[part] = build(part, kind)
 		end
 	end

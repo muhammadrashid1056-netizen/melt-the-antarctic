@@ -13,6 +13,7 @@ export type Patch = {
 }
 
 export type Icicles = {
+	FromX: number?, -- only from this world X on
 	Interval: number, -- seconds between icicles per player in the zone
 	NearRange: number, -- studs: an icicle is aimed within this distance of the player
 	WarnSeconds: number, -- warning ring time before it falls
@@ -29,6 +30,7 @@ HazardConfig.FieldMargin = 12 -- studs around a zone's field where its hazards a
 
 HazardConfig.IciclesByZone = {
 	[2] = {
+		FromX = 146, -- the castle hill: none fall on the village
 		Interval = 7,
 		NearRange = 14,
 		WarnSeconds = 1.6,

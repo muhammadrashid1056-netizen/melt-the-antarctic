@@ -92,12 +92,11 @@ EffectsConfig.Footglow = {
 	LightSeconds = 1.8,
 }
 
--- The torches and campfires of the siege camp in Zone 2 (FireController). They light up as you come near.
+-- The lanterns of the village in Zone 2 (FireController). They light up as you come near.
 export type FireLook = { Height: number, Size: number, Rate: number, LightRange: number }
 EffectsConfig.Fires = {
-	Kinds = { -- by the name of the model. Height: where the flame starts, in heights of the model above its middle
-		Torch = { Height = 0.43, Size = 2.8, Rate = 26, LightRange = 34 },
-		Campfire = { Height = 0.15, Size = 4.6, Rate = 30, LightRange = 42 },
+	Kinds = { -- by the name of the part. Height: where the flame starts, in heights of the part above its middle
+		Lamp = { Height = -0.3, Size = 1.5, Rate = 22, LightRange = 34 },
 	} :: { [string]: FireLook },
 	LightAt = 46, -- studs from you
 	OutAt = 120,
@@ -112,10 +111,32 @@ EffectsConfig.Fires = {
 	LightColor = Color3.fromRGB(170, 96, 255),
 }
 
+-- Little stars that hang and twinkle in the air of the village and around the castle (CityStarsController).
+EffectsConfig.CityStars = {
+	Low = Vector3.new(-150, -10, 262), -- the camera is in this box
+	High = Vector3.new(330, 170, 480),
+	Box = Vector3.new(110, 34, 110), -- where they appear, ahead of the camera
+	Ahead = 34,
+	Above = 11, -- studs from the camera to the middle of the box
+	Colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 226, 255), Color3.fromRGB(196, 160, 255) },
+	Rate = 6, -- a second, of each colour
+	Size = 0.26,
+	BigRate = 0.5, -- bright ones with long rays, white
+	BigSize = 0.8,
+	Seconds = NumberRange.new(5, 9),
+	Clear = 0.35, -- how see-through they are at their brightest
+	Brightness = 1.3,
+	LowShare = 0.35, -- in Low Performance mode
+}
+
+-- Out on the lake or down in its hollow, but not in the tunnel that leads out of it.
+function EffectsConfig.IsOverLake(position: Vector3): boolean
+	return position.Y > -24 or position.Z < 776
+end
+
 -- Far-off lightning over the lake of Zone 3 (StormController). Keep it subtle: slow, dim and seldom.
 EffectsConfig.Storm = {
 	Zone = 3,
-	AboveY = -24, -- not down in the tunnel
 	WaitMin = 9, -- seconds between two
 	WaitMax = 22,
 	Spread = 55, -- degrees to the left and right of where you look
@@ -140,7 +161,6 @@ EffectsConfig.Storm = {
 -- Mist that drifts low over the lake of Zone 3 (LakeMistController).
 EffectsConfig.LakeMist = {
 	Zone = 3,
-	AboveY = -24, -- not down in the tunnel
 	Middle = Vector3.new(132, 5, 700), -- of the lake
 	Reach = 150, -- studs from there: the farthest it follows you
 	Ahead = 120, -- none right in front of you: there you would see where a bank cuts the ice

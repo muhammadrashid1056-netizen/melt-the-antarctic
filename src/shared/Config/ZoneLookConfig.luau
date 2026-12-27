@@ -68,12 +68,12 @@ ZoneLookConfig.Skies = {
 	},
 	-- Our own painting: a dark violet night full of stars over a rose-gold horizon, brightest behind the mountain (+Z).
 	Dusk = {
-		Bk = "rbxassetid://101614972881220",
-		Dn = "rbxassetid://75003946974904",
-		Ft = "rbxassetid://136934344932843",
-		Lf = "rbxassetid://77138433340184",
-		Rt = "rbxassetid://83919470988878",
-		Up = "rbxassetid://80053640249313",
+		Bk = "rbxassetid://105309773341764",
+		Dn = "rbxassetid://81247853239155",
+		Ft = "rbxassetid://93960323135084",
+		Lf = "rbxassetid://131302503069352",
+		Rt = "rbxassetid://121186987626424",
+		Up = "rbxassetid://98469034204154",
 	},
 	-- Our own painting, seen through the crevice in the cavern's roof. The moon and the big star are up ahead (+Z).
 	CavernNight = {
@@ -133,16 +133,16 @@ ZoneLookConfig.Looks = {
 		Sky = "Dusk",
 		ClockTime = 16.2,
 		Latitude = 56,
-		Brightness = 1.5,
+		Brightness = 0.75, -- dark: the castle and the houses glow by themselves (Emissive of their materials), and so do lanterns and windows
 		Exposure = -0.1,
-		Ambient = Color3.fromRGB(74, 76, 128),
-		OutdoorAmbient = Color3.fromRGB(84, 88, 146),
+		Ambient = Color3.fromRGB(38, 40, 76),
+		OutdoorAmbient = Color3.fromRGB(44, 47, 88),
 		ColorShiftTop = Color3.fromRGB(255, 160, 164),
 		ColorShiftBottom = Color3.fromRGB(110, 110, 220),
 		ShadowSoftness = 0.45,
 		StarCount = 0,
-		AtmosphereColor = Color3.fromRGB(132, 108, 168),
-		AtmosphereDecay = Color3.fromRGB(214, 128, 160),
+		AtmosphereColor = Color3.fromRGB(62, 46, 92),
+		AtmosphereDecay = Color3.fromRGB(104, 54, 86),
 		AtmosphereDensity = 0.25,
 		AtmosphereHaze = 0.4,
 		AtmosphereGlare = 0,
@@ -267,11 +267,11 @@ ZoneLookConfig.ThawedLooks = {
 	},
 	-- Frozen Forest: the spell is broken. The same starry dusk, with warmer light from the horizon.
 	[2] = {
-		Brightness = 2.1,
+		Brightness = 1.25,
 		Exposure = 0,
 		ColorShiftTop = Color3.fromRGB(255, 186, 140),
-		AtmosphereColor = Color3.fromRGB(156, 122, 166),
-		AtmosphereDecay = Color3.fromRGB(238, 158, 146),
+		AtmosphereColor = Color3.fromRGB(76, 54, 92),
+		AtmosphereDecay = Color3.fromRGB(122, 70, 80),
 	},
 	-- Ice Lakes: the clouds have opened. The same evening, clearer and warmer, over open water.
 	[3] = {
