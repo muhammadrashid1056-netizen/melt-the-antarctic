@@ -6,17 +6,17 @@
 --     Melt        (hold)  Mouse left / ButtonR2 / on-screen Melt button
 --     SwitchTool  (press) Q / ButtonY / on-screen Swap button
 --     Special     right mouse button / ButtonL2 / on-screen button: the weapon's special move. Press: throws a weapon that can be
---                 thrown or calls it back, sets off a flying shot. Hold: throws the Star Heart and
+--                 thrown or calls it back, makes a flying drill grow. Hold: throws the Star Heart and
 --                 steers it (Melt throws it straight, or charges it while held)
 -- A weapon with a Swing starts to move when you press and hits a moment later, where you aim then.
 -- Weapons with a Cooldown each have their own clock, shown as a ring round the crosshair; it goes on while you use another one.
--- The same ring shows the heat of a weapon that overheats. The Star Heart is held to steer (CometController); the Plasma
--- Drill's shot is set off by a second press.
+-- The same ring shows the heat of a weapon that overheats. The Star Heart is held to steer (CometController). The Plasma
+-- Drill is charged by holding and launched by letting go (stepDrill); a press while it flies makes it grow.
 -- Auto-Melt pass (player attribute Pass_AutoMelt): the tool fires on its own while you aim. With a mouse, it fires
 -- whenever the crosshair is on ice in range (no button held). With touch or a gamepad the Melt button becomes
 -- a toggle: tap once to start melting, tap again to stop. The server still checks every hit.
--- Aim: only what the crosshair points at (CameraController.GetAimRay), an ice block or a spot on an ice structure. The tool never
--- picks a target by itself. The arm, tool and flame are ViewmodelController (first person), ToolPoseController (third
+-- Aim: where the crosshair points (CameraController.GetAimRay), whatever is there: every weapon works anywhere, also into the
+-- sky; only ice melts. The tool never picks a target by itself. The arm, tool and flame are ViewmodelController (first person), ToolPoseController (third
 -- person) and ToolFlame.
 
 local Players = game:GetService("Players")
@@ -30,8 +30,10 @@ local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local ToolComet = require(ReplicatedStorage.Shared.Util.ToolComet)
 local ToolHeat = require(ReplicatedStorage.Shared.Util.ToolHeat)
+local AimArc = require(script.Parent.AimArc)
 local CameraController = require(script.Parent.CameraController)
 local CometController = require(script.Parent.CometController)
+local HapticController = require(script.Parent.HapticController)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local NotificationController = require(script.Parent.NotificationController)
 local ThrowController = require(script.Parent.ThrowController)
@@ -50,6 +52,7 @@ local remotes: Folder
 local meltRemote: RemoteEvent
 local meltPointRemote: RemoteEvent
 local equipRemote: RemoteEvent
+local chargeRemote: RemoteEvent
 
 local melting = false
 local autoToggled = false -- Auto-Melt on touch or gamepad: the Melt button toggles
@@ -110,34 +113,36 @@ local function usingMouse(): boolean
 	return UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 end
 
-type Aim = { Block: BasePart?, Point: Vector3?, Ice: boolean, FlameEnd: Vector3, TooFar: boolean?, Normal: Vector3? }
+-- Block or Point: ice in reach, what melts. Spot: where a shot goes; Air: there is nothing there, so it flies on.
+type Aim = { Block: BasePart?, Point: Vector3?, Spot: Vector3, Air: boolean, FlameEnd: Vector3, Normal: Vector3? }
 
--- What the crosshair points at: an ice block, or a spot on an ice structure, in range. Nothing else is ever chosen.
--- `keep`: the tool is already at work; the ice breaks away under it, so the spot may then be slightly further off (within
--- what the server allows).
-local function findAim(root: BasePart, toolRange: number, keep: boolean): Aim
-	local range = toolRange + (if keep then ToolConfig.KeepRange else 0)
+-- What the crosshair points at. `keep`: the tool is already at work; the ice breaks away under it, so the spot may then be
+-- slightly further off (within what the server allows).
+local function findAim(root: BasePart, tool: ToolConfig.Tool, keep: boolean): Aim
+	local range = tool.Range + (if keep then ToolConfig.KeepRange else 0)
 	local ray = CameraController.GetAimRay()
 	local result = workspace:Raycast(ray.Origin, ray.Direction * 500, aimParams)
 	local reachEnd = ray.Origin + ray.Direction * ((ray.Origin - root.Position).Magnitude + range)
 	if not result then
-		return { Ice = false, FlameEnd = reachEnd }
+		return { Spot = reachEnd, Air = true, FlameEnd = reachEnd }
 	end
 	local position = result.Position
-	if isIceBlock(result.Instance) then
-		local block = result.Instance :: BasePart
-		if distanceToBlock(root.Position, block) <= range then
-			return { Block = block, Ice = true, FlameEnd = position, Normal = result.Normal }
-		end
-		return { Ice = false, FlameEnd = reachEnd, TooFar = true }
+	local block = if isIceBlock(result.Instance) then result.Instance :: BasePart else nil
+	local far = if ToolConfig.IsShot(tool)
+		then (position - root.Position).Magnitude
+		elseif block then distanceToBlock(root.Position, block)
+		else ToolConfig.GetReach(root.Position, position)
+	if far > range then
+		return { Spot = reachEnd, Air = true, FlameEnd = reachEnd }
 	end
-	if ToolConfig.GetReach(root.Position, position) > range then
-		return { Ice = false, FlameEnd = reachEnd, TooFar = MeltConfig.IsIceHit(result) }
-	end
-	if MeltConfig.IsIceHit(result) then
-		return { Point = position, Ice = true, FlameEnd = position, Normal = result.Normal }
-	end
-	return { Ice = false, FlameEnd = position, Normal = result.Normal }
+	return {
+		Block = block,
+		Point = if not block and MeltConfig.IsIceHit(result) then position else nil,
+		Spot = position,
+		Air = false,
+		FlameEnd = position,
+		Normal = result.Normal,
+	}
 end
 
 local function hasAutoMelt(): boolean
@@ -146,8 +151,10 @@ end
 
 local function hideAll()
 	flame:Hide()
+	AimArc.Hide()
+	HapticController.Hold(nil, 0)
 	ViewmodelController.Hide()
-	CameraController.SetAimState(false, false)
+	CameraController.SetAimState(false)
 	CameraController.SetMeter(nil)
 	CameraController.SetSteering(false)
 	hitDueAt, struck = nil, nil
@@ -167,26 +174,34 @@ local function orbPrompt(charges: boolean): string
 	return if charges then `Hold {if touch then "Melt" elseif pad then "R2" else "the left mouse button"} to charge the orb. Then tap to throw it or {steer} to steer it` else `Tap to throw the orb, {steer} to steer it`
 end
 
-local function ask(aim: Aim)
-	if aim.Block then
+local function ask(tool: ToolConfig.Tool, aim: Aim)
+	if ToolConfig.IsShot(tool) then
+		meltPointRemote:FireServer(aim.Spot, aim.Air)
+	elseif aim.Block then
 		meltRemote:FireServer(aim.Block)
 	elseif aim.Point then
 		meltPointRemote:FireServer(aim.Point)
+	elseif not tool.Swing then
+		meltPointRemote:FireServer(aim.FlameEnd, true) -- a flame in the air: so that the others see it
 	end
 end
 
 -- One hit where the player aims now. `asked`: the server knows already.
-local function hit(toolId: string, root: BasePart, tip: Vector3, aim: Aim, now: number, asked: boolean?)
+local function hit(tool: ToolConfig.Tool, root: BasePart, tip: Vector3, aim: Aim, asked: boolean?)
 	if not asked then
-		ask(aim)
+		ask(tool, aim)
 	end
-	CameraController.Pulse()
 	local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
-	if aim.Block then
-		ToolHitEffects.Show(player, toolId, eye, tip, aim.FlameEnd, true, false)
-	elseif aim.Point then
+	if ToolConfig.IsShot(tool) or tool.Swing then
+		HapticController.Play(tool.Id)
+	end
+	if ToolConfig.IsShot(tool) then
+		CameraController.Pulse()
+		ToolHitEffects.Show(player, tool.Id, eye, tip, aim.Spot, not aim.Air, true, aim.Air)
+	elseif aim.Block or aim.Point then
 		-- Shown at once, before the server's answer, which hides the network delay.
-		ToolHitEffects.Show(player, toolId, eye, tip, aim.Point, aim.Ice, true)
+		CameraController.Pulse()
+		ToolHitEffects.Show(player, tool.Id, eye, tip, aim.Point or aim.FlameEnd, true, aim.Point ~= nil)
 	end
 end
 
@@ -218,6 +233,7 @@ local function stepComet(tool: ToolConfig.Tool, form: number, root: BasePart, ti
 			if CometController.Launch(eye, tip, target) then
 				CometController.Steer(target, steer)
 				CameraController.Pulse()
+				HapticController.Play(tool.Id)
 			end
 		end
 		return
@@ -250,6 +266,59 @@ local function stepComet(tool: ToolConfig.Tool, form: number, root: BasePart, ti
 	if throw and ready and not free then
 		chargeHeldAt = nil
 		orbLeavesAt = now + ViewmodelController.FlickOrb()
+	end
+end
+
+-- The Plasma Drill. Hold: it charges, which takes ToolConfig.Shot.ChargeSeconds; let go and it launches, wherever you aim. Let
+-- go too soon and the charge fades. A press while one is on its way makes that one grow, and only that.
+-- With Auto-Melt and a mouse it charges and launches by itself while you aim at ice.
+local drillFrom: number? = nil -- os.clock it began to charge
+local drillCharge = 0
+local drillSpent = false -- this press made one grow: it doesn't charge the next
+local function stepDrill(tool: ToolConfig.Tool, shot: ToolConfig.Shot, root: BasePart, tip: Vector3, aim: Aim, justPressed: boolean, auto: boolean, dt: number)
+	local now = os.clock()
+	local free = CameraController.IsMouseFree()
+	if not free and (justPressed or throwAsked) and ShotController.Grow(tool) then
+		ViewmodelController.Grow()
+		drillSpent = justPressed
+	end
+	throwAsked = false
+	if not melting then
+		drillSpent = false
+	end
+	local held = (melting and not drillSpent) or (auto and not melting)
+	local left = (readyAt[tool.Id] or 0) - now
+	if free then
+		held = false
+		if drillFrom then
+			drillFrom = nil
+			chargeRemote:FireServer(false)
+		end
+	end
+	if drillFrom then
+		local before = drillCharge
+		drillCharge = math.clamp((now - drillFrom) / shot.ChargeSeconds, 0, 1)
+		if drillCharge >= 1 and before < 1 then
+			ViewmodelController.ChargeOrb()
+			CameraController.Pulse()
+			CameraController.Shake(0.07, 0.25)
+			SoundController.Play("DrillReady", tip)
+			HapticController.Play("Ready")
+		end
+		if drillCharge >= 1 and (not held or (auto and not melting)) then
+			drillFrom, drillCharge = nil, 0
+			readyAt[tool.Id] = now + 1 / tool.HitsPerSecond
+			ViewmodelController.Fire()
+			hit(tool, root, tip, aim)
+		elseif not held then
+			drillFrom = nil
+			chargeRemote:FireServer(false)
+		end
+	elseif held and left <= shot.ChargeSeconds then
+		drillFrom, drillCharge = now, 0
+		chargeRemote:FireServer(true)
+	else
+		drillCharge = math.max(drillCharge - dt * 3, 0)
 	end
 end
 
@@ -300,6 +369,13 @@ local function step(dt: number)
 			NotificationController.Show(orbPrompt(charges), 6)
 		end
 	end
+	if tool.Shot and not told[tool.Id] then
+		told[tool.Id] = true
+		local input = UserInputService.PreferredInput
+		local button = if input == Enum.PreferredInput.Touch then "Melt" elseif input == Enum.PreferredInput.Gamepad then "R2" else "the left mouse button"
+		NotificationController.Show(`Hold {button} for {tool.Shot.ChargeSeconds} seconds, then let go to launch the drill. Press again while it flies to make it huge!`, 7)
+	end
+	CameraController.SetCrosshair(toolId :: string)
 	CameraController.SetHoleSize(MeltConfig.GetBrush(toolId :: string, form).Radius)
 	local ready = if canThrow then ThrowController.GetReady(toolId :: string) else 1
 	local now = os.clock()
@@ -319,6 +395,15 @@ local function step(dt: number)
 		end
 	elseif tool.Overheat then
 		CameraController.SetMeter(if heatState.Value > 0.02 then heatState.Value else nil, if locked or heatState.Value > 0.75 then LOCKED else HOT)
+	elseif tool.Shot then
+		local wait = tool.Shot.ChargeSeconds -- it can be charged for the last part of its wait
+		local left = (readyAt[tool.Id] or 0) - now - wait
+		loaded = left <= 0.1
+		if drillCharge > 0 then
+			CameraController.SetMeter(drillCharge, tool.FlameColor:Lerp(Color3.new(1, 1, 1), if drillCharge >= 1 then 0.55 else 0.25))
+		else
+			CameraController.SetMeter(if left > 0 then 1 - left / (interval - wait) else nil)
+		end
 	elseif tool.Cooldown then
 		local left = (readyAt[tool.Id] or 0) - now
 		loaded = left <= 0.25
@@ -327,12 +412,12 @@ local function step(dt: number)
 		CameraController.SetMeter(if ready < 1 then ready else nil)
 	end
 
-	local aim = findAim(root, tool.Range, wasMelting)
+	local aim = findAim(root, tool, wasMelting)
 	local onTarget = aim.Block ~= nil or aim.Point ~= nil
 	-- With Auto-Melt and a mouse the tool fires by itself, but only at what you point at.
 	local using = not out and not throwDueAt and (melting or autoToggled or (auto and usingMouse() and onTarget)) and not CameraController.IsMouseFree() and not locked
 	wasMelting = using and onTarget
-	CameraController.SetAimState(onTarget, using and aim.TooFar == true and not tool.Comet)
+	CameraController.SetAimState(onTarget)
 
 	-- The flame glides after the crosshair instead of jumping.
 	flameEnd = if using and wasUsing then flameEnd:Lerp(aim.FlameEnd, 1 - math.exp(-ViewConfig.AimSmoothing * dt)) else aim.FlameEnd
@@ -346,6 +431,15 @@ local function step(dt: number)
 	else
 		orbLeavesAt, chargeHeldAt = nil, nil
 	end
+	if not tool.Shot then
+		drillCharge = 0
+		if drillFrom then
+			drillFrom = nil
+			chargeRemote:FireServer(false)
+		end
+	end
+	ViewmodelController.SetCharge(drillCharge)
+	ViewmodelController.SetHeat(if tool.Overheat then heatState.Value else 0)
 	local tip: Vector3
 	if CameraController.IsFirstPerson() then
 		tip = ViewmodelController.Update(dt, toolId :: string, using, flameEnd, form)
@@ -360,16 +454,22 @@ local function step(dt: number)
 		end
 	end
 	stepHeat(tool, form, using, tip, now, dt)
-	flame:Update(toolId :: string, tip, flameEnd, if tool.Comet then CometController.IsOut() else using, not out, if tool.Overheat then heatState.Value else nil, form, if using then aim.Normal else nil)
+	-- The drill sounds while it is charged.
+	local working = if tool.Comet then CometController.IsOut() elseif tool.Shot then drillFrom ~= nil else using
+	HapticController.Hold(if working then toolId :: string else nil, if tool.Overheat then heatState.Value else drillCharge)
+	if tool.Shot and drillFrom and drillCharge > 0.12 then
+		AimArc.Show(tool.Shot, root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0), aim.Spot, drillCharge, tool.FlameColor)
+	else
+		AimArc.Hide()
+	end
+	flame:Update(toolId :: string, tip, flameEnd, working, not out, if tool.Overheat then heatState.Value elseif tool.Shot then drillCharge else nil, form, if using then aim.Normal else nil)
 	if tool.Comet then
 		stepComet(tool, form, root, tip, justPressed, autoToggled or (auto and usingMouse() and onTarget))
 		return
 	end
-	if tool.Shot and (justPressed or throwAsked) then
-		throwAsked = false
-		if ShotController.SetOff(tool) then
-			return
-		end
+	if tool.Shot then
+		stepDrill(tool, tool.Shot, root, tip, aim, justPressed, auto and usingMouse() and onTarget, dt)
+		return
 	end
 
 	if throwDueAt and not canThrow then
@@ -407,26 +507,26 @@ local function step(dt: number)
 	-- The server is told a ping early, so that the ice breaks when the blade lands and not later.
 	if hitDueAt and not struck and onTarget and now >= hitDueAt - math.min(player:GetNetworkPing(), ToolConfig.MostPing) - ToolConfig.ShowSeconds then
 		struck = aim
-		ask(aim)
+		ask(tool, aim)
 	end
 	if hitDueAt and now >= hitDueAt then
 		hitDueAt = nil
 		local seen = struck
 		struck = nil
 		if seen then
-			hit(toolId :: string, root, tip, seen, now, true)
+			hit(tool, root, tip, seen, true)
 			ViewmodelController.Impact()
 			CameraController.Shake(0.13 + 0.02 * form, 0.26)
 		end
 	end
 	local swing = tool.Swing
-	if not using or (not onTarget and not swing) or now < (if tool.Cooldown then readyAt[tool.Id] or 0 else nextHitAt) then
+	if not using or now < (if tool.Cooldown then readyAt[tool.Id] or 0 else nextHitAt) then
 		return
 	end
 	if tool.Cooldown then
 		readyAt[tool.Id] = now + interval
 		ViewmodelController.Fire()
-		hit(toolId :: string, root, tip, aim, now)
+		hit(tool, root, tip, aim)
 		return
 	end
 	-- Keeps the average rate exact although frames don't line up with it.
@@ -439,7 +539,7 @@ local function step(dt: number)
 		return
 	end
 	ViewmodelController.Kick()
-	hit(toolId :: string, root, tip, aim, now)
+	hit(tool, root, tip, aim)
 end
 
 -- The player's tools, in shop order (attributes ToolLevel_<Id>, 0 = not owned).
@@ -598,8 +698,8 @@ local function buildInputs(meltButton: TextButton, swapButton: TextButton, throw
 	melt.StateChanged:Connect(function(state: any)
 		local equipped = ToolConfig.Tools[tostring(player:GetAttribute("EquippedTool"))]
 		local comet = equipped and equipped.Comet
-		if comet and ToolComet.CanCharge(comet, ToolConfig.GetPlayerForm(player, equipped.Id)) then
-			autoToggled = false -- holding it charges the orb
+		if equipped and (equipped.Shot or (comet and ToolComet.CanCharge(comet, ToolConfig.GetPlayerForm(player, equipped.Id)))) then
+			autoToggled = false -- holding it charges the orb or the drill
 		elseif hasAutoMelt() and not usingMouse() then
 			-- Auto-Melt on touch or gamepad: each press toggles melting on or off.
 			if state == true then
@@ -631,6 +731,7 @@ function ToolController.Start()
 	meltRemote = remotes:WaitForChild("MeltBlock") :: RemoteEvent
 	meltPointRemote = remotes:WaitForChild("MeltPoint") :: RemoteEvent
 	equipRemote = remotes:WaitForChild("EquipTool") :: RemoteEvent
+	chargeRemote = remotes:WaitForChild("CometCharge") :: RemoteEvent
 	aimParams.FilterDescendantsInstances = { workspace:WaitForChild("Zones"), workspace.Terrain }
 	flame = ToolFlame.new()
 	CometController.OnLetGo = function()

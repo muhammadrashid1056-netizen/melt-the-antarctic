@@ -28,8 +28,10 @@ local faceSpawn = 0 -- frames left in which a new character's view turns to wher
 local crosshair: Frame
 local ring: UIStroke
 local dot: Frame
-local closer: TextLabel
 local hint: TextLabel
+local tickFrames: { Frame } = {}
+local crossTool = "" -- whose crosshair is shown
+local ringShown = true
 local pulse = 0
 local crossSize = 24 -- pixels, with the size of the hole the weapon makes
 local crossShown = 24
@@ -167,13 +169,50 @@ function CameraController.AddLook(pixels: Vector2)
 	pendingLook += pixels
 end
 
--- `ready`: what you point at will melt. `tooFar`: it would, from nearer by.
-function CameraController.SetAimState(ready: boolean, tooFar: boolean)
-	closer.Visible = tooFar
+-- `ready`: the crosshair is on something that melts.
+function CameraController.SetAimState(ready: boolean)
 	local color = if ready then Color3.fromRGB(255, 176, 66) else Color3.new(1, 1, 1)
 	ring.Color = color
 	dot.BackgroundColor3 = color
-	ring.Transparency = if ready then 0.1 else 0.55
+	ring.Transparency = if not ringShown then 1 elseif ready then 0.1 else 0.55
+	for _, frame in tickFrames do
+		frame.BackgroundColor3 = color
+		frame.BackgroundTransparency = if ready then 0.05 else 0.35
+	end
+end
+
+-- Every weapon has its own (ViewConfig.Crosshairs).
+function CameraController.SetCrosshair(toolId: string)
+	if toolId == crossTool then
+		return
+	end
+	crossTool = toolId
+	local config = ViewConfig.Crosshairs[toolId] or ViewConfig.Crosshairs.Other
+	ringShown = config.Ring
+	dot.Size = UDim2.fromOffset(config.Dot, config.Dot)
+	for _, frame in tickFrames do
+		frame:Destroy()
+	end
+	table.clear(tickFrames)
+	for index, tick in config.Ticks do
+		local turn = math.rad(tick.Turn)
+		local out = Vector2.new(math.sin(turn), -math.cos(turn))
+		local away = out * (tick.Gap + tick.Long / 2)
+		local frame = Instance.new("Frame")
+		frame.Name = "Tick"
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Position = UDim2.new(0.5 + out.X / 2, away.X, 0.5 + out.Y / 2, away.Y)
+		frame.Size = UDim2.fromOffset(tick.Wide, tick.Long)
+		frame.Rotation = tick.Turn
+		frame.BorderSizePixel = 0
+		frame.Parent = crosshair
+		Instance.new("UICorner", frame).CornerRadius = UDim.new(0.5, 0)
+		local edge = Instance.new("UIStroke")
+		edge.Color = Color3.fromRGB(20, 30, 50)
+		edge.Transparency = 0.6
+		edge.Parent = frame
+		tickFrames[index] = frame
+	end
 end
 
 -- The crosshair's ring is wider for weapons that make a wider hole (`radius` in studs).
@@ -318,20 +357,6 @@ local function buildGui()
 		gradient.Parent = stroke
 		meterStrokes[index], meterHalves[index] = stroke, gradient
 	end
-
-	closer = Instance.new("TextLabel")
-	closer.Name = "GetCloser"
-	closer.AnchorPoint = Vector2.new(0.5, 0)
-	closer.Position = UDim2.new(0.5, 0, 1, 6)
-	closer.Size = UDim2.fromOffset(120, 18)
-	closer.BackgroundTransparency = 1
-	closer.Font = Enum.Font.FredokaOne
-	closer.TextSize = 15
-	closer.TextColor3 = Color3.new(1, 1, 1)
-	closer.TextStrokeTransparency = 0.3
-	closer.Text = "Get closer"
-	closer.Visible = false
-	closer.Parent = crosshair
 
 	hint = Instance.new("TextLabel")
 	hint.Name = "MouseHint"

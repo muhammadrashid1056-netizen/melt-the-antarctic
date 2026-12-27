@@ -17,7 +17,7 @@ export type Sfx = {
 	Fade: { In: number, Out: number }?, -- seconds; for long sounds: they swell, die away, and are never cut off by the next one
 }
 
-export type Loop = { Id: number, From: number, To: number, Volume: number, Pitch: number }
+export type Loop = { Id: number, From: number, To: number, Volume: number, Pitch: number, Rise: number? } -- Rise: how much higher it gets as it is charged (1 = twice as high)
 
 export type Track = { Id: string, Volume: number }
 
@@ -87,9 +87,15 @@ SoundConfig.Sfx = {
 	AxeSwing = { Clips = { { Id = 9114446277, From = 0.15, To = 0.7 } }, Volume = 0.4, PitchMin = 1.25, PitchMax = 1.45, MinInterval = 0.15, Range = 60 }, -- a fiery swish
 	AxeHit = { Clips = { { Id = 9113216700, To = 1.1 }, { Id = 9125366799, To = 1.1 } }, Volume = 0.65, PitchMin = 1.05, PitchMax = 1.25, MinInterval = 0.1, Range = 110 },
 	AxeCatch = { Clips = { { Id = 9120388507, To = 0.5 }, { Id = 9120388733, To = 0.5 } }, Volume = 0.3, PitchMin = 1.2, PitchMax = 1.4, MinInterval = 0.2, Range = 40 }, -- back in the hand
-	LavaShot = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.9, PitchMin = 0.8, PitchMax = 0.95, MinInterval = 0.1, Range = 80 },
-	Muzzle = { Clips = { { Id = 9117985933, From = 0.15, To = 1 }, { Id = 9117986652, From = 0.15, To = 1 } }, Volume = 0.85, PitchMin = 0.62, PitchMax = 0.72, MinInterval = 0.1, Range = 110 }, -- the deep thump of a heavy shot
-	PlasmaBolt = { Clips = { { Id = 9117405979 }, { Id = 9117406165 } }, Volume = 0.7, PitchMin = 0.8, PitchMax = 1, MinInterval = 0.1, Range = 90 },
+	-- The Lava Cannon: a wet glug, and it lands with a heavy splat.
+	LavaShot = { Clips = { { Id = 9125498766, From = 0.18, To = 0.85 } }, Volume = 3, PitchMin = 0.5, PitchMax = 0.6, MinInterval = 0.1, Range = 100 },
+	LavaThump = { Clips = { { Id = 9116973348 } }, Volume = 0.5, PitchMin = 0.42, PitchMax = 0.5, MinInterval = 0.1, Range = 110 },
+	LavaSplat = { Clips = { { Id = 9125702803 }, { Id = 9125702439 }, { Id = 9125703168 }, { Id = 9125703162 } }, Volume = 2.6, PitchMin = 0.42, PitchMax = 0.55, MinInterval = 0.1, Range = 160, Voices = 4 },
+	RocketThump = { Clips = { { Id = 9116973350 }, { Id = 9116973593 }, { Id = 9116973348 } }, Volume = 0.75, PitchMin = 0.68, PitchMax = 0.78, MinInterval = 0.1, Range = 130 }, -- a rocket leaves its tube, like a mortar
+	-- The Plasma Drill: while it is charged and flies it whines (ToolLoops). A clank when it is ready, a crackling whoosh when it leaves.
+	DrillReady = { Clips = { { Id = 9114583506, From = 1.95, To = 2.7 } }, Volume = 0.6, PitchMin = 1.1, PitchMax = 1.2, MinInterval = 0.3, Range = 60 },
+	DrillLaunch = { Clips = { { Id = 9114157695, From = 0.2, To = 1.1 }, { Id = 9114156616, To = 0.9 } }, Volume = 1.7, PitchMin = 0.6, PitchMax = 0.7, MinInterval = 0.1, Range = 110 },
+	PlasmaGrow = { Clips = { { Id = 9117405979 }, { Id = 9117406165 } }, Volume = 0.9, PitchMin = 0.45, PitchMax = 0.52, MinInterval = 0.2, Range = 160 }, -- the drill swells up
 	Blast = { -- lava and thermite
 		Clips = { { Id = 9117985933, From = 0.15, To = 1.4 }, { Id = 9117986652, From = 0.15 } },
 		Volume = 0.8, PitchMin = 0.7, PitchMax = 0.9, MinInterval = 0.15, Range = 160,
@@ -99,10 +105,16 @@ SoundConfig.Sfx = {
 	CometLaunch = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.5, PitchMin = 0.95, PitchMax = 1.1, MinInterval = 0.1, Range = 80 },
 	OrbCharged = { Clips = { { Id = 9114446277, From = 0.15, To = 1.2 } }, Volume = 0.55, PitchMin = 1.45, PitchMax = 1.55, MinInterval = 0.3, Range = 80 },
 	CometBurst = { Clips = { { Id = 9113216700, To = 1.4 }, { Id = 9125366799, To = 1.4 } }, Volume = 0.8, PitchMin = 0.75, PitchMax = 0.9, MinInterval = 0.1, Range = 140 },
-	RocketLaunch = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.7, PitchMin = 1.45, PitchMax = 1.65, MinInterval = 0.1, Range = 90 },
-	RocketBurst = { Clips = { { Id = 9117985933, From = 0.15, To = 1.4 }, { Id = 9117986652, From = 0.15 } }, Volume = 0.6, PitchMin = 1.25, PitchMax = 1.4, MinInterval = 0.1, Range = 160 },
-	SparkPop = { Clips = { { Id = 9117985933, From = 0.15, To = 0.9 } }, Volume = 0.32, PitchMin = 1.6, PitchMax = 2, MinInterval = 0.04, Range = 130, Voices = 4 },
-	SparkCrackle = { Clips = { { Id = 9116275998, To = 0.6 } }, Volume = 0.25, PitchMin = 1.3, PitchMax = 1.7, MinInterval = 0.05, Range = 110, Voices = 3 },
+	RocketLaunch = { Clips = { { Id = 9125648149, From = 0.07 } }, Volume = 0.9, PitchMin = 0.95, PitchMax = 1.1, MinInterval = 0.1, Range = 90 }, -- and it whistles away
+	RocketBurst = { Clips = { { Id = 9116973611 }, { Id = 9116973607 } }, Volume = 0.55, PitchMin = 0.95, PitchMax = 1.1, MinInterval = 0.1, Range = 190 },
+	SparkPop = { Clips = { { Id = 9116973350, To = 0.4 }, { Id = 9116973593, To = 0.4 } }, Volume = 0.2, PitchMin = 1.5, PitchMax = 2, MinInterval = 0.05, Range = 160, Voices = 5 },
+	SparkCrackle = { Clips = { { Id = 9114447505, From = 0.4, To = 1.6 }, { Id = 9114447275, From = 0.35, To = 1.5 }, { Id = 9114447277, From = 0.45, To = 1.5 } }, Volume = 0.9, PitchMin = 0.95, PitchMax = 1.15, MinInterval = 0.25, Range = 170, Voices = 3 }, -- real fireworks
+	-- Hands at work, and hot metal that cools down.
+	RocketGrab = { Clips = { { Id = 9116974047, To = 0.4 } }, Volume = 0.4, PitchMin = 1.1, PitchMax = 1.25, MinInterval = 0.2, Range = 30 },
+	RocketLoad = { Clips = { { Id = 9116973855, From = 0.83 }, { Id = 9116974047, From = 0.57 } }, Volume = 0.6, PitchMin = 0.95, PitchMax = 1.05, MinInterval = 0.2, Range = 40 },
+	CellOut = { Clips = { { Id = 9116738000, From = 0.1 } }, Volume = 1.1, PitchMin = 1.05, PitchMax = 1.15, MinInterval = 0.2, Range = 30 },
+	CellIn = { Clips = { { Id = 9116738317, From = 0.08, To = 0.7 } }, Volume = 0.8, PitchMin = 0.85, PitchMax = 0.95, MinInterval = 0.2, Range = 40 },
+	CoolHiss = { Clips = { { Id = 9119625292 }, { Id = 9119623306 } }, Volume = 0.12, PitchMin = 1.4, PitchMax = 1.6, MinInterval = 1, Range = 30 },
 	Zap = { Clips = { { Id = 9116275998 } }, Volume = 0.6, PitchMin = 0.9, PitchMax = 1.05, MinInterval = 0.1, Range = 130 },
 	ZapJump = { Clips = { { Id = 9116275998, To = 0.7 } }, Volume = 0.3, PitchMin = 1.15, PitchMax = 1.4, MinInterval = 0.04, Range = 110, Voices = 4 },
 	SunCall = { Clips = { { Id = 9114446277, From = 0.15 } }, Volume = 0.6, PitchMin = 0.5, PitchMax = 0.55, MinInterval = 0.3, Range = 160 },
@@ -116,12 +128,14 @@ SoundConfig.Sfx = {
 	EventStart = { Clips = { { Id = 9119077201 } }, Volume = 0.35, PitchMin = 0.9, PitchMax = 0.9, MinInterval = 1 }, -- a ship's horn
 } :: { [string]: Sfx }
 
--- What a tool sounds like while it is on, by tool id. The part From..To repeats. Weapons that fire something only have shots.
+-- What a tool sounds like while it is on, by tool id. The part From..To repeats. The drill whines while it is charged, and as it flies (DrillFlight).
 SoundConfig.ToolLoops = {
 	Lighter = { Id = 9120192582, From = 1.8, To = 6, Volume = 2, Pitch = 1.1 },
 	Blowtorch = { Id = 9114199884, From = 2.7, To = 5.7, Volume = 1.8, Pitch = 1 },
 	Flamethrower = { Id = 9125934760, From = 1, To = 4.4, Volume = 1.8, Pitch = 1 },
 	SolarLens = { Id = 9114245635, From = 0.4, To = 7, Volume = 0.3, Pitch = 1.3 }, -- while its comet is out
+	PlasmaDrill = { Id = 9114243723, From = 0.9, To = 3.6, Volume = 0.55, Pitch = 0.5, Rise = 1.5 },
+	DrillFlight = { Id = 9114243723, From = 0.9, To = 3.6, Volume = 0.6, Pitch = 0.42, Rise = 1.3 },
 } :: { [string]: Loop }
 
 SoundConfig.LoopFade = 12 -- how fast a tool's sound comes and goes (higher = quicker)

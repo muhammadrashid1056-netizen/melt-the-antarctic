@@ -36,7 +36,7 @@ export type Tool = {
 }
 
 export type Overheat = { Seconds: number, Cool: number, BestCool: number, Locked: number } -- seconds until full, to cool (in the strongest form), locked when full
-export type Spread = { Sparks: { number }, Away: number, Seconds: number, Step: number, Radius: number, Middle: number } -- how many by form (the first one bursts in the middle), studs from the middle, seconds they fly, seconds between two of them; the radius of each star and the middle's share of the power
+export type Spread = { Sparks: { number }, Away: number, Seconds: number, Late: number, Radius: number, Middle: number } -- how many by form (the first one is the rocket itself), studs from the middle, seconds the small rockets fly at least, and up to so much longer; the radius of each small one and the middle's share of the power
 export type Chain = { Jumps: { number }, Range: number, Apart: number, Step: number } -- how many by form, studs per jump, least studs between spots, seconds per jump
 export type Fall = { Height: number, Seconds: number, Sink: number, Widths: { number }, Size: number } -- studs, seconds until it touches, seconds it melts in, share of the radius each time, studs across
 export type Comet = {
@@ -88,9 +88,22 @@ export type Throw = {
 	Cooldown: number, -- seconds after it is back in the hand
 }
 
--- Leaves through the spot you aim at and falls more and more; the hole follows its way.
--- Blast: studs of the hole if you set it off right away.
-export type Shot = { Speed: number, Gravity: number, Seconds: number, Size: number, Blast: number } -- studs per second (squared), longest flight, studs across
+-- Charged by holding, launched by letting go. It flies slowly in an arc through the spot you aim at and bores on until it
+-- reaches the ground. Pressed again on the way, it swells up to GrowSize.
+export type Shot = {
+	Speed: number, -- studs per second
+	Gravity: number,
+	Seconds: number, -- longest flight
+	Muzzle: number, -- studs in front of the eye where it starts
+	ChargeSeconds: number,
+	Size: number, -- studs across
+	GrowSize: number, -- studs across once it has swollen up
+	GrowSeconds: number,
+	GrowSpeed: number, -- how much faster it goes on along the same arc then
+	GrowRadius: number, -- studs around its way that melt then (before: MeltConfig.Brushes)
+	Blast: number, -- studs: where it hits the ground
+	GrowBlast: number,
+}
 
 local ToolConfig = {}
 
@@ -126,7 +139,7 @@ ToolConfig.Tools = {
 		FlameColor = Color3.fromRGB(255, 170, 60),
 		BeamWidth = 0.3,
 		Feel = "Bites small chunks out of the ice.",
-		Forms = { "a taller flame", "a golden flame", "a white flame" },
+		Forms = { "a taller flame and golden studs", "a golden flame and a gem", "a white flame, wings and wild tricks" },
 	},
 	Blowtorch = {
 		Id = "Blowtorch",
@@ -141,7 +154,7 @@ ToolConfig.Tools = {
 		FlameColor = Color3.fromRGB(90, 170, 255),
 		BeamWidth = 0.6,
 		Feel = "Digs narrow, deep holes.",
-		Forms = { "a sharper blue jet", "a violet jet", "a white jet" },
+		Forms = { "a sharper blue jet with a ring", "a violet jet and a second bottle", "a white jet and a crowned nozzle" },
 	},
 	-- One heavy swing a second. From level 4 you can throw it and call it back. 13 x 1 = 13 HP/s at level 1.
 	EmberAxe = {
@@ -188,14 +201,14 @@ ToolConfig.Tools = {
 		Tier = 5,
 		Damage = 25,
 		HitsPerSecond = 6,
-		Range = 18,
+		Range = 30,
 		Price = 150000,
 		UnlockZone = 3,
 		Order = 5,
 		FlameColor = Color3.fromRGB(255, 120, 30),
 		BeamWidth = 1.4,
-		Feel = "Sweeps a wide cone. Let go before it gets too hot!",
-		Forms = { "a brighter flame with embers", "hotter fire with a blue jet", "the hottest fire with a violet jet, cools faster" },
+		Feel = "A long, roaring stream of fire. Let go before it gets too hot!",
+		Forms = { "side burners, and fire with a blue heart", "BLUE fire with orange edges, and heat coils", "a dragon that spits pure blue fire, cools faster" },
 		Overheat = { Seconds = 7, Cool = 3, BestCool = 2.2, Locked = 3 },
 		SplashRadius = 9,
 		SplashFactor = 0.5,
@@ -207,37 +220,36 @@ ToolConfig.Tools = {
 		Tier = 6,
 		Damage = 2000,
 		HitsPerSecond = 0.4,
-		Range = 60,
+		Range = 150,
 		Price = 650000, -- docs/balance/weapons.py
 		UnlockZone = 3,
 		Order = 6,
 		FlameColor = Color3.fromRGB(232, 92, 78),
 		BeamWidth = 1,
-		Feel = "Shoots dead straight. The rocket bursts, and every star melts a hole of its own.",
-		Forms = { "sparks in two colors", "sparks that crackle a second time", "a rainbow of eleven stars" },
+		Feel = "Shoots dead straight. The rocket blows up and throws small rockets out to all sides, and each melts a hole of its own.",
+		Forms = { "side rockets, and ten small rockets in four colors", "a ring of barrels, and fourteen small rockets that crackle twice", "six rockets round the big one: twenty small rockets in every color" },
 		LevelShare = 0.22,
 		Cooldown = true,
-		Lob = { Speed = 150, Height = 0.4, Size = 1 }, -- as good as straight
-		Spread = { Sparks = { 8, 8, 9, 12 }, Away = 20, Seconds = 0.36, Step = 0.045, Radius = 0.74, Middle = 0.3 },
+		Lob = { Speed = 78, Height = 0.4, Size = 1 }, -- as good as straight
+		Spread = { Sparks = { 7, 11, 15, 21 }, Away = 34, Seconds = 0.95, Late = 0.7, Radius = 0.74, Middle = 0.3 },
 	},
-	-- Its shot bores a long tunnel and hardly falls; pressed again on the way it bursts with the power it has left.
-	-- 6,600 / 2 s = 3,300 HP/s.
+	-- 13,200 / 4 s = 3,300 HP/s; 2 of the 4 seconds are for charging the next one.
 	PlasmaDrill = {
 		Id = "PlasmaDrill",
 		DisplayName = "Plasma Drill",
 		Tier = 7,
-		Damage = 6600,
-		HitsPerSecond = 0.5,
-		Range = 130, -- of the spot you aim at, so you can go on boring deep in a hole; the shot flies on
+		Damage = 13200,
+		HitsPerSecond = 0.25,
+		Range = 120, -- of the spot it flies through; it goes on until it reaches the ground
 		Price = 1200000,
 		UnlockZone = 4,
 		Order = 7,
-		FlameColor = Color3.fromRGB(138, 92, 214),
+		FlameColor = Color3.fromRGB(240, 104, 92),
 		BeamWidth = 1.2,
-		Feel = "Hits like a truck and bores a long, straight tunnel. Press again to set it off on the way.",
-		Forms = { "a brighter core", "crystals that spiral round the shot", "a star burst when it goes off" },
+		Feel = "Hold for 2 seconds, then let go: a slow drill of plasma flies where you aim and sinks in an arc to the ground. Press again and it grows as big as a tent and shoots off fifteen times as fast.",
+		Forms = { "amber plasma and a second bottle", "jade plasma, claws and crawling lightning", "white gold with a turning crown, and a star burst on the ground" },
 		Cooldown = true,
-		Shot = { Speed = 160, Gravity = 12, Seconds = 1.5, Size = 3, Blast = 18 },
+		Shot = { Speed = 12.8, Gravity = 0.5, Seconds = 40, GrowSpeed = 15, Muzzle = 4, ChargeSeconds = 2, Size = 3.6, GrowSize = 16, GrowSeconds = 0.3, GrowRadius = 11, Blast = 10, GrowBlast = 15 },
 		PierceLength = 14,
 		PierceFactor = 0.75,
 	},
@@ -255,7 +267,7 @@ ToolConfig.Tools = {
 		FlameColor = Color3.fromRGB(96, 168, 226),
 		BeamWidth = 1,
 		Feel = "Lightning that jumps on to three more spots.",
-		Forms = { "thicker lightning", "four jumps", "five jumps, and arcs that crawl over the coil" },
+		Forms = { "glowing coils and thicker lightning", "three prongs and four jumps", "a turning crown, five jumps and crawling arcs" },
 		LevelShare = 0.22,
 		Cooldown = true,
 		Chain = { Jumps = { 3, 3, 4, 5 }, Range = 20, Apart = 9, Step = 0.08 },
@@ -267,17 +279,17 @@ ToolConfig.Tools = {
 		Tier = 9,
 		Damage = 8500,
 		HitsPerSecond = 1,
-		Range = 90,
+		Range = 110,
 		Price = 200000000,
 		UnlockZone = 5,
 		Order = 9,
 		FlameColor = Color3.fromRGB(226, 92, 32),
 		BeamWidth = 2.2,
-		Feel = "Pours out thick lava that melts everything along its arc, and a huge crater at the end.",
-		Forms = { "lava drips from the barrel", "a thicker gush with embers", "the crater bubbles" },
+		Feel = "Pours out thick lava that melts everything along its arc, and a deep crater at the end.",
+		Forms = { "lava tanks on both sides", "a mouth of obsidian and more embers", "horns, a golden crown and the hottest, brightest lava" },
 		Cooldown = true,
-		Flow = { Speed = 78, Gravity = 72, Through = 0.42, Radius = 11, Share = 0.45, End = 17, Size = 3.1 },
-		SplashRadius = 16,
+		Flow = { Speed = 78, Gravity = 72, Through = 0.42, Radius = 6.5, Share = 0.45, End = 9, Size = 3 },
+		SplashRadius = 10,
 		SplashFactor = 0.6,
 	},
 	-- 102,000 / 6 s = 17,000 HP/s.
@@ -294,7 +306,7 @@ ToolConfig.Tools = {
 		FlameColor = Color3.fromRGB(240, 160, 52),
 		BeamWidth = 1.2,
 		Feel = "Calls down a small sun. Use another weapon while it recharges.",
-		Forms = { "a brighter sun", "a ring of light before it lands", "a small sunrise over the zone" },
+		Forms = { "golden horns and a brighter sun", "a turning ring, and light before it lands", "a crown of sunbeams, and a small sunrise over the zone" },
 		LevelShare = 0.12,
 		Cooldown = true,
 		Fall = { Height = 60, Seconds = 1.5, Sink = 0.45, Widths = { 0.5, 0.78, 1 }, Size = 15 },
@@ -342,9 +354,9 @@ function ToolConfig.GetHitSeconds(tool: Tool, from: Vector3, to: Vector3): numbe
 end
 
 -- The start speed of a shot that goes through `to`, and where it is after some seconds. Server and clients use the same.
--- Seconds from the burst of a rocket until its star `index` (2 and up) lands.
+-- Seconds from the burst of a rocket until its small rocket `index` (2 and up) lands: all mixed up, but the same everywhere.
 function ToolConfig.GetSparkSeconds(spread: Spread, index: number): number
-	return spread.Seconds + (index - 2) * spread.Step
+	return spread.Seconds + (index * 0.618 % 1) * spread.Late
 end
 
 -- Seconds until a gush reaches the spot.
@@ -357,6 +369,12 @@ function ToolConfig.GetShotVelocity(shot: Arc, from: Vector3, to: Vector3): Vect
 	local way = to - from
 	local seconds = math.max(way.Magnitude, 1) / shot.Speed
 	return (if way.Magnitude < 0.1 then Vector3.zAxis else way.Unit) * shot.Speed + Vector3.new(0, shot.Gravity * seconds / 2, 0)
+end
+
+-- The start speed of a shot that leaves exactly the way you aim and only sinks from there.
+function ToolConfig.GetAimedVelocity(shot: Arc, from: Vector3, to: Vector3): Vector3
+	local way = to - from
+	return (if way.Magnitude < 0.1 then Vector3.zAxis else way.Unit) * shot.Speed
 end
 
 function ToolConfig.GetShotPlace(shot: Arc, from: Vector3, velocity: Vector3, seconds: number): Vector3

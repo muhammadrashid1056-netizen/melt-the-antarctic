@@ -21,13 +21,14 @@ local SoundController = require(script.Parent.SoundController)
 local ToolHitEffects = {}
 
 -- `owner`: whose tool it is. `eye`: where the player looks from. `tip`: the tool's tip. `terrain`: false on an ice block, which puffs by itself.
-function ToolHitEffects.Show(owner: Player, toolId: string, eye: Vector3, tip: Vector3, point: Vector3, ice: boolean, terrain: boolean)
+-- `air`: a shot at nothing: it flies on.
+function ToolHitEffects.Show(owner: Player, toolId: string, eye: Vector3, tip: Vector3, point: Vector3, ice: boolean, terrain: boolean, air: boolean?)
 	local tool = ToolConfig.Tools[toolId]
 	if not tool then
 		return
 	end
 	if ToolConfig.IsShot(tool) then
-		ShotController.Fire(owner, tool, eye, tip, point)
+		ShotController.Fire(owner, tool, eye, tip, point, air == true)
 		return
 	end
 	local form = ToolConfig.GetPlayerForm(owner, toolId)

@@ -34,6 +34,23 @@ local function getHighestZone(data: PlayerData): number
 	return math.max(data.HighestZone or 1, 1)
 end
 
+-- Every part of a model moves with `body`.
+local function weldTo(model: Model, body: BasePart)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = body
+			weld.Part1 = part
+			weld.Parent = part
+		end
+	end
+end
+
 -- Puts the equipped tool's model in the character's right hand, replacing any old one.
 local function attachModel(player: Player, toolId: string, level: number)
 	local character = player.Character
@@ -52,27 +69,19 @@ local function attachModel(player: Player, toolId: string, level: number)
 	local model = ToolModels.Build(toolId, ToolConfig.GetForm(level))
 	model.Name = MODEL_NAME
 	model:SetAttribute("ToolId", toolId)
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.Anchored = false
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
-			part.Massless = true
-		end
-	end
 	-- In the fist, pointing along the arm: the arm is stretched out while melting (ToolPoseController on the clients).
 	model:PivotTo(hand.CFrame * CFrame.new(0, -0.12, 0) * CFrame.Angles(-math.pi / 2, 0, 0))
 	local primary = model.PrimaryPart :: BasePart
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hand
-			weld.Part1 = part
-			weld.Parent = part
-		end
-	end
+	weldTo(model, hand)
 	primary.Name = "Handle"
+	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+	local back = ToolModels.BuildBack(toolId, ToolConfig.GetForm(level))
+	if back and torso and torso:IsA("BasePart") then
+		back.Name = "Back"
+		back:PivotTo(torso.CFrame * CFrame.new(0, 0, torso.Size.Z / 2))
+		weldTo(back, torso)
+		back.Parent = model
+	end
 	model.Parent = character
 end
 

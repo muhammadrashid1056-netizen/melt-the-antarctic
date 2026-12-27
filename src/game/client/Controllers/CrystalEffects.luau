@@ -10,7 +10,7 @@ local RunService = game:GetService("RunService")
 
 local CrystalEffects = {}
 
-local MOST = 110 -- pieces at once
+local MOST = 150 -- pieces at once
 local GRAVITY = Vector3.new(0, -70, 0)
 
 type Piece = { Part: BasePart, Size: Vector3, Seconds: number, Gone: number, Place: Vector3, Speed: Vector3, Turn: CFrame, Spin: Vector3, Spike: boolean, Middle: number }
@@ -105,9 +105,10 @@ function CrystalEffects.Star(place: Vector3, normal: Vector3, size: number, colo
 	if low() then
 		return
 	end
-	for index = 1, count or 5 do
+	for index = 1, math.ceil((count or 5) * 1.7) do
 		local long = size * (0.35 + math.random() * 0.45)
-		add(Vector3.new(0.05, 1, 0.05) * Vector3.new(size, long, size), if index % 3 == 0 then color:Lerp(core, 0.5) else color, 0.16 + math.random() * 0.08, place, around(normal, 0.75 + math.random() * 0.6))
+		local thin = size * (0.018 + math.random() * 0.024)
+		add(Vector3.new(thin, long, thin), if index % 3 == 0 then color:Lerp(core, 0.5) else color, 0.16 + math.random() * 0.08, place, around(normal, 0.75 + math.random() * 0.6))
 	end
 end
 
@@ -141,9 +142,9 @@ function CrystalEffects.Shards(place: Vector3, normal: Vector3, count: number, c
 	if low() then
 		return
 	end
-	for index = 1, count do
+	for index = 1, math.ceil(count * 1.5) do
 		local turn = around(normal, math.random() * 1.1)
-		local size = (0.1 + math.random() * 0.13) * (scale or 1)
+		local size = (0.06 + math.random() ^ 2 * 0.15) * (scale or 1)
 		add(Vector3.new(size, size * 2.6, size), if index % 3 == 0 then color:Lerp(core, 0.5) else color, 0.5 + math.random() * 0.35, place, turn, turn.UpVector * (12 + math.random() * 16))
 	end
 end

@@ -22,11 +22,11 @@ Times are minutes from the start, solo, steady to slow player (`docs/balance/wea
 | 2 | Blowtorch | Hold; thin and deep | none | radius 3.5, 9 deep, reach 10 | 1, 130 | 2 to 3 |
 | 3 | **Ember Axe** | Swing. From level 4: throw it, press again to call it back | swing 1 s | swing 9; flight path 6 wide, 40 far | 1, 900 | 11 to 14 |
 | 4 | **Star Heart** (an orb in the open hand; replaces the Comet Wand and the Solar Lens) | Tap left: thrown straight, bursts at the spot. Hold right: it follows your aim, eating through the ice; let go: it bursts | flies up to 4 s, cooldown 2 s | tunnel 8, burst 12, reach 70 | 2, 8,000 | 16 to 21 |
-| 5 | Flamethrower | Hold; sweeps wide | overheats | 4 to 12, 18 long, reach 18 | 3, 150,000 | 27 to 34 |
+| 5 | Flamethrower | Hold; sweeps wide | overheats | up to 13, reach 30 | 3, 150,000 | 27 to 34 |
 | 6 | **Firework Launcher** | One straight rocket, 8 to 12 stars | cooldown 2.5 s | radius 12, stars 9, reach 60 | 3, 650,000 | 34 to 44 |
-| 7 | Plasma Drill | Shoot; press again in flight and it explodes | cooldown 2 s | tunnel 8.5, blast up to 18, reach 130 | 4, 1.2 million | 43 to 55 |
+| 7 | Plasma Drill | Hold 2 s to charge, let go; press again in flight and it grows | charge 2 s, 4 s between shots | tunnel 6.5, grown 11; blast 10, grown 15; reach 120 | 4, 1.2 million | 43 to 55 |
 | 8 | **Storm Coil** | Lightning jumps to 3 more spots | cooldown 1.5 s | 4 x radius 7, jumps 20, reach 40 | 4, 5.5 million | 50 to 64 |
-| 9 | Lava Cannon | Pours lava that melts its way | 1 s between shots | 24, its way 11, 8% wider with each look, reach 90 | 5, 200 million | 59 to 75 |
+| 9 | Lava Cannon | Pours lava that melts its way | 1 s between shots | 14, its way 6.5, 8% wider with each look, reach 110 | 5, 200 million | 59 to 75 |
 | 10 | **Sunfall Staff** | Mark a spot, a small sun drops | cooldown 6 s | 44, reach 150 | 5, 600 million | 69 to 88 |
 | + | Thermite | Extra throw | cooldown 8 s | crater 20 | 3, 90,000 | early in Zone 3 |
 
@@ -37,7 +37,7 @@ Whole run: about 77 to 97 minutes (today 75 to 93).
 - **You can switch weapons during a cooldown.** It goes on running, so a falling sun and the Lava Cannon work together.
 - **Flamethrower heat:** full after 7 s of holding, cools in 3 s when you let go. If it fills up, it vents steam and is locked for 3 s. Letting go in time is always faster.
 - **One ring round the aim point** shows cooldown or heat, for every weapon, so phones need no extra bar.
-- **Plasma Drill blast:** uses the power the shot has left. Early means a big blast and a short tunnel, late the other way round. The same fire button, so it works on phones.
+- **Plasma Drill:** hold for 2 s, let go and it bores in a slow arc down to the ground. Pressing the same button again in flight makes it as big as the Zone 1 tent, so it works on phones.
 - **Axe** (was a hammer; owner, 2026-12-27): it flies in an arc and can be called back at any moment. The server moves it and checks what it hits, out and back. It comes back by itself after 4 s. The throw gets its own button on phones. Our own look, no comic brand.
 - **Levels:** the second weapon of each zone gets cheaper levels, or players would leave the zone at level 2 or 3 and never see its stronger forms.
 
@@ -61,8 +61,8 @@ Players who bought the Solar Lens get the new weapon at the same level (same int
 | Ember Axe | Magenta crystals, **throw and call back** | Molten crystals, throws further | White-blue star crystals |
 | Star Heart | Stronger: more tendrils, burst 15% wider | Hold the left mouse button for 3 seconds: charged, lightning, burst 35% wider and twice as strong | Ultimate: deep blue with an aura, 25% wider, falling stars |
 | Flamethrower | Brighter orange with embers | Hotter fire, **blue jet** at the nozzle | Hottest fire, violet jet, cools faster |
-| Firework Launcher | 2 colours | Sparks crackle a second time | Rainbow finale, 11 stars |
-| Plasma Drill | Brighter core | Spiral round the shot | Star burst when it explodes |
+| Firework Launcher | 2 colours, two side rockets | Sparks crackle a second time, ring of four barrels | Rainbow finale, 11 stars, six barrels |
+| Plasma Drill | Amber, second bottle | Jade, claws, lightning | White gold, turning crown, star burst on the ground |
 | Storm Coil | Thicker lightning | 4 jumps | 5 jumps, arcs crawl over the weapon |
 | Lava Cannon | Lava drips from the barrel | Shot leaves a smoke and ember trail | Crater glows and bubbles for a moment |
 | Sunfall Staff | Brighter sun | Ring of light before it lands | Small sunrise flash over the zone |
@@ -110,6 +110,6 @@ Existing ids and saves stay valid; bought weapons and levels are kept.
 ## Second round (owner's feedback, 2026-12-27)
 Every weapon gets a burst of its own. In this order, one part at a time:
 1. **Star Heart (built):** see above. Special moves of all weapons go on the right mouse button (action `Special`).
-2. **Heavy weapons (built 2026-12-27, the user still has to try them):** much larger rolling flames for the Flamethrower, with push and shake; hard kick and muzzle blast for the Firework Launcher; a spinning, glowing drill bit for the Plasma Drill; a real chunk of lava in an arc with a wider hole for the Lava Cannon. A second hand under the barrel. **Second version the same day** after the user found it cartoon-like and light: real fire, a straight rocket with stars that melt, a flat hard drill shot, fluid lava that melts its way.
+2. **Heavy weapons (eighth version 2026-12-27, 0.8.93: own sounds, reloads, crosshairs, marks, vibration, flame from orange to blue; seventh version, 0.8.92: small rockets out of the firework, clean drill arc, whole arms, new parts for each look, blue fire for the Flamethrower, ink impact frames, finer effects, slower drill, striped rocket, arm moves; the user still has to try it):** much larger rolling flames for the Flamethrower, with push and shake; hard kick and muzzle blast for the Firework Launcher; a spinning, glowing drill bit for the Plasma Drill; a real chunk of lava in an arc with a wider hole for the Lava Cannon. A second hand under the barrel. **Second version the same day** after the user found it cartoon-like and light: real fire, a straight rocket with stars that melt, a flat hard drill shot, fluid lava that melts its way.
 3. **Storm Ring instead of the Storm Coil:** found late, worn with any weapon; lightning jumps from your hits about every 1.5 seconds. Upgrades: range, damage, jumps.
 4. **Sunfall Staff:** a tall staff you stomp on the ground; the camera rises to a view of the zone from above, you move the circle and strike. Wait about 45 seconds.

@@ -1,7 +1,7 @@
 --!strict
 -- SettingsService: the player's saved settings (data.Settings) and the SetSetting remote.
 --   Music and Sfx: volume 0 to 1 in steps of 0.1. Performance: "Auto" (the game turns Low Performance on if the frame rate is
---   poor), "On" or "Off". Replicated on Player.SettingsData (attributes Music, Sfx, Performance) for the client.
+--   poor), "On" or "Off". Camera and Vibration: see SettingsConfig. Replicated on Player.SettingsData as attributes for the client.
 -- Remote function SetSetting(key, value) -> ok. The server checks the key and the value; nothing else is accepted.
 
 local Players = game:GetService("Players")

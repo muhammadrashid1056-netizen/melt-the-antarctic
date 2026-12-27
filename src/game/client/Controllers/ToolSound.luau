@@ -10,14 +10,14 @@ ToolSound.__index = ToolSound
 
 local SILENT = 0.004
 
-local function build(source: Attachment)
+local function build(source: Attachment, reach: number?)
 	local audio = Instance.new("AudioPlayer")
 	audio.Name = "ToolLoop"
 	audio.Looping = true
 	audio.Volume = 0
 	audio.Parent = source
 	local emitter = Instance.new("AudioEmitter")
-	SoundController.SetReach(emitter, SoundConfig.LoopRange)
+	SoundController.SetReach(emitter, reach or SoundConfig.LoopRange)
 	emitter.Parent = source
 	local wire = Instance.new("Wire")
 	wire.SourceInstance = audio
@@ -28,9 +28,9 @@ end
 
 export type ToolSound = typeof(build(Instance.new("Attachment")))
 
--- `source`: the attachment at the tool's tip.
-function ToolSound.new(source: Attachment): ToolSound
-	return build(source)
+-- `source`: the attachment at the tool's tip. `reach`: studs it is heard, if not as far as every tool.
+function ToolSound.new(source: Attachment, reach: number?): ToolSound
+	return build(source, reach)
 end
 
 -- Every frame while the tool is shown. `heat`: 0 to 1; the pitch rises with it.
@@ -59,7 +59,7 @@ function ToolSound.Update(self: ToolSound, toolId: string, active: boolean, heat
 		return
 	end
 	audio.Volume = math.min(loop.Volume * self._level * SoundController.GetSfxVolume(), 3)
-	audio.PlaybackSpeed = loop.Pitch * (0.9 + 0.35 * (heat or 0.3))
+	audio.PlaybackSpeed = loop.Pitch * (if loop.Rise then 1 + loop.Rise * (heat or 0) else 0.9 + 0.35 * (heat or 0.3))
 	if not audio.IsPlaying then
 		audio.TimePosition = loop.From
 		audio:Play()

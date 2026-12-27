@@ -46,9 +46,11 @@ export type Shot = {
 	Player: Player,
 	Tool: ToolConfig.Tool,
 	Form: number,
-	Field: MeltField.MeltField,
+	Field: MeltField.MeltField?, -- where it is aimed at, if that is ice of a zone
 	Eye: Vector3,
 	Point: Vector3,
+	Air: boolean, -- there is nothing at the point: it flies on
+	Struck: { [BasePart]: boolean }, -- event blocks it has hit
 	Radius: number,
 	Damage: number,
 }
@@ -60,7 +62,6 @@ local readyClocks: { [Player]: { [string]: number } } = {} -- last hit per weapo
 local lastShownAt: { [Player]: number } = {}
 local heats: { [Player]: ToolHeat.State } = {} -- of weapons that overheat
 local meltShown: UnreliableRemoteEvent
-local shotFired: RemoteEvent
 local shotHandler: ((Shot) -> ())? = nil -- ShotService
 local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
 local zoneMeltedCallbacks: { (number) -> () } = {}
@@ -356,9 +357,20 @@ local function isReady(player: Player, tool: ToolConfig.Tool, now: number): bool
 	return true
 end
 
-local function onMeltPoint(player: Player, target: unknown)
-	-- Never trust remote arguments. A NaN fails every comparison, so fieldAt rejects it.
-	if typeof(target) ~= "Vector3" then
+-- Spends the shot if the weapon is ready.
+local function trigger(player: Player, tool: ToolConfig.Tool, form: number): boolean
+	local now = os.clock()
+	if not isReady(player, tool, now) or not heatUp(player, tool, form, now) then
+		return false
+	end
+	lastHitAt[player] = now
+	return true
+end
+
+-- `air`: there is no ice at the point. Every weapon may be used anywhere; what it melts is decided here and in ShotService.
+local function onMeltPoint(player: Player, target: unknown, inAir: unknown)
+	-- Never trust remote arguments. A NaN fails every comparison.
+	if typeof(target) ~= "Vector3" or not ((target :: Vector3).Magnitude < 1e5) then
 		return
 	end
 	local point = target :: Vector3
@@ -366,12 +378,7 @@ local function onMeltPoint(player: Player, target: unknown)
 	if not data then
 		return
 	end
-	local zoneId, field = fieldAt(point, 1)
-	if not zoneId or not field or not ZoneAccessService.CanMelt(player, zoneId) then
-		return
-	end
-
-	-- The same tool, fire rate and range checks as for a block.
+	-- The same tool and fire rate checks as for a block.
 	local toolId = data.Tools.Equipped
 	local toolLevel = data.Tools.Levels[toolId]
 	local tool = ToolConfig.Tools[toolId]
@@ -383,26 +390,44 @@ local function onMeltPoint(player: Player, target: unknown)
 	if not root or not root:IsA("BasePart") then
 		return
 	end
-	if ToolConfig.GetReach(root.Position, point) > tool.Range + ToolConfig.RangeLeeway then
-		return
-	end
-	local now = os.clock()
 	local form = ToolConfig.GetForm(toolLevel)
-	if not isReady(player, tool, now) or not heatUp(player, tool, form, now) then
-		return
-	end
-	lastHitAt[player] = now
-
 	local brush = MeltConfig.GetBrush(toolId, form)
 	local damage = getDamage(player, data, toolId) * brush.Power
 	local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
-	showMelt(player, point, true)
+	local way = point - eye
+	local most = tool.Range + ToolConfig.RangeLeeway * 2
+	local air = inAir == true
+	if way.Magnitude > most then
+		if not ToolConfig.IsShot(tool) and not air then
+			return
+		end
+		point, air = eye + way.Unit * most, true
+	end
+	local zoneId, field = fieldAt(point, 1)
 	if ToolConfig.IsShot(tool) then
-		if shotHandler then
-			shotHandler({ Player = player, Tool = tool, Form = form, Field = field, Eye = eye, Point = point, Radius = brush.Radius, Damage = damage })
+		if zoneId and not air then
+			ZoneAccessService.CanMelt(player, zoneId) -- tells them if it is locked; the shot flies, but breaks nothing there
+		end
+		if shotHandler and trigger(player, tool, form) then
+			showMelt(player, point, not air)
+			shotHandler({ Player = player, Tool = tool, Form = form, Field = field, Eye = eye, Point = point, Air = air, Struck = {}, Radius = brush.Radius, Damage = damage })
 		end
 		return
 	end
+	if air then
+		-- A flame in the air: only for the others to see.
+		if not tool.Swing and trigger(player, tool, form) then
+			showMelt(player, point, false)
+		end
+		return
+	end
+	if not zoneId or not field or not ZoneAccessService.CanMelt(player, zoneId) then
+		return
+	end
+	if ToolConfig.GetReach(root.Position, point) > tool.Range + ToolConfig.RangeLeeway or not trigger(player, tool, form) then
+		return
+	end
+	showMelt(player, point, true)
 	breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, eye, point), damage))
 	if tool.Swing then
 		ZoneService.ShowNow(zoneId)
@@ -441,8 +466,8 @@ local function onMeltBlock(player: Player, block: unknown)
 	local toolId = data.Tools.Equipped
 	local toolLevel = data.Tools.Levels[toolId]
 	local tool = ToolConfig.Tools[toolId]
-	if not tool or not toolLevel or tool.Comet or player:GetAttribute("ToolOut") == toolId then
-		return
+	if not tool or not toolLevel or tool.Comet or ToolConfig.IsShot(tool) or player:GetAttribute("ToolOut") == toolId then
+		return -- shots always come through MeltPoint
 	end
 
 	-- Range, measured from the character to the block's nearest face.
@@ -464,37 +489,20 @@ local function onMeltBlock(player: Player, block: unknown)
 
 	local origin, center = root.Position, part.Position
 	local damage = getDamage(player, data, toolId)
-	local function strike()
-		if eventBlock then
-			-- No splash or pierce: only the event block takes the hit. Reports the HP actually removed.
-			local left = part:GetAttribute("Hp")
-			if eventBlocks[part] == eventBlock and type(left) == "number" and left > 0 then
-				local dealt = math.min(damage, left)
-				part:SetAttribute("Hp", left - dealt)
-				eventBlock.OnDamage(player, dealt)
-			end
-			return
-		end
-		if part.Parent then
-			applyDamage(player, part, zoneId, damage)
-		end
-		if tool.SplashRadius and tool.SplashFactor then
-			splash(player, zoneId, center, part, damage * tool.SplashFactor, tool.SplashRadius)
-		end
-		if tool.PierceLength and tool.PierceFactor then
-			pierce(player, zoneId, origin, center, part, damage * tool.PierceFactor, tool.PierceLength, part.Size.X / 2)
-		end
-	end
-	if not ToolConfig.IsShot(tool) then
-		strike()
+	if eventBlock then
+		-- No splash or pierce: only the event block takes the hit. Reports the HP actually removed.
+		local dealt = math.min(damage, hp)
+		part:SetAttribute("Hp", hp - dealt)
+		eventBlock.OnDamage(player, dealt)
 		return
 	end
-	shotFired:FireAllClients(player, toolId, origin + Vector3.new(0, ToolConfig.EyeHeight, 0), center, nil)
-	task.delay(math.max(ToolConfig.GetHitSeconds(tool, origin, center) - IceService.GetLead(player, center), 0), function()
-		if player.Parent then
-			strike()
-		end
-	end)
+	applyDamage(player, part, zoneId, damage)
+	if tool.SplashRadius and tool.SplashFactor then
+		splash(player, zoneId, center, part, damage * tool.SplashFactor, tool.SplashRadius)
+	end
+	if tool.PierceLength and tool.PierceFactor then
+		pierce(player, zoneId, origin, center, part, damage * tool.PierceFactor, tool.PierceLength, part.Size.X / 2)
+	end
 end
 
 -- Damages a live ice block for a player without a tool hit (pets use this). The caller has already checked
@@ -622,7 +630,6 @@ end
 function IceService.Start()
 	Remotes.Event("MeltBlock").OnServerEvent:Connect(onMeltBlock)
 	meltShown = Remotes.Unreliable("MeltShown")
-	shotFired = Remotes.Event("ShotFired") -- see ShotService
 	Remotes.Event("MeltPoint").OnServerEvent:Connect(onMeltPoint)
 
 	task.spawn(settleLoop)

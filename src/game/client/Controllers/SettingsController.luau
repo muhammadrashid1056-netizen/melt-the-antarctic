@@ -47,11 +47,11 @@ function SettingsController.Start()
 		Name = "Panel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(0.92, 0, 0, 302),
+		Size = UDim2.new(0.92, 0, 0, 350),
 		BackgroundColor3 = Color3.fromRGB(20, 35, 55),
 		Visible = false,
 	}, gui)
-	make("UISizeConstraint", { MaxSize = Vector2.new(400, 302) }, panel)
+	make("UISizeConstraint", { MaxSize = Vector2.new(400, 350) }, panel)
 	round(panel, 12)
 	make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, panel)
 	make("TextLabel", { Text = "Settings", Size = UDim2.new(1, -60, 0, 28), BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left }, panel)
@@ -124,6 +124,18 @@ function SettingsController.Start()
 	end)
 	data:GetAttributeChangedSignal("Camera"):Connect(showView)
 	showView()
+
+	local shake = button(panel, "", Color3.fromRGB(60, 120, 190))
+	shake.Position = UDim2.fromOffset(0, 284)
+	shake.Size = UDim2.new(1, 0, 0, 40)
+	local function showShake()
+		shake.Text = `Phone and controller vibration: {if data:GetAttribute("Vibration") == "Off" then "Off" else "On"}`
+	end
+	shake.Activated:Connect(function()
+		send("Vibration", if data:GetAttribute("Vibration") == "Off" then "On" else "Off")
+	end)
+	data:GetAttributeChangedSignal("Vibration"):Connect(showShake)
+	showShake()
 
 	open.Activated:Connect(function()
 		panel.Visible = not panel.Visible

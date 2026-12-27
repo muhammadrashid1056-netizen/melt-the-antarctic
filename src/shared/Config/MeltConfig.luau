@@ -297,11 +297,11 @@ MeltConfig.Brushes = {
 	Blowtorch = { Radius = 3.5, Length = 9, Power = 0.42 },
 	EmberAxe = { Radius = 9, Power = 1 },
 	SolarLens = { Radius = 8, Power = 1 }, -- the comet's tunnel; its burst is in ToolConfig.Comet
-	Flamethrower = { Radius = 4, EndRadius = 12, Length = 18, Power = 4 },
+	Flamethrower = { Radius = 4, EndRadius = 13, Length = 30, Power = 4 },
 	FireworkLauncher = { Radius = 12, Power = 1 }, -- its middle; its stars are smaller (ToolConfig.Spread) and they share the power
-	PlasmaDrill = { Radius = 8.5, Power = 1 }, -- all along the way of its shot (ToolConfig.Shot), until the power is used up
+	PlasmaDrill = { Radius = 6.5, Power = 1 }, -- all along the way of its shot, before it grows (ToolConfig.Shot)
 	StormCoil = { Radius = 7, Power = 1 }, -- each spot
-	LavaCannon = { Radius = 24, Power = 1 }, -- where it bursts; its way is in ToolConfig.Flow
+	LavaCannon = { Radius = 14, Power = 1 }, -- where it bursts; its way is in ToolConfig.Flow
 	SunfallStaff = { Radius = 44, Power = 1 },
 } :: { [string]: Brush }
 MeltConfig.RadiusPerForm = 0.08 -- a hole is this much wider with each stronger form of a weapon (ToolConfig.FormLevels)

@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
+local ShotPath = require(ReplicatedStorage.Shared.Util.ShotPath)
 local WeaponLookConfig = require(ReplicatedStorage.Shared.Config.WeaponLookConfig)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local CameraController = require(script.Parent.CameraController)
@@ -73,7 +74,9 @@ local function playThrow(position: Vector3, thrower: unknown)
 	LobEffects.Throw(start, position, GrenadeConfig.FlightSeconds, { Model = "Comet", Size = 1.3, Height = 14, Look = LOOK, Tail = 1.6 }, function()
 		LobEffects.Blast(position, Vector3.yAxis, GrenadeConfig.CraterRadius * 0.8, LOOK)
 		LobEffects.Ring(position, Vector3.yAxis, GrenadeConfig.CraterRadius * 0.9, LOOK.Color, 2)
-		MeltEffectsController.Burst(position)
+		if ShotPath.IsIceNear(position, GrenadeConfig.CraterRadius * 1.2) then
+			MeltEffectsController.Burst(position)
+		end
 		SoundController.Play("Blast", position)
 	end)
 end

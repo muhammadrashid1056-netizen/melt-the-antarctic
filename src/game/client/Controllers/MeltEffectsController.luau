@@ -260,6 +260,12 @@ function MeltEffectsController.Vent(position: Vector3)
 	steamAt(position, 3, 1)
 end
 
+-- Something glowing eats into the ice: steam that hisses out, and meltwater. `much`: 1 is normal.
+function MeltEffectsController.Quench(position: Vector3, much: number)
+	steamAt(position, 3.5 * much, 1.5 * much)
+	emitAt(dropEmitter, position, 4)
+end
+
 -- Something drops into the water.
 function MeltEffectsController.Splash(position: Vector3)
 	emitAt(dropEmitter, position, 16)

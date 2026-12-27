@@ -7,10 +7,16 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local ToolConfig = require(Shared.Config.ToolConfig)
 local ViewConfig = require(Shared.Config.ViewConfig)
+local WeaponLookConfig = require(Shared.Config.WeaponLookConfig)
+local ShotPath = require(Shared.Util.ShotPath)
+local FireEffects = require(script.Parent.FireEffects)
+local MeltEffectsController = require(script.Parent.MeltEffectsController)
+local SoundController = require(script.Parent.SoundController)
 
 local LavaEffects = {}
 
@@ -133,6 +139,9 @@ function LavaEffects.Gob(place: Vector3, speed: Vector3, wide: number, late: num
 		local hit = if age > 0.05 then workspace:Raycast(place, speed * dt * 1.2, rayParams) else nil
 		if hit then
 			place, stuck, stuckAt = hit.Position, hit.Normal, age
+			if wide > 0.3 and random:NextNumber() < 0.4 then
+				MeltEffectsController.Quench(place, 1)
+			end
 			return true
 		end
 		place += speed * dt
@@ -157,11 +166,18 @@ local function tilt(normal: Vector3, angle: number, turn: number): Vector3
 	return (frame.LookVector * math.cos(angle) + (frame.RightVector * math.cos(turn) + frame.UpVector * math.sin(turn)) * math.sin(angle)).Unit
 end
 
--- A gush of lava from the `tip`, along the way of ToolConfig.Flow. `touched` runs when its head reaches the spot aimed at,
--- `ended(place)` where it stops.
-function LavaEffects.Pour(flow: ToolConfig.Flow, eye: Vector3, tip: Vector3, point: Vector3, touched: () -> (), ended: (Vector3) -> ())
+local LONGEST_FALL = 4 -- seconds, as in ShotService
+
+-- A gush of lava from the `tip`, along the way of ToolConfig.Flow. `touched(place)` runs when its head reaches the spot aimed
+-- at, `ended(place)` where it stops. `air`: aimed at nothing: it falls until it touches something.
+function LavaEffects.Pour(flow: ToolConfig.Flow, eye: Vector3, tip: Vector3, point: Vector3, air: boolean, look: WeaponLookConfig.Form, touched: (Vector3) -> (), ended: (Vector3) -> ())
 	local velocity = ToolConfig.GetShotVelocity(flow, eye, point)
-	local hitAt = ToolConfig.GetFlowSeconds(flow, eye, point)
+	local hitAt, touches = ToolConfig.GetFlowSeconds(flow, eye, point), true
+	if air then
+		hitAt, point, touches = ShotPath.FindLanding(flow, eye, velocity, 7 / flow.Speed, LONGEST_FALL)
+	end
+	-- It burns and smokes on its way.
+	local burning = if isLow() then nil else FireEffects.newTail(flow.Size * 0.5, look, true)
 	local goneAt = hitAt + flow.Through
 	local aside = tip - eye -- it leaves from the tool and joins the true way soon
 	local count = if isLow() then 5 else LAVA.Blobs
@@ -174,26 +190,43 @@ function LavaEffects.Pour(flow: ToolConfig.Flow, eye: Vector3, tip: Vector3, poi
 		local back = (index - 1) / math.max(count - 1, 1) -- 0 = the head
 		-- A fat head, an uneven body and a thin end.
 		local full = flow.Size * (if index == 1 then 1.12 else (1 - 0.62 * back ^ 1.6) * random:NextNumber(0.82, 1.08))
+		local paint = part:FindFirstChildOfClass("SurfaceAppearance")
+		local glow = if paint then paint.EmissiveStrength else 0
 		local roll, turning = random:NextNumber(0, 6.28), random:NextNumber(-3, 3)
 		local seed = random:NextNumber(0, 100)
 		local before: Vector3? = nil
-		local nextDrip = random:NextNumber(0.1, 0.3)
+		local nextDrip = random:NextNumber(0.3, 0.6)
+		local nextSteam = 0
 		add(part, function(age, dt)
 			local way = math.min(age, goneAt)
 			local wobble = Vector3.new(math.noise(age * 3, seed), math.noise(age * 3, seed + 20), math.noise(age * 3, seed + 40)) * LAVA.Wobble * math.min(age * 3, 1) * flow.Size
 			local at = ToolConfig.GetShotPlace(flow, eye, velocity, way) + aside * math.max(1 - age / 0.3, 0) + wobble
 			local moved = if before then at - before else velocity * dt
 			before = at
+			if index == 1 and burning and age < hitAt then
+				burning.Point.WorldPosition = at - moved.Unit * flow.Size * 0.5
+			end
 			if index == 1 and age >= hitAt and not hasTouched then
 				hasTouched = true
-				touched()
+				if burning then
+					FireEffects.EndTail(burning)
+				end
+				if touches then
+					touched(point)
+				end
 			end
 			if age >= goneAt then
 				if not hasEnded then
 					hasEnded = true
-					ended(at)
+					if touches then
+						ended(at)
+					end
 				end
 				return false
+			end
+			if index % 4 == 1 and age > hitAt and age >= nextSteam then
+				nextSteam = age + 0.05
+				MeltEffectsController.Quench(at, 1.3) -- it eats its way in
 			end
 			-- It pulses like something thick; the further it flies, the more it tears into drops.
 			local tear = math.clamp(age / 0.9, 0, 1)
@@ -206,9 +239,10 @@ function LavaEffects.Pour(flow: ToolConfig.Flow, eye: Vector3, tip: Vector3, poi
 			local long = math.min(math.max(spacing * (1.9 - 0.45 * tear), thick * 1.15), 0.4 + age * flow.Speed * 1.6)
 			part.Size = Vector3.new(thick, thick * (2 - pulse), long)
 			part.CFrame = along(at, moved) * CFrame.Angles(0, 0, roll + turning * age)
+			cool(paint, glow, math.min(age * 0.35, 0.4)) -- a skin forms in the cold air
 			if age >= nextDrip and index % 2 == 0 then
-				nextDrip = age + random:NextNumber(0.14, 0.34)
-				LavaEffects.Gob(at, velocity * 0.45 + random:NextUnitVector() * 5, full * random:NextNumber(0.16, 0.3))
+				nextDrip = age + random:NextNumber(0.22, 0.5)
+				LavaEffects.Gob(at, velocity * 0.45 + random:NextUnitVector() * 5, full * (0.07 + random:NextNumber() ^ 2 * 0.2))
 			end
 			return true
 		end, back * LAVA.Seconds)
@@ -223,7 +257,7 @@ function LavaEffects.Splash(place: Vector3, normal: Vector3, radius: number)
 	local up = (normal + Vector3.new(0, 0.7, 0)).Unit
 	for index = 1, LAVA.Gobs do
 		local out = tilt(up, random:NextNumber(0.25, 1.25), index * 2.4)
-		string(place + normal * 1.5, out * random:NextNumber(14, 34), math.min(radius * random:NextNumber(0.022, 0.06), 1.6))
+		string(place + normal * 1.5, out * random:NextNumber(14, 34), math.min(radius * (0.012 + random:NextNumber() ^ 2 * 0.045), 1.4))
 	end
 	for index = 1, 5 do
 		local part = clone("LavaChunk")
@@ -246,6 +280,57 @@ function LavaEffects.Splash(place: Vector3, normal: Vector3, radius: number)
 			return true
 		end)
 	end
+end
+
+-- Round the hole the lava eats on into the ice: it runs down the walls, steam hisses out, and the glow dies slowly.
+function LavaEffects.Seep(place: Vector3, eye: Vector3, radius: number)
+	if isLow() then
+		return
+	end
+	local back = eye - place
+	local toYou = if back.Magnitude > 0.1 then back.Unit else Vector3.yAxis
+	local frame = CFrame.lookAlong(place, toYou)
+	-- A spot on the ice round the hole, or in it.
+	local function find(share: number): RaycastResult?
+		setGround()
+		local turn = random:NextNumber(0, math.pi * 2)
+		local out = frame.RightVector * math.cos(turn) + frame.UpVector * math.sin(turn)
+		return workspace:Raycast(place + toYou * radius * 0.5, (out * share - toYou * random:NextNumber(0.2, 0.9)).Unit * radius * 2.2, rayParams)
+	end
+	for index = 1, LAVA.Seeps do
+		-- Once the hole is there.
+		task.delay(0.35 + index * 0.05, function()
+			local hit = find(random:NextNumber(0.7, 1.3))
+			if hit then
+				LavaEffects.Gob(hit.Position + hit.Normal * 0.5, -hit.Normal * 12, radius * random:NextNumber(0.04, 0.085))
+			end
+		end)
+	end
+	task.spawn(function()
+		local seconds = 0
+		while seconds < LAVA.Steam do
+			local left = 1 - seconds / LAVA.Steam
+			for _ = 1, if left > 0.5 then 2 else 1 do
+				local hit = find(random:NextNumber(0.2, 1.4))
+				if hit then
+					MeltEffectsController.Quench(hit.Position + hit.Normal * 0.6, 1.5 + 1.8 * left)
+				end
+			end
+			if random:NextNumber() < 0.45 then
+				SoundController.Play("MeltHit", place, 0.4 + 0.6 * left)
+			end
+			seconds += task.wait(0.1 + 0.1 * (1 - left))
+		end
+	end)
+	local glow = Instance.new("Attachment")
+	glow.Name = "LavaGlow"
+	glow.Parent = workspace.Terrain
+	glow.WorldPosition = place + toYou * 2
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Brightness, lamp.Shadows = Color3.fromRGB(255, 122, 44), math.min(radius * 1.8, 40), 1.6, false
+	lamp.Parent = glow
+	TweenService:Create(lamp, TweenInfo.new(LAVA.Steam + 1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Brightness = 0 }):Play()
+	task.delay(LAVA.Steam + 1, glow.Destroy, glow)
 end
 
 -- A pool of lava on the floor under `place`: it spreads, spits, cools down and sinks away. `radius`: studs.

@@ -7,7 +7,7 @@
 -- licks spread out over it, so that it looks like it really touches. A few embers jump off the ice there; nothing sparkles on the
 -- weapon itself.
 -- Colours and sizes come from WeaponLookConfig and grow with the tool's level.
--- Its sound is ToolSound. Low Performance: a plain thin beam and no tongues, sparks or light.
+-- Its sound is ToolSound. Low Performance: a plain thin beam (the Flamethrower: a lighter stream of fire) and no tongues, sparks or light.
 
 local Players = game:GetService("Players")
 
@@ -230,7 +230,7 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 	end
 	local burn = active and not simple
 	if self._stream then
-		self._stream:Step(burn, from, to, normal, self._look)
+		self._stream:Step(active, from, to, normal, self._look)
 	end
 	if burn then
 		drawTongues(self, from, to, now)
@@ -249,7 +249,7 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 	if self._near.Enabled then
 		self._near.Brightness = self._look.Light * (0.42 + 0.08 * math.noise(now * 9, 2.7))
 	end
-	self._beam.Enabled = active and simple
+	self._beam.Enabled = active and simple and not self._stream
 	self._light.Enabled = active and not simple and normal ~= nil
 	if self._beam.Enabled then
 		local tool = ToolConfig.Tools[toolId] or ToolConfig.Tools.Lighter

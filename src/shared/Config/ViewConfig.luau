@@ -37,17 +37,25 @@ ViewConfig.SwaySize = 0.045
 ViewConfig.HandHold = {
 	Lighter = CFrame.new(-0.02, -0.42, 0.04),
 	FireworkLauncher = CFrame.new(0, 0.38, 0),
+	LavaCannon = CFrame.Angles(0, 0, -0.5) * CFrame.Angles(-math.pi / 2, 0, 0), -- from above, on its carrying handle
 } :: { [string]: CFrame }
 -- Big weapons are held lower and further out (studs), or you would only see their back.
 ViewConfig.Hold = {
-	Flamethrower = Vector3.new(0.05, -0.2, -0.3),
+	Flamethrower = Vector3.new(0.1, -0.35, 0),
 	FireworkLauncher = Vector3.new(0.45, -0.45, -1.1),
-	PlasmaDrill = Vector3.new(0.05, -0.35, -0.5),
+	PlasmaDrill = Vector3.new(0.05, -0.2, 0.1),
 	StormCoil = Vector3.new(0.05, -0.25, -0.5),
-	LavaCannon = Vector3.new(0.5, -0.55, -1.3),
+	LavaCannon = Vector3.new(0.1, 0, -0.15),
 	SunfallStaff = Vector3.new(0.1, -0.25, -0.5),
 } :: { [string]: Vector3 }
-ViewConfig.Shoulder = Vector3.new(1.75, -2.9, 0.9) -- studs from the camera: where the forearm comes from
+ViewConfig.Shoulder = Vector3.new(1.75, -2.9, 0.9) -- studs from the camera: where the arm comes from
+ViewConfig.Elbow = Vector3.new(0.55, -1, 0.1) -- which way the right elbow bends, seen from the camera
+ViewConfig.Arm = { Fore = 1.35, Upper = 1.75, Wide = 0.53, Bent = 0.998 } -- studs. Both arms always have these lengths; Bent: the most they are stretched
+
+-- Where the arms come from with weapons that are held from above.
+ViewConfig.Shoulders = {
+	LavaCannon = { Right = Vector3.new(3.1, -0.9, 0.9), Left = Vector3.new(-2, -2.9, 0.6) },
+} :: { [string]: { Right: Vector3, Left: Vector3 } }
 
 -- How a tool feels in the hand. Stiff: how fast its springs pull it back (less = heavier). Damp: below 1 it swings past.
 -- Loose: how strongly it lags and is pushed about. Step: speed of its bob while you walk. Raise: how fast it comes up and
@@ -67,12 +75,12 @@ ViewConfig.Handling = {
 	Other = { Stiff = 110, Damp = 0.55, Loose = 1.15, Sway = 1.15, Step = 0.95, Raise = 9, Stroke = 0.6 },
 } :: { [string]: Handling }
 
--- How a shot pushes the hand: studs and radians per second.
+-- How a shot pushes the hand: studs and radians per second. The arms' own movement on top of it is in Config/WeaponMoves.
 ViewConfig.Recoil = {
-	FireworkLauncher = { Push = Vector3.new(0, 3.2, 17), Turn = Vector3.new(9.5, 0, 0), Kick = 4.2, Settle = 0.16 },
-	PlasmaDrill = { Push = Vector3.new(0, 1.8, 19), Turn = Vector3.new(6, 0, 3.2), Kick = 3.8, Settle = 0.13 },
+	FireworkLauncher = { Push = Vector3.new(0, 2.4, 11), Turn = Vector3.new(6, 0, 0), Kick = 4.2, Settle = 0.16 },
+	PlasmaDrill = { Push = Vector3.new(0, 1.6, 12), Turn = Vector3.new(4.5, 0, 2), Kick = 3.8, Settle = 0.13 },
 	StormCoil = { Push = Vector3.new(0, 0.5, 3), Turn = Vector3.new(1.6, 0, 0) },
-	LavaCannon = { Push = Vector3.new(0, 2.4, 17), Turn = Vector3.new(7, 0, 0), Kick = 4.8, Settle = 0.3 },
+	LavaCannon = { Push = Vector3.new(0, 1.8, 10), Turn = Vector3.new(4.5, 0, 0), Kick = 4.8, Settle = 0.3 },
 	SunfallStaff = { Push = Vector3.new(0, 3.4, -1), Turn = Vector3.new(2.4, 0, 0) }, -- raised to the sky
 } :: { [string]: { Push: Vector3, Turn: Vector3, Kick: number?, Settle: number? } } -- Kick: degrees the view jumps up. Settle: seconds until its weight drops back into the hands
 -- While it burns, the Flamethrower pushes back and trembles: studs.
@@ -80,15 +88,81 @@ ViewConfig.Heave = {
 	Flamethrower = { Push = Vector3.new(0, 0.05, 0.32), Tremble = 0.075, Shake = 0.045 },
 } :: { [string]: { Push: Vector3, Tremble: number, Shake: number } }
 
--- The left hand under a heavy weapon, from its grip. Move: where it goes after a shot, between From and To of the wait (0 to
--- 1): it fetches the next rocket, gives the bit a turn, or pulls the slide back.
-export type OffHand = { Place: Vector3, Fingers: Vector3, Move: Vector3?, From: number?, To: number? }
+-- The left hand on a heavy weapon, from its grip. Palm: where it faces (up if left out). It reloads with
+-- WeaponMoves.Reloads.
+export type OffHand = { Place: Vector3, Fingers: Vector3, Palm: Vector3? }
 ViewConfig.OffHand = {
-	Flamethrower = { Place = Vector3.new(-0.08, 0.02, -1.5), Fingers = Vector3.new(0.75, 0.1, -0.7) },
-	FireworkLauncher = { Place = Vector3.new(-0.12, 0.04, -1.15), Fingers = Vector3.new(0.75, 0.1, -0.7), Move = Vector3.new(-0.9, -2.2, 0.9), From = 0.18, To = 0.94 },
-	PlasmaDrill = { Place = Vector3.new(-0.06, -0.1, -1.1), Fingers = Vector3.new(0.75, 0.1, -0.7), Move = Vector3.new(-0.35, 0.1, -0.35), From = 0.55, To = 0.95 },
-	LavaCannon = { Place = Vector3.new(-0.12, -0.08, -1.15), Fingers = Vector3.new(0.75, 0.1, -0.7), Move = Vector3.new(-0.05, -0.05, 0.75), From = 0.35, To = 0.85 },
+	Flamethrower = { Place = Vector3.new(-0.1, 0.24, -1.72), Fingers = Vector3.new(0.75, 0.1, -0.7) },
+	FireworkLauncher = { Place = Vector3.new(-0.12, 0.5, -1.15), Fingers = Vector3.new(0.75, 0.1, -0.7) },
+	PlasmaDrill = { Place = Vector3.new(-0.86, 0.06, -1.6), Fingers = Vector3.new(0.1, -0.35, -1), Palm = Vector3.new(0, -1, 0.35) },
+	LavaCannon = { Place = Vector3.new(-0.8, -0.44, -1.13), Fingers = Vector3.new(0.15, -0.35, -1), Palm = Vector3.new(0, -1, 0.35) },
 } :: { [string]: OffHand }
+
+-- The crosshair of each weapon. Ring: a thin circle as wide as its hole. Dot: pixels. Ticks: short strokes round it: Turn in degrees
+-- (0 = up, to the right), Gap: pixels outside the ring (minus: inside), Long and Wide in pixels.
+export type Tick = { Turn: number, Gap: number, Long: number, Wide: number }
+export type Crosshair = { Ring: boolean, Dot: number, Ticks: { Tick } }
+local function ticks(turns: { number }, gap: number, long: number, wide: number): { Tick }
+	local list = {}
+	for index, turn in turns do
+		list[index] = { Turn = turn, Gap = gap, Long = long, Wide = wide }
+	end
+	return list
+end
+ViewConfig.Crosshairs = {
+	Lighter = { Ring = false, Dot = 6, Ticks = {} },
+	Blowtorch = { Ring = true, Dot = 4, Ticks = {} },
+	EmberAxe = { Ring = false, Dot = 4, Ticks = ticks({ 45, 225 }, -2, 12, 2) }, -- a cut
+	SolarLens = { Ring = true, Dot = 4, Ticks = ticks({ 0, 90, 180, 270 }, 3, 5, 2) }, -- a small star
+	Flamethrower = { Ring = false, Dot = 4, Ticks = ticks({ 60, 90, 120, 240, 270, 300 }, 0, 6, 2) }, -- open at the top and bottom
+	FireworkLauncher = { Ring = false, Dot = 4, Ticks = ticks({ 0, 60, 120, 180, 240, 300 }, 0, 8, 2) }, -- a burst
+	PlasmaDrill = { Ring = true, Dot = 3, Ticks = ticks({ 90, 180, 270 }, -4, 9, 2) },
+	StormCoil = { Ring = false, Dot = 4, Ticks = ticks({ 30, 150, 270 }, 0, 9, 2) },
+	LavaCannon = { Ring = true, Dot = 7, Ticks = ticks({ 180 }, 2, 9, 3) },
+	SunfallStaff = { Ring = true, Dot = 5, Ticks = ticks({ 45, 135, 225, 315 }, 2, 6, 2) },
+	Other = { Ring = true, Dot = 5, Ticks = {} },
+} :: { [string]: Crosshair }
+
+-- The dotted line that shows how a charged drill will fly (AimArc). Step: seconds of its flight between two looks for the ground.
+-- Refresh: seconds. Clear: pixels round the crosshair without dots. Clearest: how clear it gets, 0 to 1.
+ViewConfig.Arc = { Dots = 14, RingDots = 16, Step = 1, Refresh = 0.12, Clear = 16, Clearest = 0.7 }
+
+-- What stays on the ice for a moment (MarkEffects). Near, Far, Small, Large: where the stains lie and how large they are, in radii of the hole.
+ViewConfig.Marks = {
+	Wait = 0.35, -- seconds until the hole is there
+	Seconds = { 3.4, 5 },
+	Most = 60,
+	Thick = 0.4, -- studs, a part of it in the ice
+	HotShare = 0.22, -- of its time it glows; FrostFrom: from then on it freezes over
+	FrostFrom = 0.45,
+	Frost = Color3.fromRGB(196, 222, 238),
+	Kinds = {
+		Drill = { Hot = Color3.fromRGB(240, 130, 60), Dark = Color3.fromRGB(58, 60, 84), Near = 0.98, Far = 1.2, Small = 0.05, Large = 0.13 },
+		Scorch = { Hot = Color3.fromRGB(224, 124, 48), Dark = Color3.fromRGB(46, 44, 52), Near = 0.95, Far = 1.45, Small = 0.14, Large = 0.36 },
+		Lava = { Hot = Color3.fromRGB(244, 136, 40), Dark = Color3.fromRGB(44, 36, 38), Near = 0.95, Far = 1.7, Small = 0.16, Large = 0.42 },
+	} :: { [string]: { Hot: Color3, Dark: Color3, Near: number, Far: number, Small: number, Large: number } },
+}
+
+-- What use does to a weapon in your hand. Glow: its barrel turns dark red up to Reach studs from its tip; Shot: how much of that one shot
+-- adds, Burn: a second of fire. It cools within Cool seconds and steams. At rest for FrostAfter seconds, frost creeps over it within
+-- FrostSeconds, up to FrostMost of its colour; the next use melts it off.
+ViewConfig.React = {
+	Glow = {
+		Blowtorch = { Reach = 0.9, Burn = 0.3 },
+		Flamethrower = { Reach = 2.2, Burn = 0.22 },
+		FireworkLauncher = { Reach = 1.9, Shot = 0.8 },
+		PlasmaDrill = { Reach = 3.4, Shot = 1 },
+		LavaCannon = { Reach = 2.2, Shot = 0.85 },
+	} :: { [string]: { Reach: number, Shot: number?, Burn: number? } },
+	Hot = Color3.fromRGB(206, 66, 24),
+	HotMost = 0.8,
+	Cool = 4.5,
+	Frost = Color3.fromRGB(206, 226, 240),
+	FrostAfter = 9,
+	FrostSeconds = 14,
+	FrostMost = 0.55,
+	Metal = { "Steel", "Dark", "Barrel", "Copper", "Shroud", "Trim", "Body", "Grey", "Bronze", "Brass", "Obsidian", "Shell", "Plate", "Nozzle", "Tank", "Handle", "Hose", "Fang", "Rock", "Gold" }, -- names of the parts that take part
+}
 
 -- Fire that looks real (FireEffects). The pictures are free ones from the Creator Store (docs/CREDITS.md): white, so that they
 -- take any colour.
@@ -97,12 +171,57 @@ ViewConfig.Fire = {
 	Puff = "rbxassetid://11841348746",
 	Wisp = "rbxassetid://13486412595",
 	Smoke = "rbxassetid://10034873151",
+	-- Painted by ourselves, in the colours of fire: 4x4 pictures of a long lick (its way is up) and of a rolling ball.
+	Tongue = "rbxassetid://113064387050571",
+	Billow = "rbxassetid://80421637703561",
+	-- The same in other colours (WeaponLookConfig, Paint): a blue heart in orange fire, blue fire with an orange edge, all blue.
+	Paints = {
+		Blue = { Tongue = "rbxassetid://133597224483718", Billow = "rbxassetid://126650687355545" },
+		BlueHeart = { Tongue = "rbxassetid://139313503406959", Billow = "rbxassetid://138909355191471" },
+		HalfBlue = { Tongue = "rbxassetid://133597224483718", Billow = "rbxassetid://126650687355545", Edge = "rbxassetid://74422056968047" }, -- Edge: the flames at its rim
+	} :: { [string]: { Tongue: string, Billow: string, Edge: string? } },
+	EdgeShare = 0.75, -- how many of the long tongues there are with an Edge: fewer show more of the rest
+	CoolGlow = 0.12, -- PaintGlow of those
+	Ring = "rbxassetid://72308941810444", -- ours too: a shock wave, a ring of thousands of short strokes
+	PaintGlow = 0.35,
 	Spark = "rbxasset://textures/particles/SquareParticle.png",
 	PlasmaGlow = 0.4,
 	Glow = 0.32, -- 1 = only light: it would turn white and blue in front of the ice
 	Brightness = 1.15,
 	-- The Flamethrower. Wide: studs across at Range. Rate: flames a second of each kind.
-	Stream = { Speed = 52, Range = 18, Wide = 7.5, Spread = 5, Rate = 46 },
+	Stream = { Speed = 66, Range = 30, Wide = 14, Spread = 4, Rate = 60 },
+}
+
+-- The moment the drill swells up (ImpactFrame): seconds the picture stands still, and until the world's colours are back. Most: of
+-- the height of the view that the drill may take up in it. Our own drawings, white where the ink is: Quarters fill a quarter
+-- round the drill each, Flare burns behind it, Cuts run through it. Kinds: how they are put together, white ink on black paper
+-- with Dark; Pale: the drill is white too; Streaks: light lines cut through everything.
+ViewConfig.Impact = {
+	Seconds = 0.07,
+	Back = 0.1,
+	Contrast = 1.4,
+	Most = 0.5,
+	Outline = 0.035, -- studs for each stud it is away
+	Widen = 9,
+	Quarters = {
+		HatchA = "rbxassetid://96214760241109",
+		HatchB = "rbxassetid://85847283999517",
+		MassA = "rbxassetid://88887797972552",
+		MassB = "rbxassetid://108321892481179",
+		Pencil = "rbxassetid://80342957910232",
+		Shell = "rbxassetid://99354747841987",
+	} :: { [string]: string },
+	Flare = "rbxassetid://77560634609433",
+	Cuts = "rbxassetid://131422200495017",
+	Kinds = {
+		{ Quarters = { "HatchA", "MassA", "HatchB", "MassB" }, Streaks = true },
+		{ Quarters = { "Shell", "Shell", "Shell", "Shell" }, Dark = true, Flare = true },
+		{ Quarters = { "Pencil", "HatchA", "Pencil", "Pencil" } },
+		{ Quarters = { "HatchB", "HatchA", "HatchB", "HatchA" }, Dark = true, Pale = true },
+		{ Quarters = { "MassB", "MassA", "Pencil", "HatchB" }, Streaks = true },
+		{ Quarters = { "MassA", "Shell", "HatchA", "Shell" }, Dark = true, Flare = true },
+		{ Quarters = { "HatchA", "HatchB", "HatchA", "HatchB" }, Flare = true },
+	} :: { { Quarters: { string }, Dark: boolean?, Pale: boolean?, Flare: boolean?, Streaks: boolean? } },
 }
 
 -- The Lava Cannon's fluid (LavaEffects). Its way and width are in ToolConfig.Flow.
@@ -110,12 +229,15 @@ ViewConfig.Lava = {
 	Blobs = 15, -- that a gush is made of
 	Seconds = 0.42, -- it pours out of the barrel
 	Wobble = 0.35, -- how far they stray, as a share of its width
-	Gobs = 16, -- strings of it that fly off where it hits
+	Gobs = 26, -- strings of it that fly off where it hits
 	GobGlow = 1.3,
 	Fall = 70, -- studs per second squared
 	RunDown = 9, -- studs per second a gob starts to run down the ice
 	Stay = 2.4, -- seconds until it is gone
-	Most = 150, -- pieces at once
+	Most = 200, -- pieces at once
+	Drip = { 8, 12 }, -- seconds between two drops from the barrel
+	Steam = 3.4, -- seconds the hole goes on steaming
+	Seeps = 12, -- runs of lava that eat into the ice round the hole
 }
 
 -- The Star Heart in the hand (OrbHand); its moves are in Config/OrbMoves.

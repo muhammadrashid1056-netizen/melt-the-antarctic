@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local MeltConfig = require(Shared.Config.MeltConfig)
 local ToolConfig = require(Shared.Config.ToolConfig)
+local ShotPath = require(ReplicatedStorage.Shared.Util.ShotPath)
 local ViewConfig = require(Shared.Config.ViewConfig)
 local WeaponLookConfig = require(Shared.Config.WeaponLookConfig)
 local ToolComet = require(Shared.Util.ToolComet)
@@ -20,6 +21,7 @@ local CrackController = require(script.Parent.CrackController)
 local CrystalEffects = require(script.Parent.CrystalEffects)
 local IceBreakController = require(script.Parent.IceBreakController)
 local LobEffects = require(script.Parent.LobEffects)
+local HapticController = require(script.Parent.HapticController)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local SoundController = require(script.Parent.SoundController)
 local StarOrb = require(script.Parent.StarOrb)
@@ -150,11 +152,14 @@ local function burst(flight: Flight, place: Vector3, charged: boolean)
 	local radius = ToolComet.GetBurstRadius(config, flight.Form, charged)
 	StarOrb.Burst(place, radius, look, flight.Form)
 	CrystalEffects.Drops(place, Vector3.yAxis, 12, 0.35 + radius * 0.03, look.Tail, look.Color) -- goo that is flung off
-	MeltEffectsController.Burst(place)
-	IceBreakController.Shatter(place, 7)
+	if ShotPath.IsIceNear(place, radius * 1.2) then
+		MeltEffectsController.Burst(place)
+		IceBreakController.Shatter(place, 7)
+	end
 	SoundController.Play("CometBurst", place)
 	if flight.Owner == player then
 		CameraController.Shake(if charged then 0.2 else 0.1, if charged then 0.4 else 0.25)
+		HapticController.Blast(0.4, 0.5)
 		if CometController.OnBurst then
 			CometController.OnBurst(place)
 		end
@@ -164,7 +169,9 @@ local function burst(flight: Flight, place: Vector3, charged: boolean)
 		for _, star in ToolComet.GetStars(config, place) do
 			LobEffects.Throw(place, star, config.StarSeconds, { Model = "StarSeed", Size = 1.5, Height = 5, Look = look, Tail = 1.6 }, function()
 				StarOrb.Burst(star, config.StarRadius * 1.2, look, flight.Form, true)
-				MeltEffectsController.Crack(star)
+				if ShotPath.IsIceNear(star, config.StarRadius * 1.2) then
+					MeltEffectsController.Crack(star)
+				end
 				SoundController.Play("SparkPop", star)
 			end)
 		end

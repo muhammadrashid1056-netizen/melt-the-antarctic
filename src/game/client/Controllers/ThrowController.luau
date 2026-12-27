@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local MeltConfig = require(Shared.Config.MeltConfig)
 local ToolConfig = require(Shared.Config.ToolConfig)
+local ShotPath = require(ReplicatedStorage.Shared.Util.ShotPath)
 local WeaponLookConfig = require(Shared.Config.WeaponLookConfig)
 local ToolModels = require(Shared.Util.ToolModels)
 local ToolThrow = require(Shared.Util.ToolThrow)
@@ -285,7 +286,9 @@ local function move(flight: Flight, dt: number, now: number)
 		strike(flight, before, flight.Place, now, dt)
 		if flight.State == "Wait" then
 			flight.StuckAt = now
-			IceBreakController.Shatter(flight.Place - Vector3.yAxis * 0.5, 3)
+			if ShotPath.IsIceNear(flight.Place, 4) then
+				IceBreakController.Shatter(flight.Place - Vector3.yAxis * 0.5, 3)
+			end
 			local look = WeaponLookConfig.Get(flight.Tool.Id, flight.Form, flight.Tool.FlameColor)
 			SoundController.Play("AxeHit", flight.Place)
 			CrystalEffects.Star(flight.Place - Vector3.yAxis, Vector3.yAxis, 2 + flight.Form * 0.4, look.Color, look.Core)

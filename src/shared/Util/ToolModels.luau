@@ -106,20 +106,8 @@ local DRESS: { [string]: (Model, number, WeaponLookConfig.Form) -> () } = {
 					part.Reflectance = 0.2
 				elseif part.Name == "Gold" and form >= 3 then
 					part.Color = if form == 3 then Color3.fromRGB(70, 44, 30) else Color3.fromRGB(232, 172, 66)
-				elseif part.Name == "Amber" then
+				elseif part.Name == "Amber" or part.Name == "Core" then
 					part.Color = look.Color
-				end
-			end
-		end
-	end,
-	Blowtorch = function(model, form, look)
-		for _, part in model:GetChildren() do
-			if part:IsA("BasePart") then
-				if part.Name == "Tank" and form >= 2 then
-					part.Color = if form == 2 then Color3.fromRGB(10, 56, 160) elseif form == 3 then Color3.fromRGB(84, 52, 138) else Color3.fromRGB(222, 230, 244)
-					part.Reflectance = 0.25
-				elseif part.Name == "Nozzle" and form >= 3 then
-					part.Color = Color3.fromRGB(232, 172, 66)
 				end
 			end
 		end
@@ -142,44 +130,61 @@ local DRESS: { [string]: (Model, number, WeaponLookConfig.Form) -> () } = {
 	end,
 }
 
--- The later weapons: what glows takes the form's colour, and one kind of part gets finer with each form (forms 2, 3 and 4).
-local BRONZE, GOLD, PALE = Color3.fromRGB(176, 118, 62), Color3.fromRGB(228, 172, 70), Color3.fromRGB(232, 228, 216)
-local FINER: { [string]: { Part: string, Colors: { Color3 } } } = {
-	Flamethrower = { Part = "Tank", Colors = { BRONZE, Color3.fromRGB(38, 78, 158), PALE } },
-	FireworkLauncher = { Part = "Metal", Colors = { BRONZE, GOLD, PALE } },
-	PlasmaDrill = { Part = "Steel", Colors = { BRONZE, GOLD, PALE } },
-	StormCoil = { Part = "Body", Colors = { Color3.fromRGB(28, 84, 98), Color3.fromRGB(52, 54, 110), PALE } },
-	LavaCannon = { Part = "Body", Colors = { Color3.fromRGB(88, 58, 48), Color3.fromRGB(110, 62, 40), Color3.fromRGB(146, 96, 48) } },
-	SunfallStaff = { Part = "Body", Colors = { Color3.fromRGB(112, 62, 40), Color3.fromRGB(128, 48, 44), PALE } },
-}
-for toolId, finer in FINER do
+-- The other weapons: every part takes the colour of its form (WeaponLookConfig.Parts), what glows that of its flame, and the
+-- rocket at the muzzle is painted like the one that flies.
+for toolId, forms in WeaponLookConfig.Parts do
 	DRESS[toolId] = function(model, form, look)
+		local colors = forms[form] or {}
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				local kind = part:GetAttribute("Kind") or part.Name -- the drill's bit is a Load, and painted too
-				if kind == "Core" then
-					part.Color = Color3.new(0, 0, 0):Lerp(look.Color:Lerp(look.Core, 0.35), 0.58) -- at full brightness it would glare
-				elseif kind == finer.Part and form >= 2 then
-					part.Color = finer.Colors[form - 1]
+				local color = colors[kind]
+				if part:GetAttribute("Paint") then
+					ToolModels.PaintRocket(part, form)
+				elseif kind == "Core" then
+					part.Color = Color3.new(0, 0, 0):Lerp(look.Color:Lerp(look.Core, if part:GetAttribute("From") then 0 else 0.35), if part:GetAttribute("From") then 0.42 else 0.58) -- at full brightness it would glare
+				elseif color then
+					part.Color = color
 				end
 			end
 		end
 	end
 end
 
-local function cloneReal(toolId: string, form: number): Model?
+-- A piece of a paper rocket: its attribute Paint says which of the colours it has (WeaponLookConfig.Rockets).
+function ToolModels.PaintRocket(part: BasePart, form: number)
+	local paint = part:GetAttribute("Paint")
+	local color = if type(paint) == "number" then WeaponLookConfig.Rockets[form][paint] else nil
+	if color then
+		part.Color = color
+	end
+end
+
+local function cloneReal(toolId: string, form: number, name: string?): Model?
 	local folder = ReplicatedStorage:FindFirstChild("WeaponModels")
-	local real = folder and folder:FindFirstChild(toolId)
+	local real = folder and folder:FindFirstChild(name or toolId)
 	if not real or not real:IsA("Model") or not real.PrimaryPart then
 		return nil
 	end
 	local model = real:Clone()
 	model:PivotTo(CFrame.identity)
+	-- Parts that only some forms have.
+	for _, part in model:GetDescendants() do
+		local first, last = part:GetAttribute("From"), part:GetAttribute("Upto")
+		if (type(first) == "number" and form < first) or (type(last) == "number" and form > last) then
+			part:Destroy()
+		end
+	end
 	local dress = DRESS[toolId]
 	if dress then
 		dress(model, form, WeaponLookConfig.Get(toolId, form, Color3.new(1, 1, 1)))
 	end
 	return model
+end
+
+-- What goes with a weapon on the back of who carries it (the Flamethrower's tanks), at the middle of the back, or nil.
+function ToolModels.BuildBack(toolId: string, form: number): Model?
+	return cloneReal(toolId, form, toolId .. "Back")
 end
 
 -- `form`: 1 to 4, how strong it looks (ToolConfig.GetForm).

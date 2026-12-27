@@ -33,6 +33,7 @@ type Pose = {
 	Orb: StarOrb.StarOrb?, -- the Star Heart over the hand
 	OrbForm: number,
 	OrbGrown: number, -- 0 to 1, after the last one was thrown
+	Ice: boolean, -- its flame touches ice, or ends in the air
 	StrikeAt: number, -- an axe comes down now (os.clock)
 }
 
@@ -41,7 +42,7 @@ local poses: { [Player]: Pose } = {}
 local function getPose(player: Player): Pose
 	local pose = poses[player]
 	if not pose then
-		pose = { Flame = ToolFlame.new(), Target = Vector3.zero, Shown = Vector3.zero, Until = 0, StrikeAt = -10, OrbForm = 0, OrbGrown = 1 } :: Pose
+		pose = { Flame = ToolFlame.new(), Target = Vector3.zero, Shown = Vector3.zero, Until = 0, Ice = true, StrikeAt = -10, OrbForm = 0, OrbGrown = 1 } :: Pose
 		poses[player] = pose
 	end
 	return pose
@@ -171,7 +172,7 @@ local function update(player: Player, dt: number, eye: Vector3)
 	if tip and tip:IsA("Attachment") and type(toolId) == "string" then
 		-- Your own flame is drawn by ToolController.
 		if player ~= localPlayer then
-			pose.Flame:Update(toolId, tip.WorldPosition, pose.Shown, active and not out, not out, nil, ToolConfig.GetPlayerForm(player, toolId), if active then tip.WorldPosition - pose.Shown else nil)
+			pose.Flame:Update(toolId, tip.WorldPosition, pose.Shown, active and not out, not out, nil, ToolConfig.GetPlayerForm(player, toolId), if active and pose.Ice then tip.WorldPosition - pose.Shown else nil)
 		end
 	else
 		pose.Flame:Hide()
@@ -189,8 +190,9 @@ function ToolPoseController.Start()
 			local config = type(toolId) == "string" and ToolConfig.Tools[toolId]
 			ToolPoseController.SetAim(player, target, if config and config.Swing then 1.4 else ViewConfig.PoseHold)
 			ToolPoseController.Strike(player, os.clock())
+			getPose(player).Ice = ice
 			-- A shot is drawn when ShotFired comes, which can't get lost.
-			if root and root:IsA("BasePart") and tool and type(toolId) == "string" and config and not ToolConfig.IsShot(config) then
+			if root and root:IsA("BasePart") and tool and type(toolId) == "string" and config and ice and not ToolConfig.IsShot(config) then
 				local tip = tool:FindFirstChild("Tip", true)
 				local eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0)
 				ToolHitEffects.Show(player, toolId, eye, if tip and tip:IsA("Attachment") then tip.WorldPosition else eye, target, ice, true)

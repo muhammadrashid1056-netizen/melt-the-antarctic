@@ -8,8 +8,8 @@ local RunService = game:GetService("RunService")
 
 local BoltEffects = {}
 
-local MOST = 90 -- rods at once
-local PIECE = 2.6 -- studs between two bends
+local MOST = 220 -- rods at once
+local PIECE = 1.5 -- studs between two bends
 
 type Rod = { Part: Part, From: Vector3, To: Vector3, Width: number, Gone: number, Seconds: number }
 local rods: { Rod } = {}
@@ -62,10 +62,14 @@ local function zigzag(from: Vector3, to: Vector3, width: number, wild: number, c
 	local way = to - from
 	local frame = CFrame.lookAlong(from, way)
 	local places = { from }
+	-- Wide slow bends with small sharp ones on them.
+	local seed = random:NextNumber(0, 100)
 	for index = 1, count do
 		local share = index / count
 		local off = if index == count then 0 else wild * math.sin(share * math.pi) ^ 0.5
-		local place = from + way * share + frame.RightVector * random:NextNumber(-off, off) + frame.UpVector * random:NextNumber(-off, off)
+		local x = math.noise(share * 3.1, seed) * 1.7 + random:NextNumber(-0.42, 0.42)
+		local y = math.noise(share * 3.1, seed + 50) * 1.7 + random:NextNumber(-0.42, 0.42)
+		local place = from + way * share + (frame.RightVector * x + frame.UpVector * y) * off
 		addRod(places[index], place, width * math.min(0.3 + share * 1.6, 1.15 - 0.4 * share), color, seconds)
 		places[index + 1] = place
 	end
@@ -79,15 +83,17 @@ function BoltEffects.Strike(from: Vector3, to: Vector3, width: number, color: Co
 		return
 	end
 	local low = Players.LocalPlayer:GetAttribute("LowPerformance") == true
-	local count = math.clamp(math.round(far / PIECE), 2, if low then 4 else 11)
-	local places = zigzag(from, to, width, math.min(far * 0.09, 1.7), color:Lerp(core, 0.25), seconds, count)
+	local count = math.clamp(math.round(far / PIECE), 2, if low then 4 else 20)
+	local places = zigzag(from, to, if low then width else width * 0.75, math.min(far * 0.09, 1.7), color:Lerp(core, 0.25), seconds, count)
 	if low then
 		return
 	end
 	-- Thin side branches.
-	for index = 2, #places - 1, 3 do
-		local out = random:NextUnitVector() * math.min(far * 0.16, 3.4) + (to - from).Unit * math.min(far * 0.1, 2)
-		zigzag(places[index], places[index] + out, width * 0.45, 0.4, color, seconds * 0.75, 2)
+	for index = 2, #places - 1, random:NextInteger(3, 4) do
+		local out = random:NextUnitVector() * math.min(far * 0.17, 3.6) + (to - from).Unit * math.min(far * 0.12, 2.4)
+		local twig = zigzag(places[index], places[index] + out, width * 0.36, math.min(far * 0.04, 0.5), color, seconds * 0.8, 3)
+		-- And threads on those.
+		zigzag(twig[3], twig[3] + (out.Unit + random:NextUnitVector() * 0.8) * out.Magnitude * 0.4, width * 0.18, 0.15, color, seconds * 0.65, 2)
 	end
 end
 

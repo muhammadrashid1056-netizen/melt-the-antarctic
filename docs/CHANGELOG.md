@@ -6,6 +6,56 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.93 · 2026-12-27 · Milestone 8b: weapon polish: own sounds, reloads, crosshairs, marks, vibration (on the owner's request)
+- **Fixed:** the stretched lines across the sky when a firework goes off: the line behind each rocket was tied to a point hundreds of studs away (`LobEffects.Throw`). The drill's ribbons started at the map's origin for the same reason.
+- **Changed:** the firework's rocket only cracks open softly, with drifting grains (`FireEffects.Crackle`). Its small rockets fly about 1.7 times as far, are larger, and each has its own colour, with its trail and sparks.
+- **Changed:** the Plasma Drill spins at its old speed (3.4 turns a second) and flies 15 times as fast after the click (was 10): about 190 studs a second.
+- **Changed:** the Flamethrower goes from orange over a blue heart and blue with orange tongues to all blue. No violet; level 10's parts are blue.
+- **Added:** own sounds for the Firework Launcher, the Plasma Drill (whines higher as it charges, and in flight) and the Lava Cannon.
+- **Added:** the left hand reloads: it pushes in the next rocket, or swaps the drill's bottle (`WeaponMoves.Reloads`; parts with the attribute `Carry` in `WeaponModels`).
+- **Added:** a crosshair for each weapon (`ViewConfig.Crosshairs`), and a dotted line that shows where a charged drill will fly (`AimArc`).
+- **Added:** barrels glow after shots and steam as they cool; frost creeps over a weapon at rest (`ViewConfig.React`).
+- **Added:** marks on the ice that go dark, freeze over and are gone after 3.4 to 5 seconds (`MarkEffects`, `ViewConfig.Marks`).
+- **Added:** phones and controllers vibrate, differently for each weapon (`HapticController`, `HapticConfig`), with a switch in the settings.
+
+## 0.8.92 · 2026-12-27 · Milestone 8b: whole arms, small rockets, a clean drill arc (on the owner's request)
+- **Fixed:** the thin elbow and the gap in the arm on heavy weapons (`HandRig`): the arm meshes are cut round at the elbow and were stretched, so the upper arm is turned over and its flat end covers the joint; the arm is nearly straight. The left hand sits on the barrel of the Firework Launcher now.
+- **Changed:** the Firework Launcher's rocket blows up in fire and sparks, without the big firework flower, and throws 6, 10, 14 or 20 small rockets (levels 0, 4, 7, 10) out to random sides. They bend round to random spots on the ice around it, or burst in the air. The total power is the same (`ToolConfig` Spread, `ShotService.getSparks`).
+- **Changed:** the Plasma Drill leaves exactly where you aim and only sinks from there (`ToolConfig.GetAimedVelocity`; gravity 1.6 to 0.5), so far away it lands below the crosshair. Grown, it flies ten times as fast as before the click (was five) and spins twice as fast (6.8 turns a second).
+
+## 0.8.91 · 2026-12-27 · Milestone 8b: ink impact frames, finer weapon effects, no ice pieces without ice (on the owner's request)
+- **Changed:** `ImpactFrame` is only black and white now: hundreds of fine strokes, combed black masses, pencil bundles, jagged shells and a flare (eight own drawings), put together in seven ways (`ViewConfig.Impact.Kinds`), turned and mirrored at random. The drill, your arms with the weapon and the lightning are ink shapes in it.
+- **Changed:** the Plasma Drill turns slowly (0.35 turns a second) until you click, then spins at full speed (3.4). Its ribbons are thinner, with six hair-thin threads.
+- **Changed:** finer effects: lightning with more bends and twigs, smaller and more sparks, dust that glitters, frayed flames, more and smaller drops of lava, a firework burst of 900 threads, shock rings of fine strokes (`FireEffects.Shock`). Flashes close to you are dimmer.
+- **Fixed:** blasts threw pieces of ice where there was none. Firework, lava, drill, staff, orb, Thermite and a thrown axe ask `ShotPath.IsIceNear` first.
+- **Removed:** the blue flames over the lava of the level 10 Lava Cannon.
+
+## 0.8.90 · 2026-12-27 · Milestone 8b: weapons that change shape with their level, blue fire, arm moves (on the owner's request)
+- **Added:** every weapon except the Star Heart gets new parts at levels 4, 7 and 10, and its own colours for each look (`WeaponLookConfig.Parts`; parts carry the attributes `From` and `Upto`, `ToolModels` removes what a look doesn't have). Shapes built by ourselves: `WeaponModels.KitShapes`.
+- **Added:** blue flames for the Flamethrower at level 7, violet and white at level 10, blue flames over the lava of the level 10 Lava Cannon. Own painted pictures (`ViewConfig.Fire.Paints`).
+- **Added:** `WeaponMoves`: arm movements for each weapon: kickback, start and stop of a stream, loading, drawing, overheating, making the drill grow, tricks at rest. Some only with certain looks, never the same twice in a row.
+- **Changed:** Plasma Drill: launch speed 32 to 12.8 (0.4 times); grown it flies at 64 as before. New colours: coral, amber, jade, white gold with turquoise. Several drills in the air: the newest one grows, on the server too.
+- **Changed:** `ImpactFrame`: black and white with a little of the drill's colours, 0.07 s instead of 0.1 s, four own drawings in black or white ink, turned another way every time. All other effects now start in the same frame, not after it.
+- **Changed:** Firework Launcher: a striped rocket with a red cone, the same in the muzzle and in flight, with a burning trail and a shower of sparks; bursts of hundreds of thin threads. Rocket speed 150 to 78, so that you can see it fly.
+
+## 0.8.89 · 2026-12-27 · Milestone 8b: heavy weapons, fourth version: impact frame, clean metal, gauge, arms (on the owner's request)
+- **Changed:** Plasma Drill: launch speed 46 to 32 (0.7 times); once grown it moves twice as fast as at launch along the same arc (`GrowSpeed`). New colours: coral with a cream heart and plum shadows, more golden with each form. Dark steel bit, thinner ribbons, a plasma whirl and plume at the back.
+- **Added:** `ImpactFrame`: when you make your drill grow, the picture stands still for 0.1 s: dark and grey, the drill as a bright shape, drawn lines. Then shock rings, lightning and a wider view. Not with reduced motion.
+- **Fixed:** the drill could fly on below the floor inside ice it had not melted. It now ends at the floor (`ShotPath.FindGround`).
+- **Changed:** all weapon metal but the axe uses a new clean brushed metal of our own (`WeaponMetal`), in steel, graphite and pale brass. No more copper and brown, which looked like rust.
+- **Changed:** Lava Cannon: the hole goes on steaming and hissing for 3.4 s, lava runs into the ice round it and glows out. The barrel drips every 8 to 12 seconds (was 0.5 to 1.3).
+- **Changed:** the firework rocket is a paper rocket with bands, fins and a stick on a glittering spark trail; its stars are sparkling balls instead of burning chunks.
+- **Added:** a round gauge on the Flamethrower whose needle shows how close it is to overheating; the drill's shows its charge.
+- **Fixed:** arms keep their length and width and bend at the elbow, instead of stretching or looking thin (`HandRig`, `ViewConfig.Arm`).
+
+## 0.8.88 · 2026-12-27 · Milestone 8b: heavy weapons, third version: shoot anywhere, charged giant drill, real lava, new models (on the owner's request)
+- **Changed:** every weapon fires at any time and anywhere: sky, ground, too far away. The "Get closer" label is gone. Auto-Melt still works only on ice. Cooldowns and heat stay.
+- **Changed:** Plasma Drill: hold the fire button for 2 seconds to charge, let go to launch (let go early and nothing happens). The drill flies slowly (46 studs a second) in an arc and bores on until it reaches the ground. Press again in flight and it grows from 3.6 to 16 studs wide, with a wider tunnel and blast. New `DrillEffects`, `Util/ShotPath`, remotes `GrowShot` and `ShotGrew`; the server times the charge.
+- **Changed:** Lava Cannon: new painted lava (dark crust over a glowing melt) that burns and smokes in flight. Smaller radius: 14 (was 24), its way 6.5 (was 11).
+- **Changed:** Flamethrower: painted flames, about twice as big, reach 30 (was 18), burning drips, flames that lick up, dark smoke.
+- **Added:** new models of our own for the three: a long flamethrower with riveted box, hose and tanks on the back; a long lava cannon held by a handle on top; a drill with a rear handle, plasma bottle, gauge and large bit. `ViewConfig.Shoulders`: where the arms come from.
+- Low Performance: the Flamethrower now shows a lighter stream of real fire instead of a plain beam; the drill has no plasma round it.
+
 ## 0.8.87 · 2026-12-27 · Milestone 8b: heavy weapons, second version: real fire, fluid lava, more weight (on the owner's request)
 - **Changed:** Flamethrower: real-looking fire (moving pictures of burning gas, `FireEffects`) instead of drawn balls: a hard jet, rolling flames, fire that runs out over the ice, sparks and smoke. Its third and fourth look keep warm fire with a blue, then violet jet at the nozzle: blue fire can't be seen in front of blue ice.
 - **Changed:** Firework Launcher: the rocket flies straight (speed 74 to 150, almost no arc) with burning exhaust and smoke. More stars (8, 8, 9 and 12 with the middle one), further apart, one after the other, and each melts a hole of its own. Stars that miss an edge fall on to the ice behind.
