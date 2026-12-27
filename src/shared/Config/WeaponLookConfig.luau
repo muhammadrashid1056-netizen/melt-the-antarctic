@@ -9,6 +9,7 @@ export type Form = {
 	Size: number, -- of the flame or jet, 1 = normal
 	Light: number, -- brightness of the light where it works
 	Embers: number, -- sparks a second where it works
+	Jet: Color3?, -- the hard jet at the nozzle of the Flamethrower, if it is not Core
 }
 
 local WeaponLookConfig = {}
@@ -49,17 +50,19 @@ WeaponLookConfig.Forms = {
 		form(Color3.fromRGB(74, 156, 200), Color3.fromRGB(196, 230, 244), 1.3, 0.65, 0, Color3.fromRGB(28, 42, 82)),
 		form(Color3.fromRGB(84, 132, 236), Color3.fromRGB(204, 226, 255), 1.4, 0.7, 0, Color3.fromRGB(16, 18, 46)),
 	},
+	-- Blue fire can't be seen in front of blue ice: only the hard jet at the nozzle turns blue, then violet (Jet, below).
 	Flamethrower = {
 		form(Color3.fromRGB(244, 126, 40), Color3.fromRGB(248, 194, 104), 1, 0.7, 8, Color3.fromRGB(232, 104, 40)),
 		form(Color3.fromRGB(246, 152, 50), Color3.fromRGB(250, 206, 120), 1.12, 0.8, 24, Color3.fromRGB(236, 118, 44)),
-		form(Color3.fromRGB(38, 100, 206), Color3.fromRGB(96, 158, 222), 1.2, 0.8, 20, Color3.fromRGB(26, 58, 176)),
-		form(Color3.fromRGB(104, 94, 168), Color3.fromRGB(166, 158, 200), 1.28, 0.6, 22, Color3.fromRGB(70, 60, 138)),
+		form(Color3.fromRGB(250, 158, 54), Color3.fromRGB(255, 228, 172), 1.24, 0.9, 30, Color3.fromRGB(234, 96, 42)),
+		form(Color3.fromRGB(250, 136, 82), Color3.fromRGB(255, 236, 214), 1.36, 0.9, 40, Color3.fromRGB(196, 62, 104)),
 	},
+	-- Stays violet: blue plasma is only a grey cloud in front of blue ice.
 	PlasmaDrill = {
 		form(Color3.fromRGB(120, 78, 190), Color3.fromRGB(196, 170, 236), 1, 0.6, 0, Color3.fromRGB(66, 40, 128)),
 		form(Color3.fromRGB(134, 92, 206), Color3.fromRGB(222, 204, 250), 1.1, 0.7, 0, Color3.fromRGB(72, 44, 142)),
-		form(Color3.fromRGB(88, 112, 216), Color3.fromRGB(200, 214, 252), 1.2, 0.7, 0, Color3.fromRGB(46, 50, 150)),
-		form(Color3.fromRGB(62, 170, 206), Color3.fromRGB(222, 244, 250), 1.3, 0.8, 0, Color3.fromRGB(34, 80, 160)),
+		form(Color3.fromRGB(156, 88, 206), Color3.fromRGB(236, 206, 250), 1.2, 0.8, 0, Color3.fromRGB(84, 40, 140)),
+		form(Color3.fromRGB(190, 92, 196), Color3.fromRGB(250, 224, 246), 1.3, 0.9, 0, Color3.fromRGB(104, 40, 136)),
 	},
 	StormCoil = {
 		form(Color3.fromRGB(84, 156, 220), Color3.fromRGB(204, 230, 250), 1, 0.7, 0),
@@ -68,10 +71,10 @@ WeaponLookConfig.Forms = {
 		form(Color3.fromRGB(226, 190, 104), Color3.fromRGB(255, 244, 214), 1.3, 0.8, 0),
 	},
 	LavaCannon = {
-		form(Color3.fromRGB(232, 128, 58), Color3.fromRGB(250, 200, 122), 1, 0.8, 0, Color3.fromRGB(176, 88, 50)),
-		form(Color3.fromRGB(238, 140, 62), Color3.fromRGB(252, 210, 134), 1.1, 0.8, 0, Color3.fromRGB(186, 94, 50)),
-		form(Color3.fromRGB(242, 154, 70), Color3.fromRGB(253, 220, 150), 1.2, 0.9, 0, Color3.fromRGB(196, 102, 52)),
-		form(Color3.fromRGB(246, 178, 88), Color3.fromRGB(254, 234, 186), 1.3, 0.9, 0, Color3.fromRGB(206, 116, 58)),
+		form(Color3.fromRGB(236, 150, 66), Color3.fromRGB(250, 206, 128), 1, 0.8, 0, Color3.fromRGB(204, 122, 58)),
+		form(Color3.fromRGB(240, 158, 70), Color3.fromRGB(252, 214, 138), 1.1, 0.8, 0, Color3.fromRGB(210, 128, 60)),
+		form(Color3.fromRGB(243, 168, 78), Color3.fromRGB(253, 222, 152), 1.2, 0.9, 0, Color3.fromRGB(216, 136, 64)),
+		form(Color3.fromRGB(247, 186, 96), Color3.fromRGB(254, 236, 188), 1.3, 0.9, 0, Color3.fromRGB(222, 148, 72)),
 	},
 	SunfallStaff = {
 		form(Color3.fromRGB(236, 166, 84), Color3.fromRGB(250, 220, 156), 1, 0.8, 0, Color3.fromRGB(206, 122, 66)),
@@ -82,10 +85,13 @@ WeaponLookConfig.Forms = {
 } :: { [string]: { Form } }
 
 -- Plain fire: the rocket's flame, Thermite.
+WeaponLookConfig.Forms.Flamethrower[3].Jet = Color3.fromRGB(70, 120, 255)
+WeaponLookConfig.Forms.Flamethrower[4].Jet = Color3.fromRGB(150, 70, 240)
+
 WeaponLookConfig.Fire = form(Color3.fromRGB(244, 146, 62), Color3.fromRGB(253, 218, 146), 1, 0.7, 0, Color3.fromRGB(208, 104, 52))
 
 -- The colors of the firework's sparks, by form.
-local CORAL = form(Color3.fromRGB(226, 96, 80), Color3.fromRGB(250, 196, 180), 1, 0.7, 0, Color3.fromRGB(150, 48, 54))
+local CORAL = form(Color3.fromRGB(234, 136, 104), Color3.fromRGB(250, 206, 184), 1, 0.7, 0, Color3.fromRGB(196, 104, 84))
 local GOLD = form(Color3.fromRGB(236, 180, 74), Color3.fromRGB(255, 232, 176), 1, 0.7, 0, Color3.fromRGB(180, 104, 40))
 local TEAL = form(Color3.fromRGB(62, 178, 176), Color3.fromRGB(190, 238, 232), 1, 0.7, 0, Color3.fromRGB(32, 100, 126))
 local BLUE = form(Color3.fromRGB(80, 136, 222), Color3.fromRGB(196, 220, 250), 1, 0.7, 0, Color3.fromRGB(44, 66, 156))

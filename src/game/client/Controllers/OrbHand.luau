@@ -21,6 +21,8 @@ local function frame(place: Vector3, fingers: Vector3, palm: Vector3): CFrame
 	return CFrame.fromMatrix(place, side, back:Cross(side), back)
 end
 
+OrbHand.Frame = frame
+
 local REST = frame(OrbMoves.Rest, OrbMoves.RestFingers, OrbMoves.RestPalm)
 local AWAY = frame(OrbMoves.LeftAway, Vector3.new(0.2, 0.3, -1), Vector3.yAxis)
 

@@ -17,6 +17,7 @@ local BoltEffects = require(script.Parent.BoltEffects)
 local CrystalEffects = require(script.Parent.CrystalEffects)
 local HandRig = require(script.Parent.HandRig)
 local CameraController = require(script.Parent.CameraController)
+local LavaEffects = require(script.Parent.LavaEffects)
 local OrbHand = require(script.Parent.OrbHand)
 local StarOrb = require(script.Parent.StarOrb)
 
@@ -64,7 +65,9 @@ local orbOut: Vector3? = nil
 local orbReady, orbCharge = 1, 0
 local orbCharging, orbSteered = false, false
 local orbPlace, orbFlow = Vector3.zero, Vector3.zero
-local leftHand: HandRig.HandRig? = nil
+local leftHand: HandRig.HandRig? = nil -- the orb's, or under a heavy weapon (ViewConfig.OffHand)
+local firedAt = -10 -- os.clock
+local spinParts: { BasePart } = {} -- the drill's bit
 local grip = CFrame.identity -- the hand in the world, last frame
 
 -- The two springs.
@@ -102,6 +105,7 @@ local function build(toolId: string, form: number)
 	table.clear(weaponParts)
 	table.clear(warmParts)
 	table.clear(loadParts)
+	table.clear(spinParts)
 	loaded = true
 	local look = WeaponLookConfig.Get(toolId, form, Color3.new(1, 1, 1))
 	for _, part in new:GetDescendants() do
@@ -112,6 +116,9 @@ local function build(toolId: string, form: number)
 			part.CanQuery = false
 			part.CanTouch = false
 			part.CastShadow = false
+			if part:GetAttribute("Spin") then
+				table.insert(spinParts, part)
+			end
 			if part.Name == "Load" then
 				table.insert(loadParts, part)
 			elseif part.Name == "Ember" then
@@ -149,7 +156,7 @@ local function build(toolId: string, form: number)
 		orbPlace, orbFlow = Vector3.zero, Vector3.zero
 	end
 	hand = HandRig.new(new)
-	leftHand = if orb then HandRig.new(new) else nil
+	leftHand = if orb or ViewConfig.OffHand[toolId] then HandRig.new(new) else nil
 	model = new
 	tip = new:FindFirstChild("Tip", true) :: Attachment
 	-- A swapped tool comes up with a swing of its own.
@@ -157,7 +164,7 @@ local function build(toolId: string, form: number)
 		local handling = getHandling(toolId)
 		push(Vector3.new(0, 2.2, -0.6) * vary(0.3), Vector3.new(-2.4 * vary(0.3), 1.2 * either() * vary(0.5), 1.6 * either() * vary(0.5)) * handling.Loose)
 		warmth = 0
-		swungAt = -10
+		swungAt, firedAt = -10, -10
 	end
 	shownTool, shownForm = toolId, form
 	nextFidget = os.clock() + random:NextNumber(5, 9)
@@ -189,7 +196,21 @@ function ViewmodelController.Fire()
 	local recoil = ViewConfig.Recoil[shownTool]
 	if recoil then
 		push(recoil.Push * vary(0.15), recoil.Turn * vary(0.25) + Vector3.new(0, random:NextNumber(-0.5, 0.5), random:NextNumber(-0.6, 0.6)))
+		if recoil.Kick then
+			CameraController.Kick(recoil.Kick)
+		end
+		if recoil.Settle then
+			-- Then its weight drops back into the hands, and the view dips with it.
+			local toolId = shownTool
+			task.delay(recoil.Settle, function()
+				if shownTool == toolId then
+					push(Vector3.new(0, -recoil.Push.Y * 1.3, -recoil.Push.Z * 0.25), -recoil.Turn * 0.45)
+					CameraController.Kick(-(recoil.Kick or 0) * 0.3)
+				end
+			end)
+		end
 	end
+	firedAt = os.clock()
 	warmth = 1
 end
 
@@ -278,7 +299,7 @@ local function stepIdle(now: number, form: number)
 	local look = WeaponLookConfig.Get(shownTool, form, Color3.new(1, 1, 1))
 	if shownTool == "LavaCannon" and form >= 2 then
 		nextIdle = now + random:NextNumber(0.5, 1.3)
-		CrystalEffects.Drops(place.WorldPosition - Vector3.new(0, 0.22, 0), -Vector3.yAxis, 1, 0.09, look.Color, look.Tail)
+		LavaEffects.Gob(place.WorldPosition - Vector3.new(0, 0.25, 0), Vector3.zero, 0.16)
 	elseif shownTool == "StormCoil" and form >= 4 then
 		nextIdle = now + random:NextNumber(0.7, 1.6)
 		local frame = place.WorldCFrame
@@ -383,6 +404,22 @@ local function stepSwing(now: number): number
 	return way
 end
 
+-- The left hand under a heavy weapon, moving with it.
+local function stepOffHand(now: number, camera: CFrame, interval: number)
+	local arm, held = leftHand, ViewConfig.OffHand[shownTool]
+	if not arm or not held then
+		return
+	end
+	local place = held.Place
+	if held.Move and held.From and held.To then
+		local way = ((now - firedAt) / interval - held.From) / (held.To - held.From)
+		if way > 0 and way < 1 then
+			place += held.Move * math.sin(way * math.pi) ^ 1.5
+		end
+	end
+	arm:Update(grip * OrbHand.Frame(place, held.Fingers, Vector3.yAxis), camera * (ViewConfig.Shoulder * Vector3.new(-1, 1, 1) + pushed * 0.4))
+end
+
 local function toTurn(v: Vector3): CFrame
 	local size = v.Magnitude
 	return if size > 1e-4 then CFrame.fromAxisAngle(v / size, size) else CFrame.identity
@@ -474,6 +511,11 @@ function ViewmodelController.Update(dt: number, toolId: string, using: boolean, 
 
 	local busy = using or empty or swapping or walking > 0.3 or now - swungAt < 2
 	local fidgetMove, fidgetTurn = stepFidget(now, shownTool, busy)
+	local heave = ViewConfig.Heave[shownTool]
+	if heave and using then
+		fidgetMove += heave.Push + Vector3.new(math.noise(now * 17, 1.7), math.noise(now * 19, 6.2), math.noise(now * 15, 3.3)) * 2 * heave.Tremble * handling.Stiff / 60
+		CameraController.Shake(heave.Shake, 0.15)
+	end
 	stepSprings(
 		Vector3.new(lag.X, -lag.Y, 0) + Vector3.new(0, math.clamp(-velocity.Y * 0.005, -0.2, 0.2), 0) + fidgetMove,
 		Vector3.new(-lag.Y * 0.9, -lag.X * 1.1, lag.X * 0.7) + fidgetTurn,
@@ -552,6 +594,10 @@ function ViewmodelController.Update(dt: number, toolId: string, using: boolean, 
 	else
 		grip = camera.CFrame * pose
 		current:PivotTo(grip)
+		for _, part in spinParts do
+			part.CFrame *= CFrame.Angles(0, 0, -dt * (1.5 + 30 * math.exp(-(now - firedAt) * 1.2)))
+		end
+		stepOffHand(now, camera.CFrame, if config then 1 / config.HitsPerSecond else 1)
 	end
 	if hand then
 		hand:Update(grip * (ViewConfig.HandHold[shownTool] or CFrame.identity), camera.CFrame * (ViewConfig.Shoulder + pushed * 0.4))

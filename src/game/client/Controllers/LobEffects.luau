@@ -1,5 +1,5 @@
 --!strict
--- LobEffects: things that are fired and fly: the firework rocket, the lava bomb, Thermite, the Plasma Drill's shot, which flies
+-- LobEffects: things that are fired and fly: the firework rocket and its stars, Thermite, the Plasma Drill's shot, which flies
 -- on through the ice, and the falling sun. Only looks: the server melts when they land. A helper module.
 -- They are real little models with a flame of sharp tongues behind them, solid, because the clear ice is drawn over
 -- everything see-through. Low Performance: the thing itself only.
@@ -13,6 +13,7 @@ local MeltConfig = require(Shared.Config.MeltConfig)
 local ToolConfig = require(Shared.Config.ToolConfig)
 local WeaponLookConfig = require(Shared.Config.WeaponLookConfig)
 local CrystalEffects = require(script.Parent.CrystalEffects)
+local FireEffects = require(script.Parent.FireEffects)
 local FlameTongue = require(script.Parent.FlameTongue)
 
 local LobEffects = {}
@@ -40,7 +41,16 @@ function LobEffects.Build(name: string, size: number, look: Look, rock: Color3?,
 	local source = folder and folder:FindFirstChild(name)
 	local big = size > 6 -- the sun: a large bright thing glares much more
 	local model: Model
-	if source and source:IsA("Model") then
+	if source and source:IsA("BasePart") then
+		-- One painted shape: the lump of lava.
+		model = Instance.new("Model")
+		local part = source:Clone()
+		plain(part)
+		part.Size = source.Size * size
+		part.CFrame = CFrame.identity
+		part.Parent = model
+		model.PrimaryPart = part
+	elseif source and source:IsA("Model") then
 		model = source:Clone()
 		local most = model:GetExtentsSize()
 		model:ScaleTo(model:GetScale() * size / math.max(most.X, most.Y, most.Z))
@@ -93,7 +103,7 @@ local function place(model: Model, name: string, at: Vector3, way: Vector3, spin
 	end
 end
 
-export type Throw = { Model: string?, Size: number, Height: number, Look: Look, Embers: boolean?, Tail: number? }
+export type Throw = { Model: string?, Size: number, Height: number, Look: Look, Embers: boolean?, Tail: number?, Burning: number?, Smoky: boolean? } -- Burning: studs, real fire behind it instead of a tongue
 
 -- `Height`: studs of arc above the straight line. `landed` runs when it arrives.
 function LobEffects.Throw(from: Vector3, to: Vector3, seconds: number, config: Throw, landed: () -> ())
@@ -101,12 +111,13 @@ function LobEffects.Throw(from: Vector3, to: Vector3, seconds: number, config: T
 	local model = LobEffects.Build(name, config.Size, look)
 	addLight(model, look, 14)
 	model.Parent = workspace.Terrain
-	local tail = if isLow() then nil else FlameTongue.new()
+	local burning = if config.Burning then FireEffects.newTail(config.Burning, look, config.Smoky == true) else nil
+	local tail = if isLow() or burning then nil else FlameTongue.new()
 	if tail then
 		tail:SetColors(look.Core:Lerp(look.Color, 0.35), look.Color, look.Tail)
 		tail:SetOn(true)
 	end
-	local flown, before, nextEmber = 0, from, 0
+	local flown, before, nextEmber = 0, from, 0.12 -- drips not right in front of your eyes
 	local wide = if name == "Rocket" then config.Size * 0.24 else config.Size * 0.85
 	local connection: RBXScriptConnection
 	connection = RunService.PreRender:Connect(function(dt)
@@ -121,6 +132,9 @@ function LobEffects.Throw(from: Vector3, to: Vector3, seconds: number, config: T
 			local long = (config.Tail or 1) * config.Size * math.min(1 + flown * 6, 2) * (1 + 0.12 * math.sin(flown * 47))
 			tail:Set(at + back * (if name == "Rocket" then config.Size * 0.42 else config.Size * 0.12), at + back * long, wide, Vector3.new(math.sin(flown * 31), math.cos(flown * 27), 0) * 0.08 * config.Size)
 		end
+		if burning then
+			burning.Point.WorldPosition = at - (if moved.Magnitude > 0.001 then moved.Unit else Vector3.zero) * config.Size * 0.45
+		end
 		if config.Embers and flown >= nextEmber then
 			nextEmber = flown + 0.05
 			CrystalEffects.Drops(at, -moved.Unit, 1, 0.24 * config.Size, look.Color, look.Tail)
@@ -131,6 +145,9 @@ function LobEffects.Throw(from: Vector3, to: Vector3, seconds: number, config: T
 			if tail then
 				tail:Destroy()
 			end
+			if burning then
+				FireEffects.EndTail(burning)
+			end
 			landed()
 		end
 	end)
@@ -138,7 +155,7 @@ end
 
 -- A shot that flies through the ice in an arc (ToolConfig.Shot). `crossed(place, from)` runs where it goes into the ice and
 -- where it comes out, `ended(place, blast)` on the ground, when the server says it is stuck, or when it is set off.
-type Flight = { Owner: Player, Stop: (Vector3?, number?) -> (), Freeze: () -> Vector3 }
+type Flight = { Owner: Player, Look: Look, Stop: (Vector3?, number?) -> (), Freeze: () -> Vector3 }
 local flights: { Flight } = {}
 
 local rayParams = RaycastParams.new()
@@ -151,10 +168,22 @@ function LobEffects.Shoot(owner: Player, shot: ToolConfig.Shot, eye: Vector3, ti
 	local low = isLow()
 	local contact: RaycastResult? = nil
 	local velocity = ToolConfig.GetShotVelocity(shot, eye, point)
-	-- A long drop of plasma, round in front.
-	local bolt = FlameTongue.new()
-	bolt:SetColors(look.Core:Lerp(look.Color, 0.3), look.Color, look.Tail)
-	bolt:SetOn(true)
+	-- A drill bit that glows in its grooves and spins, with a tail of plasma behind it.
+	local folder = ReplicatedStorage:FindFirstChild("WeaponModels")
+	local bit: { BasePart }, shapes: { Vector3 } = {}, {}
+	for index, name in { "DrillBit", "DrillGlow" } do
+		local source = folder and folder:FindFirstChild(name)
+		if source and source:IsA("BasePart") then
+			local part = source:Clone()
+			plain(part)
+			part.Material = if index == 1 then Enum.Material.Metal else Enum.Material.Neon
+			part.Color = if index == 1 then Color3.fromRGB(84, 74, 116) else BLACK:Lerp(look.Color:Lerp(look.Core, 0.25), 0.72)
+			part.Parent = workspace.Terrain
+			table.insert(bit, part)
+			table.insert(shapes, source.Size * Vector3.new(1.3, 1.3, 1))
+		end
+	end
+	local plasma = FireEffects.newTail(shot.Size * 1.15, look, false)
 	local crystals: { Model } = {}
 	if form >= 3 and not low then
 		for index = 1, 3 do
@@ -187,7 +216,10 @@ function LobEffects.Shoot(owner: Player, shot: ToolConfig.Shot, eye: Vector3, ti
 		end
 		table.remove(flights, index)
 		connection:Disconnect()
-		bolt:Destroy()
+		FireEffects.EndTail(plasma)
+		for _, part in bit do
+			part:Destroy()
+		end
 		source:Destroy()
 		for _, crystal in crystals do
 			crystal:Destroy()
@@ -201,10 +233,13 @@ function LobEffects.Shoot(owner: Player, shot: ToolConfig.Shot, eye: Vector3, ti
 		-- It shrinks and thickens for a moment before it goes off.
 		local size = shot.Size * (if isFrozen then 1 + math.min(frozen / 0.15, 1) * 0.5 else 1)
 		local ahead = if way.Magnitude > 0.001 then way.Unit else Vector3.zAxis
-		local long = if isFrozen then size * 1.2 else size * math.min(1.2 + flown * 9, 3.2)
-		bolt:Set(shown + ahead * size * 0.5, shown - ahead * long, size * (1 + 0.06 * math.sin(flown * 60)), Vector3.zero)
+		plasma.Point.WorldPosition = shown - ahead * size * 0.4
 		source.WorldPosition = shown
 		local frame = CFrame.lookAlong(shown, ahead)
+		for index, part in bit do
+			part.Size = shapes[index] * size * 1.45
+			part.CFrame = frame * CFrame.Angles(0, 0, -(flown + frozen * 2) * 26)
+		end
 		for index, crystal in crystals do
 			local turn = flown * 16 + index / #crystals * math.pi * 2
 			crystal:PivotTo(frame * CFrame.new(math.cos(turn) * size * 0.9, math.sin(turn) * size * 0.9, 0) * CFrame.Angles(turn, turn, 0))
@@ -212,6 +247,7 @@ function LobEffects.Shoot(owner: Player, shot: ToolConfig.Shot, eye: Vector3, ti
 	end
 	flight = {
 		Owner = owner,
+		Look = look,
 		Stop = stop,
 		Freeze = function()
 			isFrozen = true
@@ -268,6 +304,7 @@ function LobEffects.SetOff(owner: Player, seconds: number, blast: number)
 	for _, flight in flights do
 		if flight.Owner == owner then
 			local where = flight.Freeze()
+			FireEffects.Collapse(where, blast * 0.5, math.max(seconds, 0.12), flight.Look)
 			task.delay(seconds, flight.Stop, where, blast)
 			return
 		end

@@ -59,7 +59,8 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | New flamethrower (the Flamethrower's gas bottles) | buyonegetonefree8 | 16946786560 |
 | Firework Rocket (the rocket) | Tnt_buckeye | 91820724109858 |
 | Hand Cannon - [ROBLOX GEAR] (the Firework Launcher) | PacificHaze | 1144663121 |
-| Drill modern (the Plasma Drill; glowing bit added) | LascoGamer | 12351059125 |
+| realistic fire (two moving pictures of flames) | viewsinho | 131661918110108 |
+| Realistic Fire Effect (a moving picture of a flame) | jaonayMC | 14602956487 |
 | Plasma Gun (the Storm Coil; copper coils added) | Moderna6912 | 137114779060585 |
 | Hand Cannon (the Lava Cannon; glowing rings added) | ituzis | 12849814706 |
 | Magical Light Staff (the Sunfall Staff) | XxMewtwo12Xx | 1568586364 |

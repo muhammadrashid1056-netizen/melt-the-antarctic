@@ -6,6 +6,22 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.87 · 2026-12-27 · Milestone 8b: heavy weapons, second version: real fire, fluid lava, more weight (on the owner's request)
+- **Changed:** Flamethrower: real-looking fire (moving pictures of burning gas, `FireEffects`) instead of drawn balls: a hard jet, rolling flames, fire that runs out over the ice, sparks and smoke. Its third and fourth look keep warm fire with a blue, then violet jet at the nozzle: blue fire can't be seen in front of blue ice.
+- **Changed:** Firework Launcher: the rocket flies straight (speed 74 to 150, almost no arc) with burning exhaust and smoke. More stars (8, 8, 9 and 12 with the middle one), further apart, one after the other, and each melts a hole of its own. Stars that miss an edge fall on to the ice behind.
+- **Changed:** Plasma Drill: nearly straight and faster (120 to 160), wider tunnel (radius 7 to 8.5) and blast (14 to 18). The first hit throws out big pieces of ice; the blast shoots back out of the tunnel. New model of our own: worn dark steel, copper rings, a glowing cell. Its plasma stays violet in every look.
+- **Changed:** Lava Cannon: pours a gush of thick, fluid lava that melts everything along its arc (radius 11), bursts on the spot and flows on into the ice (new `ToolConfig.Flow`). Strings of lava fly off, stick to the ice and run down. The crater where it bursts is a little smaller (26 to 24) because its way melts too.
+- **Changed:** stronger kick in two steps, slower and looser handling, more shake, a deeper thump. The Firework Launcher is worn steel with brass bands.
+- Tuning is in `ViewConfig.Fire`, `ViewConfig.Lava`, `ViewConfig.Recoil` and `ToolConfig`. Removed: `FlameRolls`, `HeavyEffects`. Low Performance: no fire bursts, fewer lava blobs.
+
+## 0.8.86 · 2026-12-27 · Milestone 8b: heavy weapons that feel heavy (on the owner's request)
+- **Added:** a second hand holds the Flamethrower, Firework Launcher, Plasma Drill and Lava Cannon under the barrel, and works them between shots: it fetches a rocket, turns the drill bit, pulls the slide. Shots kick the view up and back (off with reduced motion) and leave a muzzle blast.
+- **Changed:** Flamethrower: balls of fire roll out of the nozzle, grow and burst out over the ice; the weapon pushes back and trembles. Blue and violet flames are lighter, so they show against the ice.
+- **Changed:** Firework Launcher: its burst is a firework of streaks, then small stars that pop.
+- **Changed:** Plasma Drill: it shoots a spinning, glowing drill bit that leaves a corkscrew of plasma; its burst whirls out, is sucked back in and pops.
+- **Changed:** Lava Cannon: a cracked, glowing lump of lava flies in an arc and splashes up with tumbling lumps; a pool of lava stays on the ground, cools to dark stone and sinks away. Its hole is wider (radius 22 to 26).
+- Low Performance shows only the lava pool of the new bursts. All new shapes and paint are our own (`WeaponModels`: `LavaChunk`, `LavaPool`, `FlameRoll`, `DrillBit`, `DrillGlow`).
+
 ## 0.8.85 · 2026-12-27 · Milestone 8b: a charged Star Heart waits in the hand (on the owner's request)
 - **Changed:** letting go after charging no longer throws the orb: it stays charged in the hand until the next left tap throws it or the right button steers it. Let go before it is full and the charge fades, without a throw. Auto-Melt leaves a charged orb alone.
 

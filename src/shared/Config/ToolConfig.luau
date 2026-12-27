@@ -22,6 +22,7 @@ export type Tool = {
 	Feel: string, -- one short line for the shop. The shape on an ice structure is MeltConfig.Brushes
 	Cooldown: boolean?, -- the time between two hits is a wait of its own: it goes on while you use another weapon
 	Overheat: Overheat?, -- gets hot while you hold it (Util/ToolHeat)
+	Flow: Flow?, -- pours out a gush that melts its way
 	Lob: Lob?, -- throws a shot that lands a moment later
 	Spread: Spread?, -- and it bursts into sparks there
 	Shot: Shot?, -- fires a shot that flies on through the ice in an arc
@@ -35,7 +36,7 @@ export type Tool = {
 }
 
 export type Overheat = { Seconds: number, Cool: number, BestCool: number, Locked: number } -- seconds until full, to cool (in the strongest form), locked when full
-export type Spread = { Sparks: { number }, Away: number, Seconds: number } -- how many by form, studs from the middle, seconds they fly
+export type Spread = { Sparks: { number }, Away: number, Seconds: number, Step: number, Radius: number, Middle: number } -- how many by form (the first one bursts in the middle), studs from the middle, seconds they fly, seconds between two of them; the radius of each star and the middle's share of the power
 export type Chain = { Jumps: { number }, Range: number, Apart: number, Step: number } -- how many by form, studs per jump, least studs between spots, seconds per jump
 export type Fall = { Height: number, Seconds: number, Sink: number, Widths: { number }, Size: number } -- studs, seconds until it touches, seconds it melts in, share of the radius each time, studs across
 export type Comet = {
@@ -56,6 +57,16 @@ export type Comet = {
 	StarsAway: number,
 	StarRadius: number,
 	StarSeconds: number,
+}
+-- A gush of fluid that flies in an arc, melts whatever is in its way, bursts where you aim and flows on into the ice.
+export type Flow = {
+	Speed: number, -- studs per second
+	Gravity: number,
+	Through: number, -- seconds it flows on behind the spot
+	Radius: number, -- studs around its way that melt
+	Share: number, -- of the power that goes into its way; the rest bursts on the spot
+	End: number, -- studs: where it stops it melts this wide, with what is left
+	Size: number, -- studs across
 }
 export type Lob = { Speed: number, Height: number, Size: number } -- studs per second, studs of arc, studs across
 
@@ -184,7 +195,7 @@ ToolConfig.Tools = {
 		FlameColor = Color3.fromRGB(255, 120, 30),
 		BeamWidth = 1.4,
 		Feel = "Sweeps a wide cone. Let go before it gets too hot!",
-		Forms = { "a brighter flame with embers", "blue flames", "white and violet flames that cool faster" },
+		Forms = { "a brighter flame with embers", "hotter fire with a blue jet", "the hottest fire with a violet jet, cools faster" },
 		Overheat = { Seconds = 7, Cool = 3, BestCool = 2.2, Locked = 3 },
 		SplashRadius = 9,
 		SplashFactor = 0.5,
@@ -202,14 +213,14 @@ ToolConfig.Tools = {
 		Order = 6,
 		FlameColor = Color3.fromRGB(232, 92, 78),
 		BeamWidth = 1,
-		Feel = "One rocket that bursts into five big sparks.",
-		Forms = { "sparks in two colors", "sparks that crackle a second time", "a rainbow of seven sparks" },
+		Feel = "Shoots dead straight. The rocket bursts, and every star melts a hole of its own.",
+		Forms = { "sparks in two colors", "sparks that crackle a second time", "a rainbow of eleven stars" },
 		LevelShare = 0.22,
 		Cooldown = true,
-		Lob = { Speed = 74, Height = 3, Size = 1 },
-		Spread = { Sparks = { 5, 5, 5, 7 }, Away = 13, Seconds = 0.34 },
+		Lob = { Speed = 150, Height = 0.4, Size = 1 }, -- as good as straight
+		Spread = { Sparks = { 8, 8, 9, 12 }, Away = 20, Seconds = 0.36, Step = 0.045, Radius = 0.74, Middle = 0.3 },
 	},
-	-- Its shot bores a tunnel and falls in an arc; pressed again on the way it bursts with the power it has left.
+	-- Its shot bores a long tunnel and hardly falls; pressed again on the way it bursts with the power it has left.
 	-- 6,600 / 2 s = 3,300 HP/s.
 	PlasmaDrill = {
 		Id = "PlasmaDrill",
@@ -223,10 +234,10 @@ ToolConfig.Tools = {
 		Order = 7,
 		FlameColor = Color3.fromRGB(138, 92, 214),
 		BeamWidth = 1.2,
-		Feel = "Bores a long tunnel. Press again to set it off on the way.",
+		Feel = "Hits like a truck and bores a long, straight tunnel. Press again to set it off on the way.",
 		Forms = { "a brighter core", "crystals that spiral round the shot", "a star burst when it goes off" },
 		Cooldown = true,
-		Shot = { Speed = 120, Gravity = 62, Seconds = 1.9, Size = 2.6, Blast = 14 },
+		Shot = { Speed = 160, Gravity = 12, Seconds = 1.5, Size = 3, Blast = 18 },
 		PierceLength = 14,
 		PierceFactor = 0.75,
 	},
@@ -262,10 +273,10 @@ ToolConfig.Tools = {
 		Order = 9,
 		FlameColor = Color3.fromRGB(226, 92, 32),
 		BeamWidth = 2.2,
-		Feel = "Lobs a lava bomb that blasts out a huge crater.",
-		Forms = { "lava drips from the barrel", "the bomb leaves a trail of embers", "the crater bubbles" },
+		Feel = "Pours out thick lava that melts everything along its arc, and a huge crater at the end.",
+		Forms = { "lava drips from the barrel", "a thicker gush with embers", "the crater bubbles" },
 		Cooldown = true,
-		Lob = { Speed = 78, Height = 10, Size = 2.6 },
+		Flow = { Speed = 78, Gravity = 72, Through = 0.42, Radius = 11, Share = 0.45, End = 17, Size = 3.1 },
 		SplashRadius = 16,
 		SplashFactor = 0.6,
 	},
@@ -313,13 +324,15 @@ end
 
 -- Does it fire something (ShotService)? The Star Heart is steered and goes its own way.
 function ToolConfig.IsShot(tool: Tool): boolean
-	return tool.Lob ~= nil or tool.Shot ~= nil or tool.Chain ~= nil or tool.Fall ~= nil
+	return tool.Lob ~= nil or tool.Flow ~= nil or tool.Shot ~= nil or tool.Chain ~= nil or tool.Fall ~= nil
 end
 
 -- Seconds from the shot to its hit on the spot aimed at.
 function ToolConfig.GetHitSeconds(tool: Tool, from: Vector3, to: Vector3): number
 	if tool.Lob then
 		return ToolConfig.GetFlightSeconds(tool.Lob, from, to)
+	elseif tool.Flow then
+		return ToolConfig.GetFlowSeconds(tool.Flow, from, to)
 	elseif tool.Shot then
 		return (to - from).Magnitude / tool.Shot.Speed
 	elseif tool.Fall then
@@ -329,13 +342,24 @@ function ToolConfig.GetHitSeconds(tool: Tool, from: Vector3, to: Vector3): numbe
 end
 
 -- The start speed of a shot that goes through `to`, and where it is after some seconds. Server and clients use the same.
-function ToolConfig.GetShotVelocity(shot: Shot, from: Vector3, to: Vector3): Vector3
+-- Seconds from the burst of a rocket until its star `index` (2 and up) lands.
+function ToolConfig.GetSparkSeconds(spread: Spread, index: number): number
+	return spread.Seconds + (index - 2) * spread.Step
+end
+
+-- Seconds until a gush reaches the spot.
+function ToolConfig.GetFlowSeconds(flow: Flow, from: Vector3, to: Vector3): number
+	return math.max((to - from).Magnitude, 1) / flow.Speed
+end
+
+type Arc = { Speed: number, Gravity: number }
+function ToolConfig.GetShotVelocity(shot: Arc, from: Vector3, to: Vector3): Vector3
 	local way = to - from
 	local seconds = math.max(way.Magnitude, 1) / shot.Speed
 	return (if way.Magnitude < 0.1 then Vector3.zAxis else way.Unit) * shot.Speed + Vector3.new(0, shot.Gravity * seconds / 2, 0)
 end
 
-function ToolConfig.GetShotPlace(shot: Shot, from: Vector3, velocity: Vector3, seconds: number): Vector3
+function ToolConfig.GetShotPlace(shot: Arc, from: Vector3, velocity: Vector3, seconds: number): Vector3
 	return from + velocity * seconds - Vector3.new(0, shot.Gravity * seconds * seconds / 2, 0)
 end
 

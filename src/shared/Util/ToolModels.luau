@@ -156,9 +156,10 @@ for toolId, finer in FINER do
 	DRESS[toolId] = function(model, form, look)
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
-				if part.Name == "Core" then
+				local kind = part:GetAttribute("Kind") or part.Name -- the drill's bit is a Load, and painted too
+				if kind == "Core" then
 					part.Color = Color3.new(0, 0, 0):Lerp(look.Color:Lerp(look.Core, 0.35), 0.58) -- at full brightness it would glare
-				elseif part.Name == finer.Part and form >= 2 then
+				elseif kind == finer.Part and form >= 2 then
 					part.Color = finer.Colors[form - 1]
 				end
 			end

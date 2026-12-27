@@ -17,6 +17,8 @@ local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 
 local CameraController = {}
 
+local KICK_BACK = 13 -- how fast the view comes back after a kick
+
 local player = Players.LocalPlayer
 
 local firstPerson = true
@@ -36,6 +38,7 @@ local meterHalves: { UIGradient } = {}
 local meterStrokes: { UIStroke } = {}
 local shake = 0 -- studs, fades out
 local shakeFade = 1
+local kick, kickSpeed, kicked = 0, 0, 0 -- radians the view is thrown up by a shot; `kicked`: what the camera has now
 local cutscene = false -- another controller has the camera
 local widen, widenNow = 0, 0 -- degrees added to the field of view
 local turn: { From: number, FromPitch: number, To: number, Pitch: number, Started: number, Seconds: number, Last: Vector3 }? = nil
@@ -203,6 +206,13 @@ function CameraController.Shake(studs: number, seconds: number)
 		return
 	end
 	shake, shakeFade = studs, studs / math.max(seconds, 0.1)
+end
+
+-- A heavy shot throws the view up by up to `degrees`; it comes back by itself. Off for players who asked for less motion.
+function CameraController.Kick(degrees: number)
+	if not game:GetService("GuiService").ReducedMotionEnabled then
+		kickSpeed += math.rad(degrees) * KICK_BACK * math.exp(1)
+	end
 end
 
 -- Widens the view by some degrees, smoothly (0 = back to normal).
@@ -424,6 +434,10 @@ function CameraController.Start()
 	-- Before the camera script runs: it reads the camera's direction and keeps it.
 	RunService:BindToRenderStep("MeltThumbLook", Enum.RenderPriority.Camera.Value - 1, function(dt)
 		local camera = workspace.CurrentCamera
+		if kicked ~= 0 then
+			camera.CFrame *= CFrame.Angles(-kicked, 0, 0) -- or the camera script would keep it
+			kicked = 0
+		end
 		if math.abs(widen - widenNow) > 0.05 then
 			local before = widenNow
 			widenNow += (widen - widenNow) * math.min(dt * 2.5, 1)
@@ -483,8 +497,24 @@ function CameraController.Start()
 		end
 		lastPosition, lastVelocity = position, velocity
 	end)
-	-- Only moves the camera, never turns it: the camera script would keep a turn.
+	-- Shaking only moves the camera: the camera script would keep a turn. A kick is taken back before that script runs.
 	RunService:BindToRenderStep("MeltShake", Enum.RenderPriority.Camera.Value + 2, function(dt)
+		if kick ~= 0 or kickSpeed ~= 0 then
+			local left = math.min(dt, 0.1)
+			while left > 0 do
+				local piece = math.min(left, 1 / 120)
+				left -= piece
+				kickSpeed -= (kick * KICK_BACK * KICK_BACK + kickSpeed * 2 * KICK_BACK) * piece
+				kick += kickSpeed * piece
+			end
+			if math.abs(kick) < 1e-4 and math.abs(kickSpeed) < 1e-3 then
+				kick, kickSpeed = 0, 0
+			end
+			if not cutscene then
+				kicked = kick
+				workspace.CurrentCamera.CFrame *= CFrame.Angles(kicked, 0, 0)
+			end
+		end
 		if shake > 0 then
 			local t = os.clock() * 34
 			local camera = workspace.CurrentCamera

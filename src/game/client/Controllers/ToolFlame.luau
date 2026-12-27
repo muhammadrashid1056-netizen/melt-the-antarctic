@@ -1,8 +1,8 @@
 --!strict
 -- ToolFlame: the flame or beam between a tool's tip and the spot it melts. One object per player shown: your own tool
 -- (ToolController) and everyone else's (ToolPoseController). A helper module; it is not started by Main.client.
--- Fire is made of sharp tongues (FlameTongue), never of blurry puffs: a few that lick at the target, more and wider ones for
--- the Flamethrower, and a ring of thin jets around a hot core for the Blowtorch. All other weapons fire something
+-- Small flames are made of sharp tongues (FlameTongue): a few that lick at the target, and a ring of thin jets around a hot core
+-- for the Blowtorch. The Flamethrower burns with fire that looks real (FireEffects). All other weapons fire something
 -- (ShotController, CometController) and have no flame. Where a flame meets something, small
 -- licks spread out over it, so that it looks like it really touches. A few embers jump off the ice there; nothing sparkles on the
 -- weapon itself.
@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local ToolConfig = require(Shared.Config.ToolConfig)
 local WeaponLookConfig = require(Shared.Config.WeaponLookConfig)
+local FireEffects = require(script.Parent.FireEffects)
 local FlameTongue = require(script.Parent.FlameTongue)
 local ToolSound = require(script.Parent.ToolSound)
 
@@ -22,11 +23,11 @@ ToolFlame.__index = ToolFlame
 
 local JET_TOOLS = { Blowtorch = true } -- a ring of thin jets around a hot core
 -- By tool: how many tongues, their width in studs and how far they fan out (studs aside per stud ahead).
-type Style = { Tongues: number, Width: number, Fan: number, Licks: number, Spread: number } -- Spread: studs its licks run out
+type Style = { Tongues: number, Width: number, Fan: number, Licks: number, Spread: number, Real: boolean? } -- Spread: studs its licks run out. Real: a stream of real-looking fire instead
 local STYLES = {
 	Lighter = { Tongues = 3, Width = 0.3, Fan = 0.05, Licks = 3, Spread = 0.45 },
 	Blowtorch = { Tongues = 6, Width = 0.24, Fan = 0.045, Licks = 5, Spread = 0.6 },
-	Flamethrower = { Tongues = 8, Width = 1.15, Fan = 0.24, Licks = 6, Spread = 1.9 },
+	Flamethrower = { Tongues = 0, Width = 0.62, Fan = 0.1, Licks = 0, Spread = 2.6, Real = true },
 } :: { [string]: Style }
 local NOZZLE = 0.1 -- studs from the middle of the Blowtorch's nozzle to its jets
 local SPARK = "rbxasset://textures/particles/SquareParticle.png"
@@ -86,7 +87,7 @@ local function build()
 	near.Shadows = false
 	near.Parent = upright
 
-	return setmetatable({ _source = source, _target = target, _upright = upright, _pilot = FlameTongue.new(), _tongues = {} :: { FlameTongue.FlameTongue }, _style = STYLES.Lighter, _before = Vector3.zero, _drag = Vector3.zero, _beam = beam, _embers = embers, _near = near, _light = light, _licks = {} :: { FlameTongue.FlameTongue }, _touch = 0, _form = 0, _look = WeaponLookConfig.Get("Lighter", 1, Color3.new(1, 1, 1)), _sound = ToolSound.new(source), _toolId = "" }, ToolFlame)
+	return setmetatable({ _source = source, _target = target, _upright = upright, _pilot = FlameTongue.new(), _tongues = {} :: { FlameTongue.FlameTongue }, _style = STYLES.Lighter, _before = Vector3.zero, _drag = Vector3.zero, _beam = beam, _embers = embers, _near = near, _light = light, _licks = {} :: { FlameTongue.FlameTongue }, _stream = nil :: FireEffects.Stream?, _touch = 0, _form = 0, _look = WeaponLookConfig.Get("Lighter", 1, Color3.new(1, 1, 1)), _sound = ToolSound.new(source), _toolId = "" }, ToolFlame)
 end
 
 export type ToolFlame = typeof(build())
@@ -106,6 +107,12 @@ local function setTool(self: ToolFlame, toolId: string, form: number)
 	local style = STYLES[toolId] or STYLES.Lighter
 	self._style = style
 	self._pilot:SetColors(look.Core, look.Color, look.Tail)
+	if style.Real and not self._stream then
+		self._stream = FireEffects.newStream()
+	elseif not style.Real and self._stream then
+		self._stream:Destroy()
+		self._stream = nil
+	end
 	-- As many tongues as this tool needs; one that has none keeps none.
 	local wanted = if STYLES[toolId] then style.Tongues else 0
 	while #self._tongues > wanted do
@@ -222,6 +229,9 @@ function ToolFlame.Update(self: ToolFlame, toolId: string, from: Vector3, to: Ve
 		self._pilot:Set(from, from + ahead, (if jet then 0.13 else 0.2) * size, if jet then Vector3.zero else blown + Vector3.new(math.sin(now * 5) * 0.03, 0, math.cos(now * 4.3) * 0.03))
 	end
 	local burn = active and not simple
+	if self._stream then
+		self._stream:Step(burn, from, to, normal, self._look)
+	end
 	if burn then
 		drawTongues(self, from, to, now)
 		drawLicks(self, to, normal, now)
@@ -251,6 +261,9 @@ end
 
 function ToolFlame.Hide(self: ToolFlame)
 	self._sound:Stop()
+	if self._stream then
+		self._stream:Step(false, Vector3.zero, Vector3.zAxis, nil, self._look)
+	end
 	self._pilot:SetOn(false)
 	for _, tongue in self._tongues do
 		tongue:SetOn(false)
@@ -270,6 +283,9 @@ function ToolFlame.Destroy(self: ToolFlame)
 	self._target:Destroy()
 	self._upright:Destroy()
 	self._pilot:Destroy()
+	if self._stream then
+		self._stream:Destroy()
+	end
 	for _, lick in self._licks do
 		lick:Destroy()
 	end

@@ -36,14 +36,15 @@ ViewConfig.SwaySize = 0.045
 -- The arm (HandRig). Where the hand sits on a tool, from its grip: a small thing is held from below.
 ViewConfig.HandHold = {
 	Lighter = CFrame.new(-0.02, -0.42, 0.04),
+	FireworkLauncher = CFrame.new(0, 0.38, 0),
 } :: { [string]: CFrame }
 -- Big weapons are held lower and further out (studs), or you would only see their back.
 ViewConfig.Hold = {
 	Flamethrower = Vector3.new(0.05, -0.2, -0.3),
-	FireworkLauncher = Vector3.new(0.1, -0.5, -0.7),
+	FireworkLauncher = Vector3.new(0.45, -0.45, -1.1),
 	PlasmaDrill = Vector3.new(0.05, -0.35, -0.5),
 	StormCoil = Vector3.new(0.05, -0.25, -0.5),
-	LavaCannon = Vector3.new(0.2, -0.6, -0.9),
+	LavaCannon = Vector3.new(0.5, -0.55, -1.3),
 	SunfallStaff = Vector3.new(0.1, -0.25, -0.5),
 } :: { [string]: Vector3 }
 ViewConfig.Shoulder = Vector3.new(1.75, -2.9, 0.9) -- studs from the camera: where the forearm comes from
@@ -57,23 +58,65 @@ ViewConfig.Handling = {
 	Blowtorch = { Stiff = 150, Damp = 0.55, Loose = 1, Sway = 1, Step = 1, Raise = 10, Stroke = 0.6 },
 	EmberAxe = { Stiff = 78, Damp = 0.46, Loose = 1.45, Sway = 1.45, Step = 0.85, Raise = 7, Stroke = 0.3 },
 	SolarLens = { Stiff = 170, Damp = 0.6, Loose = 0.8, Sway = 0.4, Step = 0.95, Raise = 9, Stroke = 0.5 },
-	Flamethrower = { Stiff = 96, Damp = 0.55, Loose = 1.1, Sway = 1.2, Step = 0.9, Raise = 8, Stroke = 0.45 },
-	FireworkLauncher = { Stiff = 92, Damp = 0.52, Loose = 1.15, Sway = 1.2, Step = 0.9, Raise = 8, Stroke = 0.2 },
-	PlasmaDrill = { Stiff = 84, Damp = 0.52, Loose = 1.2, Sway = 1.25, Step = 0.88, Raise = 7.5, Stroke = 0.2 },
+	Flamethrower = { Stiff = 74, Damp = 0.52, Loose = 1.35, Sway = 1.4, Step = 0.84, Raise = 6.5, Stroke = 0.45 },
+	FireworkLauncher = { Stiff = 68, Damp = 0.5, Loose = 1.4, Sway = 1.4, Step = 0.84, Raise = 6.5, Stroke = 0.2 },
+	PlasmaDrill = { Stiff = 58, Damp = 0.48, Loose = 1.5, Sway = 1.5, Step = 0.8, Raise = 5.8, Stroke = 0.2 },
 	StormCoil = { Stiff = 100, Damp = 0.55, Loose = 1.1, Sway = 1.15, Step = 0.92, Raise = 8, Stroke = 0.2 },
-	LavaCannon = { Stiff = 62, Damp = 0.48, Loose = 1.5, Sway = 1.5, Step = 0.8, Raise = 6, Stroke = 0.15 },
+	LavaCannon = { Stiff = 52, Damp = 0.48, Loose = 1.6, Sway = 1.6, Step = 0.78, Raise = 5.2, Stroke = 0.15 },
 	SunfallStaff = { Stiff = 82, Damp = 0.52, Loose = 1.2, Sway = 1.25, Step = 0.86, Raise = 7, Stroke = 0.2 },
 	Other = { Stiff = 110, Damp = 0.55, Loose = 1.15, Sway = 1.15, Step = 0.95, Raise = 9, Stroke = 0.6 },
 } :: { [string]: Handling }
 
 -- How a shot pushes the hand: studs and radians per second.
 ViewConfig.Recoil = {
-	FireworkLauncher = { Push = Vector3.new(0, 1.2, 5.5), Turn = Vector3.new(3.6, 0, 0) },
-	PlasmaDrill = { Push = Vector3.new(0, 0.6, 5), Turn = Vector3.new(2, 0, 0) },
+	FireworkLauncher = { Push = Vector3.new(0, 3.2, 17), Turn = Vector3.new(9.5, 0, 0), Kick = 4.2, Settle = 0.16 },
+	PlasmaDrill = { Push = Vector3.new(0, 1.8, 19), Turn = Vector3.new(6, 0, 3.2), Kick = 3.8, Settle = 0.13 },
 	StormCoil = { Push = Vector3.new(0, 0.5, 3), Turn = Vector3.new(1.6, 0, 0) },
-	LavaCannon = { Push = Vector3.new(0, 1.4, 7), Turn = Vector3.new(4, 0, 0) },
+	LavaCannon = { Push = Vector3.new(0, 2.4, 17), Turn = Vector3.new(7, 0, 0), Kick = 4.8, Settle = 0.3 },
 	SunfallStaff = { Push = Vector3.new(0, 3.4, -1), Turn = Vector3.new(2.4, 0, 0) }, -- raised to the sky
-} :: { [string]: { Push: Vector3, Turn: Vector3 } }
+} :: { [string]: { Push: Vector3, Turn: Vector3, Kick: number?, Settle: number? } } -- Kick: degrees the view jumps up. Settle: seconds until its weight drops back into the hands
+-- While it burns, the Flamethrower pushes back and trembles: studs.
+ViewConfig.Heave = {
+	Flamethrower = { Push = Vector3.new(0, 0.05, 0.32), Tremble = 0.075, Shake = 0.045 },
+} :: { [string]: { Push: Vector3, Tremble: number, Shake: number } }
+
+-- The left hand under a heavy weapon, from its grip. Move: where it goes after a shot, between From and To of the wait (0 to
+-- 1): it fetches the next rocket, gives the bit a turn, or pulls the slide back.
+export type OffHand = { Place: Vector3, Fingers: Vector3, Move: Vector3?, From: number?, To: number? }
+ViewConfig.OffHand = {
+	Flamethrower = { Place = Vector3.new(-0.08, 0.02, -1.5), Fingers = Vector3.new(0.75, 0.1, -0.7) },
+	FireworkLauncher = { Place = Vector3.new(-0.12, 0.04, -1.15), Fingers = Vector3.new(0.75, 0.1, -0.7), Move = Vector3.new(-0.9, -2.2, 0.9), From = 0.18, To = 0.94 },
+	PlasmaDrill = { Place = Vector3.new(-0.06, -0.1, -1.1), Fingers = Vector3.new(0.75, 0.1, -0.7), Move = Vector3.new(-0.35, 0.1, -0.35), From = 0.55, To = 0.95 },
+	LavaCannon = { Place = Vector3.new(-0.12, -0.08, -1.15), Fingers = Vector3.new(0.75, 0.1, -0.7), Move = Vector3.new(-0.05, -0.05, 0.75), From = 0.35, To = 0.85 },
+} :: { [string]: OffHand }
+
+-- Fire that looks real (FireEffects). The pictures are free ones from the Creator Store (docs/CREDITS.md): white, so that they
+-- take any colour.
+ViewConfig.Fire = {
+	Flame = "rbxassetid://15433989948",
+	Puff = "rbxassetid://11841348746",
+	Wisp = "rbxassetid://13486412595",
+	Smoke = "rbxassetid://10034873151",
+	Spark = "rbxasset://textures/particles/SquareParticle.png",
+	PlasmaGlow = 0.4,
+	Glow = 0.32, -- 1 = only light: it would turn white and blue in front of the ice
+	Brightness = 1.15,
+	-- The Flamethrower. Wide: studs across at Range. Rate: flames a second of each kind.
+	Stream = { Speed = 52, Range = 18, Wide = 7.5, Spread = 5, Rate = 46 },
+}
+
+-- The Lava Cannon's fluid (LavaEffects). Its way and width are in ToolConfig.Flow.
+ViewConfig.Lava = {
+	Blobs = 15, -- that a gush is made of
+	Seconds = 0.42, -- it pours out of the barrel
+	Wobble = 0.35, -- how far they stray, as a share of its width
+	Gobs = 16, -- strings of it that fly off where it hits
+	GobGlow = 1.3,
+	Fall = 70, -- studs per second squared
+	RunDown = 9, -- studs per second a gob starts to run down the ice
+	Stay = 2.4, -- seconds until it is gone
+	Most = 150, -- pieces at once
+}
 
 -- The Star Heart in the hand (OrbHand); its moves are in Config/OrbMoves.
 ViewConfig.Orb = {

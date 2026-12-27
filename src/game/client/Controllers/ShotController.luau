@@ -1,6 +1,6 @@
 --!strict
--- ShotController: what weapons that fire something look like (ToolConfig.IsShot): the rocket and its sparks, the drill's bolt,
--- lightning, the lava bomb and the falling sun. Your own shot starts at once (ToolHitEffects.Show); everyone else's, and what only the
+-- ShotController: what weapons that fire something look like (ToolConfig.IsShot): the rocket and its stars, the drill's bolt,
+-- lightning, the gush of lava and the falling sun. Your own shot starts at once (ToolHitEffects.Show); everyone else's, and what only the
 -- server knows (where sparks and lightning go), comes with ShotFired. Only looks and sound: ShotService breaks the ice.
 
 local Lighting = game:GetService("Lighting")
@@ -16,7 +16,9 @@ local BoltEffects = require(script.Parent.BoltEffects)
 local CameraController = require(script.Parent.CameraController)
 local CrackController = require(script.Parent.CrackController)
 local CrystalEffects = require(script.Parent.CrystalEffects)
+local FireEffects = require(script.Parent.FireEffects)
 local IceBreakController = require(script.Parent.IceBreakController)
+local LavaEffects = require(script.Parent.LavaEffects)
 local LobEffects = require(script.Parent.LobEffects)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local SoundController = require(script.Parent.SoundController)
@@ -48,15 +50,34 @@ local function shake(owner: Player, point: Vector3, studs: number, seconds: numb
 	CameraController.Shake(studs * (if owner == player then 1 else 0.6) * math.clamp(1.3 - far / 140, 0, 1), seconds)
 end
 
+-- Fire, smoke and sparks out of the barrel. `size`: studs.
+local function muzzle(owner: Player, tip: Vector3, point: Vector3, size: number, look: Look, smoke: number)
+	local way = point - tip
+	way = if way.Magnitude > 0.1 then way.Unit else Vector3.zAxis
+	FireEffects.Burst(tip + way * 0.4, way, { Fire = 14, Smoke = smoke, Sparks = 22, Size = size, Speed = size * 13, Spread = 13, Seconds = 0.24, Front = 0.3 }, look)
+	FireEffects.Light(tip + way, look, 22, 0.2)
+	SoundController.Play("Muzzle", tip)
+	shake(owner, tip, 0.1 * size, 0.32)
+end
+
+-- Something heavy goes into the ice: pieces of it are thrown back at you.
+local function smash(point: Vector3, eye: Vector3, size: number, pieces: number, force: number)
+	breakIce(point, eye, size)
+	local back = eye - point
+	back = if back.Magnitude > 0.1 then back.Unit else Vector3.yAxis
+	IceBreakController.Blast(point + back * 1.5, Vector3.one * size * 0.3, (back * 0.6 + Vector3.yAxis) * force, pieces)
+end
+
 -- Firework ---------------------------------------------------------------------------------------------------------------
 
-local function fireRocket(owner: Player, tool: ToolConfig.Tool, form: number, look: Look, eye: Vector3, tip: Vector3, point: Vector3)
+local function fireRocket(owner: Player, tool: ToolConfig.Tool, form: number, eye: Vector3, tip: Vector3, point: Vector3)
 	local lob, spread = tool.Lob :: ToolConfig.Lob, tool.Spread :: ToolConfig.Spread
 	local radius = MeltConfig.GetBrush(tool.Id, form).Radius
 	local colors = WeaponLookConfig.Sparks[form]
 	sparkSpots[owner] = nil
 	SoundController.Play("RocketLaunch", tip)
-	LobEffects.Throw(tip, point, ToolConfig.GetFlightSeconds(lob, eye, point), { Model = "Rocket", Size = 2.1, Height = lob.Height, Look = WeaponLookConfig.Fire }, function()
+	muzzle(owner, tip, point, 2.4, WeaponLookConfig.Fire, 9)
+	LobEffects.Throw(tip, point, ToolConfig.GetFlightSeconds(lob, eye, point), { Model = "Rocket", Size = 2.4, Height = lob.Height, Look = WeaponLookConfig.Fire, Burning = 1.5, Smoky = true }, function()
 		local normal = getNormal(point, eye)
 		local spots = sparkSpots[owner]
 		if not spots then
@@ -70,27 +91,28 @@ local function fireRocket(owner: Player, tool: ToolConfig.Tool, form: number, lo
 		end
 		sparkSpots[owner] = nil
 		local function pop(index: number, spot: Vector3)
-			local color = colors[(index - 1) % #colors + 1]
-			LobEffects.Blast(spot, normal, radius * 0.8, color, true)
-			LobEffects.Ring(spot, normal, radius * 0.7, color.Color, form)
-			breakIce(spot, eye, radius)
-			SoundController.Play(if index == 1 then "RocketBurst" else "SparkPop", spot)
+			local middle = index == 1
+			local color, other = colors[(index - 1) % #colors + 1], colors[index % #colors + 1]
+			local size = radius * (if middle then 1 else spread.Radius)
+			FireEffects.Firework(spot + normal, normal, size * (if middle then 1.5 else 1.15), color, other, if middle then 230 else 75)
+			FireEffects.Burst(spot + normal, normal, { Fire = if middle then 16 else 6, Smoke = if middle then 7 else 2, Size = size * 0.55, Speed = size * 1.6, Spread = 75, Seconds = 0.42 }, if middle then WeaponLookConfig.Fire else color)
+			smash(spot, eye, size, if middle then 12 else 5, 26)
+			SoundController.Play(if middle then "RocketBurst" else "SparkPop", spot)
 			if form >= 3 then
-				task.delay(0.28 + random:NextNumber(0, 0.12), function()
-					local near = spot + normal * 2 + random:NextUnitVector() * 2.5
-					CrystalEffects.Star(near, normal, radius * 0.4, color.Color, color.Core, 6)
-					CrystalEffects.Shards(near, normal, 6, color.Color, color.Core, 1.6)
+				task.delay(0.3 + random:NextNumber(0, 0.15), function()
+					local near = spot + normal * 2 + random:NextUnitVector() * 3
+					FireEffects.Firework(near, normal, size * 0.55, other, color, 16)
 					SoundController.Play("SparkCrackle", near)
 				end)
 			end
+			shake(owner, spot, if middle then 0.3 else 0.07, if middle then 0.45 else 0.18)
 		end
-		shake(owner, point, 0.12, 0.3)
 		for index, spot in spots do
 			if index == 1 then
 				pop(1, spot)
 			else
 				local color = colors[(index - 1) % #colors + 1]
-				LobEffects.Throw(point + normal * 1.5, spot, spread.Seconds, { Model = "Comet", Size = 0.9, Height = 3, Look = color, Tail = 3 }, function()
+				LobEffects.Throw(point + normal * 1.5, spot, ToolConfig.GetSparkSeconds(spread, index), { Model = "Comet", Size = 0.8, Height = 4, Look = color, Burning = 1.1 }, function()
 					pop(index, spot)
 				end)
 			end
@@ -102,27 +124,48 @@ end
 
 local function firePlasma(owner: Player, tool: ToolConfig.Tool, form: number, look: Look, eye: Vector3, tip: Vector3, point: Vector3)
 	SoundController.Play("PlasmaBolt", tip)
+	muzzle(owner, tip, point, 2.2, look, 5)
+	local heading = if (point - eye).Magnitude > 0.1 then (point - eye).Unit else Vector3.zAxis
+	local mouth: Vector3? = nil -- where it went in
 	LobEffects.Shoot(owner, tool.Shot :: ToolConfig.Shot, eye, tip, point, look, form, function(place, from)
-		-- Into the ice, or out of it on the other side.
-		MeltEffectsController.Burst(place)
-		IceBreakController.Chip(place, from, 6)
-		CrackController.Hit(place, from, true)
-		CrystalEffects.Star(place, (from - place).Unit, 5, look.Color, look.Core)
+		-- Into the ice, or out of it on the other side. The first time it hits like a truck.
+		local first = mouth == nil
+		mouth = mouth or place
+		local out = from - place
+		FireEffects.Burst(place, out, { Fire = if first then 40 else 8, Smoke = if first then 6 else 2, Sparks = if first then 80 else 14, Size = if first then 8 else 3.5, Speed = if first then 62 else 34, Spread = 65, Seconds = if first then 0.5 else 0.38 }, look)
+		smash(place, from, 11, if first then 24 else 5, if first then 46 else 20)
 		SoundController.Play("MeltHit", place)
+		if first then
+			FireEffects.Light(place + out, look, 40, 0.35)
+			LobEffects.Ring(place, if out.Magnitude > 0.1 then out.Unit else -heading, 11, look.Color, form)
+			SoundController.Play("Crash", place, 0.4)
+			shake(owner, place, 0.38, 0.4)
+		end
 	end, function(place, blast)
-		local radius = blast or 5
-		LobEffects.Blast(place, Vector3.yAxis, radius, look, true)
+		local radius = blast or 6
+		FireEffects.Burst(place, -heading, { Fire = if blast then 44 else 14, Smoke = if blast then 12 else 4, Sparks = if blast then 80 else 20, Size = radius * 0.55, Speed = radius * 3.4, Spread = 180, Seconds = if blast then 0.6 else 0.35 }, look)
 		MeltEffectsController.Burst(place)
 		if blast then
-			CrystalEffects.Star(place, -Vector3.yAxis, radius * 0.7, look.Color, look.Core, if form >= 4 then 14 else 7)
-			LobEffects.Ring(place, Vector3.yAxis, radius, look.Color, form)
+			FireEffects.Light(place, look, 55, 0.6)
+			LobEffects.Ring(place, heading, radius * 1.1, look.Color, form)
 			if form >= 4 then
 				LobEffects.Ring(place, Vector3.xAxis, radius, look.Core, form)
 				LobEffects.Ring(place, Vector3.zAxis, radius, look.Core, form)
 			end
-			IceBreakController.Shatter(place, 9)
+			IceBreakController.Shatter(place, 12)
+			IceBreakController.Blast(place, Vector3.one * radius * 0.35, -heading * 22 + Vector3.yAxis * 34, 22)
 			SoundController.Play("Blast", place)
-			shake(owner, place, 0.14, 0.32)
+			SoundController.Play("Crash", place, 0.6)
+			shake(owner, place, 0.45, 0.6)
+			if mouth and (mouth - place).Magnitude > radius then
+				-- The blast comes back out of the tunnel.
+				local hole = mouth
+				task.delay((hole - place).Magnitude / 420, function()
+					FireEffects.Burst(hole, -heading, { Fire = 34, Smoke = 10, Sparks = 70, Size = 9, Speed = 95, Spread = 16, Seconds = 0.55 }, look)
+					FireEffects.Light(hole - heading * 4, look, 50, 0.5)
+					IceBreakController.Blast(hole - heading * 2, Vector3.one * 5, -heading * 46 + Vector3.yAxis * 16, 14)
+				end)
+			end
 		end
 	end)
 end
@@ -152,26 +195,23 @@ end
 -- Lava -------------------------------------------------------------------------------------------------------------------
 
 local function fireLava(owner: Player, tool: ToolConfig.Tool, form: number, look: Look, eye: Vector3, tip: Vector3, point: Vector3)
-	local lob = tool.Lob :: ToolConfig.Lob
+	local flow = tool.Flow :: ToolConfig.Flow
 	local radius = MeltConfig.GetBrush(tool.Id, form).Radius
 	SoundController.Play("LavaShot", tip)
-	LobEffects.Throw(tip, point, ToolConfig.GetFlightSeconds(lob, eye, point), { Model = "Comet", Size = lob.Size, Height = lob.Height, Look = look, Embers = form >= 3, Tail = 1.5 }, function()
+	muzzle(owner, tip, point, 2, look, 6)
+	LavaEffects.Pour(flow, eye, tip, point, function()
 		local normal = getNormal(point, eye)
-		LobEffects.Blast(point, normal, radius * 0.85, look)
-		LobEffects.Ring(point, normal, radius * 0.9, look.Color, form)
-		breakIce(point, eye, radius)
+		LavaEffects.Splash(point, normal, radius)
+		FireEffects.Burst(point + normal * 2, normal, { Fire = 30, Smoke = 14, Sparks = if form >= 3 then 70 else 40, Size = radius * 0.28, Speed = radius * 2.6, Spread = 70, Seconds = 0.55 }, look)
+		FireEffects.Light(point + normal * 4, look, 55, 0.9)
+		smash(point, eye, radius, 18, 32)
 		SoundController.Play("Blast", point)
-		shake(owner, point, 0.2, 0.4)
-		if form >= 4 then
-			-- The crater bubbles for a moment.
-			for index = 1, 9 do
-				task.delay(0.25 + index * 0.16, function()
-					local spot = point - normal * radius * 0.35 + Vector3.new(random:NextNumber(-0.5, 0.5), random:NextNumber(-0.2, 0.1), random:NextNumber(-0.5, 0.5)) * radius
-					CrystalEffects.Flames(spot, Vector3.yAxis, 2.6, look.Color, look.Core, look.Tail)
-					CrystalEffects.Drops(spot, Vector3.yAxis, 2, 0.5, look.Color, look.Tail)
-				end)
-			end
-		end
+		SoundController.Play("Crash", point, 0.5)
+		shake(owner, point, 0.42, 0.7)
+	end, function(place)
+		MeltEffectsController.Burst(place)
+		-- Once the hole is there.
+		task.delay(0.3, LavaEffects.Pool, place, radius * 0.5, if form >= 4 then 6.5 else 4.5, if form >= 4 then 12 else 6)
 	end)
 end
 
@@ -222,8 +262,8 @@ function ShotController.Fire(owner: Player, tool: ToolConfig.Tool, eye: Vector3,
 	local form = ToolConfig.GetPlayerForm(owner, tool.Id)
 	local look = WeaponLookConfig.Get(tool.Id, form, tool.FlameColor)
 	if tool.Spread then
-		fireRocket(owner, tool, form, look, eye, tip, point)
-	elseif tool.Lob then
+		fireRocket(owner, tool, form, eye, tip, point)
+	elseif tool.Flow then
 		fireLava(owner, tool, form, look, eye, tip, point)
 	elseif tool.Shot then
 		firePlasma(owner, tool, form, look, eye, tip, point)
@@ -246,6 +286,7 @@ end
 
 -- `getTip(player)`: the tip of a player's tool, for the ones that start late.
 function ShotController.Start(getTip: (Player) -> Vector3?)
+	LavaEffects.Preload()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	detonateRemote = remotes:WaitForChild("Detonate") :: RemoteEvent;
 	(remotes:WaitForChild("ShotFired") :: RemoteEvent).OnClientEvent:Connect(function(owner: Player, toolId: string, eye: Vector3, point: Vector3, spots: { Vector3 }?)

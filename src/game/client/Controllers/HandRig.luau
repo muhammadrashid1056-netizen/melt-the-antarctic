@@ -69,7 +69,7 @@ local function build(source: Model, parent: Instance)
 		_wrist = point(hand, "RightWristRigAttachment"),
 		_lowerWrist = point(lower, "RightWristRigAttachment"):Inverse(),
 		_lowerElbow = point(lower, "RightElbowRigAttachment"),
-		_upperElbow = point(upper, "RightElbowRigAttachment"):Inverse(),
+		_upperSize = upper.Size,
 		_dressAt = 0,
 	}, HandRig)
 end
@@ -103,7 +103,11 @@ function HandRig.Update(self: HandRig, grip: CFrame, shoulder: Vector3)
 	local lower = forearm * self._lowerWrist
 	self._hand.CFrame = hand
 	self._lower.CFrame = lower
-	self._upper.CFrame = lower * self._lowerElbow * self._upperElbow
+	-- A hand that is held far out needs a longer sleeve, or you would see where the arm ends.
+	local elbow = (lower * self._lowerElbow).Position
+	local long = math.max(self._upperSize.Y, (shoulder - elbow):Dot(up) + 0.6)
+	self._upper.Size = Vector3.new(self._upperSize.X, long, self._upperSize.Z)
+	self._upper.CFrame = CFrame.fromMatrix(elbow + up * (long / 2 - 0.08), side, up)
 end
 
 return HandRig

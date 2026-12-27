@@ -88,6 +88,7 @@ SoundConfig.Sfx = {
 	AxeHit = { Clips = { { Id = 9113216700, To = 1.1 }, { Id = 9125366799, To = 1.1 } }, Volume = 0.65, PitchMin = 1.05, PitchMax = 1.25, MinInterval = 0.1, Range = 110 },
 	AxeCatch = { Clips = { { Id = 9120388507, To = 0.5 }, { Id = 9120388733, To = 0.5 } }, Volume = 0.3, PitchMin = 1.2, PitchMax = 1.4, MinInterval = 0.2, Range = 40 }, -- back in the hand
 	LavaShot = { Clips = { { Id = 9114446277, From = 0.15, To = 0.9 } }, Volume = 0.9, PitchMin = 0.8, PitchMax = 0.95, MinInterval = 0.1, Range = 80 },
+	Muzzle = { Clips = { { Id = 9117985933, From = 0.15, To = 1 }, { Id = 9117986652, From = 0.15, To = 1 } }, Volume = 0.85, PitchMin = 0.62, PitchMax = 0.72, MinInterval = 0.1, Range = 110 }, -- the deep thump of a heavy shot
 	PlasmaBolt = { Clips = { { Id = 9117405979 }, { Id = 9117406165 } }, Volume = 0.7, PitchMin = 0.8, PitchMax = 1, MinInterval = 0.1, Range = 90 },
 	Blast = { -- lava and thermite
 		Clips = { { Id = 9117985933, From = 0.15, To = 1.4 }, { Id = 9117986652, From = 0.15 } },

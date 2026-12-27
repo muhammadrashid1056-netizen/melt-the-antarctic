@@ -1,8 +1,9 @@
 --!strict
 -- ShotService: what weapons that fire something do on the server, after IceService has checked the shot (IceService.OnShot):
---   Lob     a bomb that lands a moment later (Lava Cannon)
---   Spread  the same, and it bursts into sparks that land around it (Firework Launcher)
---   Shot    flies on through the ice in an arc; can be set off on the way (Plasma Drill)
+--   Lob     something that lands a moment later (Firework Launcher)
+--   Spread  and it bursts into stars, each of which melts a hole of its own around it
+--   Flow    a gush of lava that melts all along its arc, bursts on the spot and flows on (Lava Cannon)
+--   Shot    flies on through the ice; can be set off on the way (Plasma Drill)
 --   Chain   lightning that jumps on to more spots (Storm Coil)
 --   Fall    something big that drops on the spot (Sunfall Staff)
 --   Comet   steered by the player's aim until they let go (Star Heart)
@@ -26,6 +27,8 @@ local Remotes = require(script.Parent.Parent.Remotes)
 local ShotService = {}
 
 local STEP = 0.1 -- seconds between two pieces of a way
+local SHOT_STEP = 12 -- studs: a fast shot breaks its way in pieces this long
+local FLOW_FROM = 7 -- studs from the shooter where lava starts to melt
 local SHOT_EARLY = 4 -- studs before the spot aimed at, where a hole starts
 local LEAST_BLAST = 0.5 -- share of the full blast when a shot has hardly any power left
 local COOLDOWN_LEEWAY = 0.2 -- seconds, for network lag
@@ -84,6 +87,10 @@ local function getSparks(shot: Shot, spread: ToolConfig.Spread): { Vector3 }
 		local out = (frame.RightVector * math.cos(angle) + frame.UpVector * math.sin(angle)) * spread.Away * random:NextNumber(0.8, 1.1)
 		local aim = shot.Point + out + way * 6
 		local hit = workspace:Raycast(base, aim - base, rayParams)
+		if not hit then
+			-- Past an edge: it falls on to whatever comes behind.
+			hit = workspace:Raycast(aim, way * 30 - Vector3.new(0, 22, 0), rayParams)
+		end
 		spots[index + 1] = if hit then hit.Position else shot.Point + out
 	end
 	return spots
@@ -115,7 +122,7 @@ local function getJumps(shot: Shot, chain: ToolConfig.Chain): { Vector3 }
 	return spots
 end
 
--- A shot that flies through the ice in an arc: breaks what it passes, step by step, until its power is used up, it reaches the
+-- A shot that flies on through the ice: breaks what it passes, step by step, until its power is used up, it reaches the
 -- ground, its time is over or the player sets it off; then the power it has left goes into a blast.
 local function fly(shot: Shot, flight: ToolConfig.Shot)
 	local player, eye, point = shot.Player, shot.Eye, shot.Point
@@ -129,6 +136,7 @@ local function fly(shot: Shot, flight: ToolConfig.Shot)
 	local left = shot.Damage
 	local first = true -- aimed at a crag: the ice that holds it
 	local floor = shot.Field.Low.Y
+	local piece = math.min(STEP, SHOT_STEP / flight.Speed)
 	while flown < flight.Seconds and before.Y > floor and left >= shot.Damage * 0.01 and not bolt.SetOff do
 		-- Looks often whether it is set off.
 		local early = flown - lead - (os.clock() - started)
@@ -142,7 +150,7 @@ local function fly(shot: Shot, flight: ToolConfig.Shot)
 		if bolt.SetOff then
 			break
 		end
-		flown += STEP
+		flown += piece
 		local place = ToolConfig.GetShotPlace(flight, eye, velocity, flown)
 		left -= IceService.StrikePath(player, before, place, shot.Radius, left, first)
 		first = false
@@ -164,6 +172,37 @@ local function fly(shot: Shot, flight: ToolConfig.Shot)
 	end
 end
 
+-- A gush of lava: it melts what is in its way, bursts on the spot, and flows on into the ice until it stops.
+local function pour(shot: Shot, flow: ToolConfig.Flow)
+	local player, eye, point = shot.Player, shot.Eye, shot.Point
+	local velocity = ToolConfig.GetShotVelocity(flow, eye, point)
+	local touchAt = ToolConfig.GetFlowSeconds(flow, eye, point)
+	local endAt = touchAt + flow.Through
+	local left = shot.Damage * flow.Share
+	local radius = flow.Radius * shot.Radius / MeltConfig.GetBrush(shot.Tool.Id, 1).Radius
+	local floor = shot.Field.Low.Y
+	local from = FLOW_FROM / flow.Speed
+	while from < endAt do
+		local to = math.min(from + STEP, if from < touchAt then touchAt else endAt)
+		local a, b = ToolConfig.GetShotPlace(flow, eye, velocity, from), ToolConfig.GetShotPlace(flow, eye, velocity, to)
+		if a.Y < floor then
+			break
+		end
+		after(shot, from, a, function()
+			-- Not all at once, or thick ice at its start would take everything.
+			left -= IceService.StrikePath(player, a, b, radius, left * 0.6)
+		end)
+		from = to
+	end
+	after(shot, touchAt, point, function()
+		hitRound(shot, point, shot.Radius, shot.Damage * (1 - flow.Share), true)
+	end)
+	local last = ToolConfig.GetShotPlace(flow, eye, velocity, math.min(from, endAt))
+	after(shot, endAt, last, function()
+		hitRound(shot, last, flow.End * radius / flow.Radius, left)
+	end)
+end
+
 local function onShot(shot: Shot)
 	local tool = shot.Tool
 	local spots: { Vector3 }? = nil
@@ -177,8 +216,9 @@ local function onShot(shot: Shot)
 	fired:FireAllClients(shot.Player, tool.Id, shot.Eye, shot.Point, spots)
 	if spread and spots then
 		for index, spot in spots do
-			after(shot, flight + (if index == 1 then 0 else spread.Seconds), spot, function()
-				hitRound(shot, spot, shot.Radius, shot.Damage / #spots, index == 1)
+			local middle = index == 1
+			after(shot, flight + (if middle then 0 else ToolConfig.GetSparkSeconds(spread, index)), spot, function()
+				hitRound(shot, spot, shot.Radius * (if middle then 1 else spread.Radius), shot.Damage * (if middle then spread.Middle else (1 - spread.Middle) / (#spots - 1)), true)
 			end)
 		end
 	elseif chain and spots then
@@ -197,6 +237,8 @@ local function onShot(shot: Shot)
 				hitRound(shot, shot.Point, shot.Radius * share, shot.Damage / #fall.Widths, index == 1)
 			end)
 		end
+	elseif tool.Flow then
+		pour(shot, tool.Flow)
 	elseif tool.Shot then
 		task.spawn(fly, shot, tool.Shot)
 	else
