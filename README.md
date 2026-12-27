@@ -3,6 +3,8 @@
 A Roblox progression simulator: melt a frozen continent, collect shards, upgrade, and thaw what's frozen inside.
 
 ## Docs
+- [START_HERE.md](START_HERE.md): got a copy of this project? Set it up and build your own mode on it
+- [docs/GAME_OVERVIEW.md](docs/GAME_OVERVIEW.md): the game, its current state and how the code is built
 - `docs/ROADMAP.md`: the big-picture milestones
 - `docs/NOW.md`: the current milestone's tasks and change requests (micro roadmap)
 - `docs/CHANGELOG.md`: the latest changes

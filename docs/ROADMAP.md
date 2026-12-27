@@ -50,8 +50,9 @@ Creature thaw, Yeti abduction, ice-lake rescue, supply drop, Golden Glacier, Pen
 Game passes, developer products, PolicyService checks for paid eggs, daily rewards, quests, codes, the tutorial, Low Performance mode, mobile UI and sound, and the art and button style pass over every screen and placeholder model built in milestones 2–7.
 
 ## 8b. Map, terrain and melting overhaul
-One connected journey upstream from a beach to a glacier, on Roblox terrain: break one huge ice structure per zone: two frozen giants, a castle, a lake, a glacier. Clearing a zone opens the next, zones stay thawed for an expedition, and prices are rebuilt for one clear per zone. Full plan and task list: `PLAN_OVERHAUL.md`.
-**Done when:** all four zones run on the new melting system, a full expedition works solo and in a party, and the full playtest and phone check (F2, which replaces milestone 8's task 15) passes.
+One connected journey upstream from a beach to a glacier, on Roblox terrain: break one huge ice structure per zone: two frozen giants, a castle with its village, a lake, a crystal cavern, a glacier mountain. Clearing a zone opens the next, zones stay thawed for an expedition, and prices are rebuilt for one clear per zone. Full plan and task list: `PLAN_OVERHAUL.md`.
+**So far:** all five zones run on the new melting system, the weapons are rebuilt (ten, with four looks each), and pets melt on their own (dire wolf and arctic fox are real animals). **Still open:** the glacier's finale, the other five pets, vehicles, hazards and events in the new zones, phone checks.
+**Done when:** all five zones run on the new melting system, a full expedition works solo and in a party, and the full playtest and phone check (F2, which replaces milestone 8's task 15) passes.
 
 ## 9. Launch
 A private test with friends, fixes, the public release, and registering the leaderboard store in Creator Hub.

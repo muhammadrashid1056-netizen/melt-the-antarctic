@@ -6,6 +6,10 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.103 · 2026-12-28 · Docs for sharing a copy (on the owner's request)
+- **Added:** `START_HERE.md` (setting up a copy and starting a new mode) and `docs/GAME_OVERVIEW.md` (the game, its state, the code, hooks for a new mode).
+- **Changed:** README, ROADMAP (five zones, what is left of 8b) and the status in NOW are up to date. No game code changed.
+
 ## 0.8.102 · 2026-12-28 · Milestone 8b: the arctic fox (on the owner's request)
 - **Added:** the Arctic Fox is an animal: the wolf's parts reshaped (slim body, short thin legs, pointed face with cheek fur, big ears, a tail a third fuller), kept in the place as `ReplicatedStorage.PetModels.ArcticFox`. Its ice sits on the tail. Looks by rarity: grey-blue summer coat; white with a few tail crystals; full crystal tail and ruff; a small ice crown and blue eyes; night teal with glowing eyes, ice on the back and cold mist; golden with dark legs.
 - **Added:** foxes pounce on the ice: crouch, leap, dive nose first (`PetLookConfig` `Pounce`). Each species now has its own way of sitting and carrying its tail.

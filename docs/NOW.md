@@ -14,7 +14,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 Plan: `docs/PLAN_OVERHAUL.md`, APPROVED by the user on 2026-12-23 with its section 11 defaults. Do one task per session and stop at each STOP point for the user's decision.
 
-**STATUS: Stage A and Stage B done (2026-12-23), polish done (2026-12-24). STOP 2: the user chose to go on on 2026-12-24 (no scores were given). Stage C: C1 done on 2026-12-24. Stage I (ice destruction) was put before C2 by the user: I1 done on 2026-12-24. I2 and I3 (ice castle) built on 2026-12-24. I4 (ice lake) and I4b (crystal cavern, the new Zone 4) built on 2026-12-24. Next: the user plays the cavern, then I5 (the glacier is now Zone 5).**
+**STATUS (2026-12-28, version 0.8.102): Stages A and B done, C1 done, the weapon overhaul done. All five zones are built (I1 to I5c). C2 is under way: dire wolf and arctic fox done. Next: the other five pets (sabertooth, mammoth, owl, gecko instead of the seal pup, penguin), then the rest of C2, C3, and the glacier finale (I5d). Phone and party tests are still open.**
 
 ### Stage A: prove it (1 session)
 - [x] **A1. Phone test of live terrain.** A Studio-only test area with a sweepable snow patch and a carvable ice wall, plus a fake 8-player load. Measure frame rate, network use and delay. No art.
@@ -166,6 +166,7 @@ Plan: `docs/PLAN_OVERHAUL.md`, APPROVED by the user on 2026-12-23 with its secti
 - 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
+- **2026-12-28 (docs, a copy for a friend):** `START_HERE.md` and `docs/GAME_OVERVIEW.md` written, README, ROADMAP and this status brought up to date (0.8.103). No game code changed.
 - **2026-12-28 (8b, C2, pets, part 2):** arctic fox with five looks, golden and a pounce (0.8.102). Place saved as version 471. Checked in Studio, alone, on the shore: all looks, sitting, the pounce frame by frame, melting on their own. White coats made a little darker afterwards, not looked at again in play. Not checked: a phone, Low Performance, foxes running in Zone 2.
 - **2026-12-28 (8b, C2, pets, part 1, second version):** pets find and melt ice on their own, not tied to the owner's movement (0.8.101). Place saved as version 469. Checked in Studio, alone, with five lent wolves: Zones 1 to 4 (every strike in Zones 2 to 4 with a pet at the ice), walking past, coming along to another zone, ball pets. At the glacier's entrance there is no ice within 70 studs, so they wait with you. Not checked: a phone, Low Performance, a second player, the server's load with 8 players and 8 pets each.
 - **2026-12-28 (8b, C2, pets, part 1):** the owner chose the "Frost team" (wolf, fox, sabertooth, mammoth, owl, gecko instead of the seal pup, penguin). Dire wolf built with five rarity looks and golden, walk, run, rest and strike (0.8.100). Place saved as version 466. Checked in Studio, alone, on the shore: standing, running, sitting, strikes at ice (sent by hand), first and third person, the Debug button. Not checked: a phone, Low Performance, slopes and stairs, a second player, wolves from a real save. Next: the other six, then real pets in the Pets menu and the egg hatch.
