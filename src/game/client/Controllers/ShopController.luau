@@ -18,6 +18,8 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationC
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local StormRingConfig = require(ReplicatedStorage.Shared.Config.StormRingConfig)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local NotificationController = require(script.Parent.NotificationController)
 
@@ -101,6 +103,10 @@ local function trimmed(n: number): string
 end
 
 local function formatValue(upgradeId: string, value: number): string
+	local unit = UpgradeConfig.Get(upgradeId).Unit
+	if unit then
+		return `+{trimmed(value)} {unit}`
+	end
 	return (if MULTIPLIERS[upgradeId] then "x" else "") .. trimmed(value)
 end
 
@@ -148,6 +154,7 @@ local function buildUpgradeRow(list: ScrollingFrame, upgrade: UpgradeConfig.Upgr
 	end)
 
 	table.insert(rowUpdaters, function()
+		row.Visible = not upgrade.Needs or attrNumber("ToolLevel_" .. upgrade.Needs, 0) > 0
 		local level = attrNumber("Upgrade_" .. upgrade.Id, 0)
 		title.Text = `{upgrade.DisplayName}  Lv {level}/{upgrade.MaxLevel}`
 		local cost = UpgradeConfig.GetCost(upgrade.Id, level)
@@ -197,6 +204,10 @@ local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
 		if nextForm then
 			stats.Text ..= `\nLevel {ToolConfig.FormLevels[ToolConfig.GetForm(shownLevel)]}: {nextForm}`
 		end
+		if tool.Chain then
+			local jumps, range = StormRingConfig.GetChain(ToolConfig.GetForm(shownLevel), attrNumber("Upgrade_StormReach", 0), attrNumber("Upgrade_StormChain", 0))
+			stats.Text = string.gsub(stats.Text, "Range %d+", `{jumps} jumps of up to {range} studs`)
+		end
 		if level > 0 then
 			title.Text = `{tool.DisplayName}  Lv {level}/{ToolConfig.MaxLevel}`
 			local cost = ToolConfig.GetLevelCost(tool.Id, level)
@@ -206,9 +217,14 @@ local function buildToolRow(list: ScrollingFrame, tool: ToolConfig.Tool)
 				setBuy(main, "Max", nil, false)
 			end
 			local equipped = player:GetAttribute("EquippedTool") == tool.Id
-			equip.Visible = true
+			equip.Visible = not tool.Worn
 			equip.Text = if equipped then "Equipped" else "Equip"
 			equip.BackgroundColor3 = if equipped then DISABLED_COLOR else EQUIP_COLOR
+		elseif tool.Worn then
+			title.Text = tool.DisplayName
+			stats.Text = `{tool.Feel}\nHidden in the {ZoneConfig.Get(StormRingConfig.Zone).Name}.`
+			setBuy(main, "Find it", nil, false)
+			equip.Visible = false
 		else
 			title.Text = tool.DisplayName
 			setBuy(main, "Buy", tool.Price, meltwater() >= tool.Price)
@@ -618,7 +634,7 @@ function ShopController.Start()
 		return a.Order < b.Order
 	end)
 	for _, upgrade in upgrades do
-		buildUpgradeRow(lists.Upgrades, upgrade)
+		buildUpgradeRow(if upgrade.Needs then lists.Tools else lists.Upgrades, upgrade)
 	end
 	local tools: { ToolConfig.Tool } = {}
 	for _, tool in ToolConfig.Tools do

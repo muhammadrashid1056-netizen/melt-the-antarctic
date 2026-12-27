@@ -8,8 +8,8 @@ local WeaponMoves = {}
 -- Where things are at a moment, and it glides from one to the next. What is left out is at rest. In studs and degrees.
 -- Move, Turn: the hand and the weapon, seen from the camera (X right, Y up, Z back; Turn X: the muzzle goes up, Z: rolls to the left).
 -- Left: the left hand on the weapon, away from its place. Elbow: how both elbows fly out. Lift, Roll: the weapon alone, out of
--- the hand, seen from the hand. Snap: it gets there with a jerk.
-export type Key = { At: number, Move: Vector3?, Turn: Vector3?, Left: Vector3?, Elbow: Vector3?, Lift: Vector3?, Roll: Vector3?, Snap: boolean? }
+-- the hand, seen from the hand. Snap: it gets there with a jerk. Fall: it starts softly and gets faster and faster, as something heavy falls.
+export type Key = { At: number, Move: Vector3?, Turn: Vector3?, Left: Vector3?, Elbow: Vector3?, Lift: Vector3?, Roll: Vector3?, Snap: boolean?, Fall: boolean? }
 -- From, Upto: only with these looks of the weapon (1 to 4).
 -- Carry: from when to when (seconds) the left hand carries what is put into the weapon (its parts with the attribute Carry).
 -- Sounds: when which one plays (SoundConfig.Sfx).
@@ -191,21 +191,6 @@ WeaponMoves.Moves = {
 			{ From = 4, Keys = { { At = 0.45, Move = v(0, 0.35, 0.25), Turn = v(32, 0, 0) }, { At = 1, Move = v(0, 0.35, 0.25), Turn = v(32, 0, 16) }, { At = 1.6 } } },
 		},
 	},
-	StormCoil = {
-		Fire = {
-			{ Keys = { { At = 0.04, Move = v(0, 0.2, 0.6), Turn = v(22, 0, 4), Elbow = v(1, 0.8, 0), Snap = true }, { At = 0.3, Move = v(0, -0.06, 0), Turn = v(-5, 0, 0) }, { At = 0.5 } } },
-			{ Keys = { { At = 0.04, Move = v(0.2, 0.1, 0.5), Turn = v(8, -16, -20), Elbow = v(1.3, 0.3, 0), Snap = true }, { At = 0.16, Move = v(-0.1, 0.08, 0.3), Turn = v(6, 8, 12) }, { At = 0.28, Move = v(0.05, 0.04, 0.12), Turn = v(3, -5, -7) }, { At = 0.55 } } }, -- the current shakes the arm
-			{ Keys = { { At = 0.04, Move = v(-0.1, 0.35, 0.45), Turn = v(34, 6, 10), Elbow = v(0.8, 1.2, 0), Snap = true }, { At = 0.36, Move = v(0, -0.1, -0.05), Turn = v(-8, 0, -3) }, { At = 0.62 } } },
-			{ From = 3, Upto = 3, Keys = { { At = 0.04, Move = v(0, 0.3, 0.7), Turn = v(28, 0, 0), Snap = true }, { At = 0.2, Move = v(0, 0.3, 0.3), Turn = v(16, 0, 0) }, { At = 0.62, Move = v(0, 0.1, 0), Roll = v(-360, 0, 0) }, { At = 0.72, Roll = v(-360, 0, 0) } } }, -- spun back into aim
-			{ From = 4, Keys = { { At = 0.04, Move = v(0, 0.4, 0.85), Turn = v(38, 0, 12), Elbow = v(1.4, 1.4, 0), Snap = true }, { At = 0.14, Move = v(0.1, 0.3, 0.6), Turn = v(26, -8, -12) }, { At = 0.24, Move = v(-0.06, 0.2, 0.4), Turn = v(18, 6, 9) }, { At = 0.46, Move = v(0, -0.12, 0), Turn = v(-7, 0, 0) }, { At = 0.75 } } },
-		},
-		Draw = { { Keys = { { At = 0.1, Roll = v(-120, 0, 0) }, { At = 0.5, Roll = v(-360, 0, 0) } } }, { Keys = { { At = 0.14, Move = v(0, 0.3, 0), Turn = v(24, 0, -10) }, { At = 0.5 } } } },
-		Idle = {
-			{ Keys = { { At = 0.2, Move = v(0, 0.15, 0), Turn = v(8, 0, 0) }, { At = 0.75, Move = v(0, 0.15, 0), Roll = v(-360, 0, 0) }, { At = 1, Roll = v(-360, 0, 0) } } },
-			{ Keys = { { At = 0.3, Move = v(-0.1, 0.2, 0.1), Turn = v(20, 30, 0) }, { At = 1, Move = v(-0.1, 0.2, 0.1), Turn = v(16, 26, 12) }, { At = 1.4 } } },
-			toss(1.05, 1.2, v(-720, 0, 0), 3),
-		},
-	},
 	LavaCannon = {
 		-- Heavy: it is thrown back past the hip and swings forward again.
 		Fire = {
@@ -224,11 +209,11 @@ WeaponMoves.Moves = {
 		},
 	},
 	SunfallStaff = {
+		-- Every one of these strikes the ground after SunfallConfig.Stomp.Hit seconds, and has sunk out of the picture when the camera leaves.
 		Fire = {
-			{ Keys = { { At = 0.2, Move = v(0, 0.9, -0.2), Turn = v(14, 0, 0), Snap = true }, { At = 0.7, Move = v(0, 1, -0.2), Turn = v(10, 0, 0) }, { At = 1.15, Move = v(0, -0.4, -0.5), Turn = v(-26, 0, 0), Snap = true }, { At = 1.8 } } }, -- raised, then thrown down
-			{ Keys = { { At = 0.25, Move = v(-0.4, 0.7, 0), Turn = v(6, 0, 26), Snap = true }, { At = 0.75, Move = v(0.3, 0.9, 0), Turn = v(8, 0, -22) }, { At = 1.2, Move = v(0, -0.35, -0.5), Turn = v(-24, 0, 6), Snap = true }, { At = 1.8 } } }, -- a half circle over the sky
-			{ From = 2, Keys = { { At = 0.2, Move = v(-0.2, 0.5, -0.2) }, { At = 1, Move = v(-0.2, 0.8, -0.2), Roll = v(0, 0, 360) }, { At = 1.25, Move = v(0, -0.4, -0.5), Turn = v(-24, 0, 0), Roll = v(0, 0, 360), Snap = true }, { At = 1.9, Roll = v(0, 0, 360) } } },
-			{ From = 4, Keys = { { At = 0.2, Move = v(-0.3, 0.6, -0.3) }, { At = 1.05, Move = v(-0.3, 1.1, -0.3), Roll = v(0, 0, 1080) }, { At = 1.25, Move = v(0, -0.6, -0.6), Turn = v(-34, 0, 0), Roll = v(0, 0, 1080), Snap = true }, { At = 2.1, Roll = v(0, 0, 1080) } } },
+			{ Keys = { { At = 0.42, Move = v(-0.38, 1.05, -0.2), Turn = v(17, 0, 5), Elbow = v(0.3, 0.4, 0) }, { At = 0.62, Move = v(-0.5, -0.78, -0.6), Turn = v(25, 0, 2), Fall = true }, { At = 0.76, Move = v(-0.5, -0.62, -0.58), Turn = v(22, 0, 2), Snap = true }, { At = 1.06, Move = v(-0.5, -5, -0.4), Turn = v(20, 0, 2) }, { At = 1.6, Move = v(-0.5, -5, -0.4), Turn = v(20, 0, 2) }, { At = 2.2 } } }, -- straight up, and down
+			{ Keys = { { At = 0.24, Move = v(0.25, 0.7, 0.1), Turn = v(6, 0, -20), Elbow = v(0.5, 0.3, 0) }, { At = 0.43, Move = v(0.05, 1.05, -0.1), Turn = v(16, 0, -8), Elbow = v(0.3, 0.3, 0) }, { At = 0.62, Move = v(-0.55, -0.78, -0.6), Turn = v(25, 0, 3), Fall = true }, { At = 0.76, Move = v(-0.55, -0.62, -0.58), Turn = v(22, 0, 3), Snap = true }, { At = 1.06, Move = v(-0.55, -5, -0.4), Turn = v(20, 0, 3) }, { At = 1.6, Move = v(-0.55, -5, -0.4), Turn = v(20, 0, 3) }, { At = 2.2 } } }, -- in a bow from the side
+			{ From = 2, Keys = { { At = 0.4, Move = v(-0.4, 1, -0.6), Turn = v(16, 0, 0), Roll = v(0, 0, 360) }, { At = 0.45, Move = v(-0.4, 1.06, -0.5), Turn = v(18, 0, 0), Roll = v(0, 0, 360) }, { At = 0.62, Move = v(-0.5, -0.78, -0.6), Turn = v(25, 0, 2), Roll = v(0, 0, 360), Fall = true }, { At = 0.76, Move = v(-0.5, -0.62, -0.58), Turn = v(22, 0, 2), Roll = v(0, 0, 360), Snap = true }, { At = 1.06, Move = v(-0.5, -5, -0.4), Turn = v(20, 0, 2), Roll = v(0, 0, 360) }, { At = 1.6, Move = v(-0.5, -5, -0.4), Turn = v(20, 0, 2), Roll = v(0, 0, 360) }, { At = 2.2, Roll = v(0, 0, 360) } } }, -- whirled once round
 		},
 		Draw = { { Keys = { { At = 0.1, Move = v(-0.2, 0.3, -0.2), Roll = v(0, 0, -90) }, { At = 0.6, Roll = v(0, 0, -360) } } } },
 		Idle = {

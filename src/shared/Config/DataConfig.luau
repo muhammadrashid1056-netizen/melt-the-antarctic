@@ -78,6 +78,8 @@ DataConfig.Template = {
 		PickupRange = 0,
 		MoveSpeed = 0,
 		DepositSlots = 0,
+		StormReach = 0,
+		StormChain = 0,
 	},
 	Tools = {
 		Equipped = "Lighter",

@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local MeltConfig = require(Shared.Config.MeltConfig)
 local ToolConfig = require(Shared.Config.ToolConfig)
+local ToolWait = require(Shared.Util.ToolWait)
 local ShotPath = require(ReplicatedStorage.Shared.Util.ShotPath)
 local ViewConfig = require(Shared.Config.ViewConfig)
 local WeaponLookConfig = require(Shared.Config.WeaponLookConfig)
@@ -186,7 +187,7 @@ local function startBurst(flight: Flight)
 	local ping = math.min(player:GetNetworkPing(), ToolConfig.MostPing)
 	flight.BurstIn = ping + ToolConfig.ShowSeconds + ToolConfig.CutSeconds
 	flight.Gather = flight.BurstIn :: number
-	readyAt = os.clock() + flight.Config.Cooldown
+	readyAt = os.clock() + ToolWait.Get(player, flight.Config.Cooldown)
 	cometRemote:FireServer(false, flight.State.Place)
 	if CometController.OnLetGo then
 		CometController.OnLetGo()
@@ -313,7 +314,7 @@ end
 -- 0 = it just burst, 1 = ready.
 function CometController.GetReady(): number
 	local config = ToolConfig.Tools[TOOL].Comet :: ToolConfig.Comet
-	return math.clamp(1 - (readyAt - os.clock()) / config.Cooldown, 0, 1)
+	return math.clamp(1 - (readyAt - os.clock()) / ToolWait.Get(player, config.Cooldown), 0, 1)
 end
 
 function CometController.GetLeft(): number
@@ -363,7 +364,7 @@ function CometController.Start()
 				remove(flight)
 			elseif flight and state == "Burst" and not flight.BurstIn and place then
 				burst(flight, place, charged == true) -- the server ended it
-				readyAt = os.clock() + flight.Config.Cooldown
+				readyAt = os.clock() + ToolWait.Get(player, flight.Config.Cooldown)
 			end
 		elseif owner and state == "Start" and place then
 			launch(owner, place, place, place + Vector3.zAxis, charged == true)

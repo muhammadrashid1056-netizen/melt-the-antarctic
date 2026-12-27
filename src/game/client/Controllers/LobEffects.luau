@@ -1,5 +1,5 @@
 --!strict
--- LobEffects: things that are fired and fly: the firework rocket and its stars, Thermite and the falling sun. Only looks: the server melts when they land. A helper module.
+-- LobEffects: things that are fired and fly: the firework rocket and its stars and Thermite. Only looks: the server melts when they land. A helper module.
 -- They are real little models with a flame of sharp tongues behind them, solid, because the clear ice is drawn over
 -- everything see-through. Low Performance: the thing itself only.
 
@@ -185,65 +185,6 @@ function LobEffects.Throw(from: Vector3, to: Vector3, seconds: number, config: T
 				FireEffects.EndTail(burning)
 			end
 			landed()
-		end
-	end)
-end
-
-local rayParams = RaycastParams.new()
-rayParams.FilterType = Enum.RaycastFilterType.Include
-rayParams.IgnoreWater = true
-
--- A small sun comes down on a spot and melts its way in. `landed` runs when it touches.
-function LobEffects.DropSun(to: Vector3, fall: ToolConfig.Fall, look: Look, form: number, landed: () -> ())
-	local low = isLow()
-	local size = fall.Size * (1 + 0.08 * (form - 1))
-	local up = Vector3.new(0, fall.Height, 0)
-	rayParams.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Zones") or workspace.Terrain }
-	local roof = workspace:Raycast(to + Vector3.new(0, 3, 0), up, rayParams)
-	if roof then
-		up = Vector3.new(0, math.max(roof.Distance - size / 2, 8), 0)
-	end
-	local model = LobEffects.Build("Comet", size, look, look.Tail, 1.09)
-	addLight(model, look, 60)
-	model.Parent = workspace.Terrain
-	local flames: { FlameTongue.FlameTongue } = {}
-	for index = 1, if low then 0 else 10 do
-		local flame = FlameTongue.new(true)
-		flame:SetColors(BLACK:Lerp(look.Core:Lerp(look.Color, 0.7), 0.8), BLACK:Lerp(look.Color, 0.8), look.Color:Lerp(look.Tail, if index % 2 == 0 then 0.2 else 0.6))
-		flame:SetOn(true)
-		flames[index] = flame
-	end
-	local flown, touched = 0, false
-	local full = model:GetScale()
-	local connection: RBXScriptConnection
-	connection = RunService.PreRender:Connect(function(dt)
-		flown += dt
-		local way = math.min(flown / fall.Seconds, 1)
-		local sunk = math.clamp((flown - fall.Seconds) / fall.Sink, 0, 1)
-		-- Hangs for a moment, then drops faster and faster; it touches with its lower rim.
-		local at = to + Vector3.new(0, size / 2, 0) + up * (1 - way ^ 2.6) - Vector3.new(0, size * 0.8 * sunk, 0)
-		local grown = math.min(flown / 0.35, 1) * (1 - 0.75 * sunk ^ 2)
-		grown = math.max(grown, 0.03)
-		model:ScaleTo(full * grown)
-		model:PivotTo(CFrame.new(at) * CFrame.Angles(flown * 0.6, flown * 1.1, 0))
-		-- Flames all round its edge, as the camera sees it; they are blown up while it falls.
-		local view = CFrame.lookAt(at, workspace.CurrentCamera.CFrame.Position)
-		for index, flame in flames do
-			local turn = index / #flames * math.pi * 2 + flown * 0.7
-			local out = view.RightVector * math.cos(turn) + view.UpVector * math.sin(turn)
-			local long = size * grown * (0.28 + 0.08 * math.sin(flown * 9 + index * 2.1))
-			flame:Set(at + out * size * grown * 0.42, at + out * (size * grown * 0.42 + long), size * grown * 0.3, Vector3.new(0, long * 0.7 * way * (1 - sunk), 0))
-		end
-		if way >= 1 and not touched then
-			touched = true
-			landed()
-		end
-		if sunk >= 1 then
-			connection:Disconnect()
-			model:Destroy()
-			for _, flame in flames do
-				flame:Destroy()
-			end
 		end
 	end)
 end

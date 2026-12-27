@@ -29,10 +29,24 @@ PetConfig.GoldenMultiplier = 2 -- a Golden pet melts at 2x (5 copies of one pet 
 PetConfig.MergeCount = 5
 PetConfig.ActionCooldown = 0.2 -- seconds between a player's pet actions (server-checked)
 
--- Auto-melt: every AutoMeltTick seconds the server lets each equipped pet chip the nearest ice blocks within
--- AutoMeltRange studs of its owner (measured to the block's nearest face), for power x tick HP.
-PetConfig.AutoMeltRange = 26
-PetConfig.AutoMeltTick = 0.5
+-- Pets melt on their own, slowly: each goes to a spot of ice near its owner and strikes until it is gone, then takes the next,
+-- wherever the owner walks or looks meanwhile (server: PetWork). A strike takes power x StrikeEvery HP.
+PetConfig.AutoMeltTick = 0.25 -- seconds between the server's looks at them
+PetConfig.Work = {
+	Range = 70, -- studs from the owner in which they look for ice
+	Leash = 110, -- an owner farther than this from the spot calls them back
+	Sight = 65, -- how far a pet sees from where it stands
+	Looks = 24, -- directions it looks in
+	Apart = 9, -- studs between two pets' spots
+	Climb = 9, -- ice this much above or below the owner's feet at most, where none is at eye height
+	BlockFirst = 30, -- event blocks and the like this near go before other ice
+	RunSpeed = 13, -- studs per second on the way (clients show the same)
+	Settle = 0.7, -- seconds from arriving to the first strike
+	StrikeEvery = 1.1,
+	Stay = NumberRange.new(12, 22), -- seconds at one spot at most
+	Pause = NumberRange.new(0.4, 1.4), -- seconds before the next
+	SearchEvery = 1, -- when there was no ice
+}
 PetConfig.HitEventsPerTick = 64 -- most hit effects sent to clients per tick, server-wide
 
 -- Weakest first. A species' range is MinRarity to MaxRarity.

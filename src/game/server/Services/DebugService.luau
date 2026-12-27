@@ -20,6 +20,7 @@ local CodesService = require(script.Parent.CodesService)
 local TutorialService = require(script.Parent.TutorialService)
 local QuestService = require(script.Parent.QuestService)
 local EggService = require(script.Parent.EggService)
+local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
 local PetService = require(script.Parent.PetService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneEventService = require(script.Parent.ZoneEventService)
@@ -29,9 +30,13 @@ local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
+local StormRingConfig = require(ReplicatedStorage.Shared.Config.StormRingConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local GrenadeService = require(script.Parent.GrenadeService)
+local ShotService = require(script.Parent.ShotService)
 local ToolService = require(script.Parent.ToolService)
+local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
+local UpgradeService = require(script.Parent.UpgradeService)
 
 local DebugService = {}
 
@@ -187,7 +192,7 @@ end
 
 -- Every tool and Thermite, to try them. Pressing it again gives back exactly what the player had. While they are lent out,
 -- saves keep the player's own tools (DataService.SetSaveView).
-local toolsBefore: { [Player]: { Levels: { [string]: number }, Equipped: string, Thermite: boolean? } } = {}
+local toolsBefore: { [Player]: { Levels: { [string]: number }, Equipped: string, Thermite: boolean?, Upgrades: { [string]: number } } } = {}
 handlers.AllTools = function(player, _arg)
 	local data = DataService.IsReady(player) and DataService.GetData(player)
 	if not data then
@@ -198,8 +203,10 @@ handlers.AllTools = function(player, _arg)
 		toolsBefore[player] = nil
 		data.Tools.Levels, data.Tools.Equipped = before.Levels, before.Equipped
 		data.Gadgets[GrenadeConfig.Id] = before.Thermite :: any
+		data.Upgrades.StormReach, data.Upgrades.StormChain = before.Upgrades.StormReach, before.Upgrades.StormChain
+		UpgradeService.Publish(player)
 	else
-		toolsBefore[player] = { Levels = table.clone(data.Tools.Levels), Equipped = data.Tools.Equipped, Thermite = data.Gadgets[GrenadeConfig.Id] }
+		toolsBefore[player] = { Levels = table.clone(data.Tools.Levels), Equipped = data.Tools.Equipped, Thermite = data.Gadgets[GrenadeConfig.Id], Upgrades = table.clone(data.Upgrades) }
 		for toolId in ToolConfig.Tools do
 			data.Tools.Levels[toolId] = data.Tools.Levels[toolId] or 1
 		end
@@ -225,6 +232,54 @@ handlers.ToolLevel = function(player, arg)
 	end
 	ToolService.Publish(player)
 	return `All lent tools are level {level} now`
+end
+
+-- The Storm Ring's two upgrades at their highest level while tools are lent out; again: none.
+handlers.RingUpgrades = function(player, _arg)
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	if not data or not toolsBefore[player] then
+		return "Press All tools first"
+	end
+	local most = (data.Upgrades.StormChain or 0) == 0
+	for _, id in { "StormReach", "StormChain" } do
+		data.Upgrades[id] = if most then UpgradeConfig.Get(id).MaxLevel else 0
+	end
+	UpgradeService.Publish(player)
+	return if most then "Storm Reach and Storm Chain at their highest" else "Storm Reach and Storm Chain at 0"
+end
+
+-- Weapons don't wait or overheat (Util/ToolWait); again: they do.
+handlers.NoCooldown = function(player, _arg)
+	local on = player:GetAttribute("NoCooldown") ~= true
+	player:SetAttribute("NoCooldown", if on then true else nil)
+	return if on then "No cooldown: weapons don't wait or overheat" else "Weapons have their cooldowns again"
+end
+
+-- A lent pet in its next look, which works like your own. Your save doesn't change.
+handlers.PetLook = function(player, arg)
+	return PetService.DebugLend(player, if type(arg) == "string" and PetConfig.Species[arg] then arg else "DireWolfPup")
+end
+
+-- A second star follows each of your stars and joins it, as a friend's would.
+handlers.StarPartner = function(player, _arg)
+	return if ShotService.TogglePartner(player) then "A second star joins each of yours now" else "Your stars fall alone again"
+end
+
+-- Takes the lent Storm Ring away and stands you near the place where it is found. Your own save doesn't change.
+handlers.LoseRing = function(player, _arg)
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	local folder = ZoneService.GetZoneFolder(StormRingConfig.Zone)
+	if not data or not folder then
+		return "Not loaded yet"
+	end
+	if not toolsBefore[player] then
+		return "Press All tools first"
+	end
+	data.Tools.Levels[StormRingConfig.Id] = nil
+	ToolService.Publish(player)
+	folder:SetAttribute("RingShown", true)
+	teleportTo(player, StormRingConfig.Place + Vector3.new(-34, 4, -4))
+	return "The Storm Ring is in the cavern again: walk up to it"
 end
 
 handlers.FillBackpack = function(player, _arg)
@@ -361,6 +416,8 @@ function DebugService.Start()
 		end
 		local own = table.clone(data)
 		own.Tools = { Levels = before.Levels, Equipped = before.Equipped }
+		own.Upgrades = table.clone(data.Upgrades)
+		own.Upgrades.StormReach, own.Upgrades.StormChain = before.Upgrades.StormReach, before.Upgrades.StormChain
 		own.Gadgets = table.clone(data.Gadgets)
 		own.Gadgets[GrenadeConfig.Id] = before.Thermite :: any
 		return own

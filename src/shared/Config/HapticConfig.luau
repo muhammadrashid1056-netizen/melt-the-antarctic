@@ -10,9 +10,9 @@ HapticConfig.Shots = {
 	SolarLens = { { 0, 0.1 }, { 120, 0.35 }, { 180, 0 } }, -- a flick
 	FireworkLauncher = { { 0, 1 }, { 70, 0.7 }, { 130, 0.25 }, { 420, 0.12 }, { 600, 0 } }, -- a thump, and it hisses away
 	PlasmaDrill = { { 0, 1 }, { 110, 1 }, { 160, 0.3 }, { 220, 0.7 }, { 280, 0.2 }, { 340, 0.45 }, { 450, 0 } }, -- a kick that shudders on
-	StormCoil = { { 0, 0.8 }, { 30, 0 }, { 60, 0.7 }, { 90, 0 }, { 120, 0.5 }, { 160, 0 } }, -- crackles
+	StormCoil = { { 0, 0.3 }, { 25, 0 }, { 60, 0.25 }, { 85, 0 }, { 120, 0.15 }, { 150, 0 } }, -- the Storm Ring crackles softly, for it does so often
 	LavaCannon = { { 0, 0.35 }, { 90, 1 }, { 240, 0.8 }, { 520, 0 } }, -- a slow, heavy heave
-	SunfallStaff = { { 0, 0.2 }, { 500, 0.6 }, { 700, 0 } },
+	SunfallStaff = { { 0, 0.15 }, { 580, 0.25 }, { 620, 1 }, { 740, 0.55 }, { 980, 0 } }, -- raised, and it strikes the ground
 	Ready = { { 0, 0.6 }, { 40, 0 }, { 90, 0.6 }, { 140, 0 } }, -- fully charged: two taps
 	Load = { { 0, 0.45 }, { 55, 0 } }, -- a rocket or a bottle clicks in
 } :: { [string]: { { number } } }

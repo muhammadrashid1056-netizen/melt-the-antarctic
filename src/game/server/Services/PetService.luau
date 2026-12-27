@@ -6,27 +6,23 @@
 --   UnequipPet(petId)  unequips an equipped pet
 -- Replicated for the pets panel: a Folder "Pets" under the Player (one child per pet, see publish) and the
 -- Player attributes PetSlots, PetCount and PetsEquipped.
--- Auto-melt: a loop every PetConfig.AutoMeltTick seconds lets each player's equipped pets chip the nearest ice
--- blocks within PetConfig.AutoMeltRange of the player, through IceService.DamageBlock (so breaking, drops and
--- the melt bar work exactly as for a tool). Pets only work in zones the player has unlocked. Clients show the
--- pets themselves (PetsWorldController); the PetHit event (a batch of {ownerUserId, petId, x, y, z}) tells them
--- which block each pet just hit.
+-- Auto-melt: a loop every PetConfig.AutoMeltTick seconds lets the equipped pets work on their own ice (PetWork), through
+-- IceService (so breaking, drops and the melt bar work exactly as for a tool), only in zones the player has unlocked.
+-- Clients show the pets themselves (PetsWorldController): the attribute Work on a pet's entry is the spot it goes to, the
+-- PetHit event (a batch of {ownerUserId, petId, x, y, z}) its strikes.
 --
 -- API for other services: Grant, GetEquipped, GetSlots. Pets are saved in data.Pets and data.EquippedPets.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
-local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
-local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local DataService = require(script.Parent.DataService)
-local IceService = require(script.Parent.IceService)
 local MonetizationService = require(script.Parent.MonetizationService)
-local ZoneAccessService = require(script.Parent.ZoneAccessService)
-local ZoneService = require(script.Parent.ZoneService)
+local PetWork = require(script.Parent.PetWork)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 type PlayerData = DataConfig.PlayerData
@@ -36,6 +32,7 @@ local PetService = {}
 
 local lastAction: { [Player]: number } = {}
 local hitRemote: RemoteEvent
+local lent: { [Player]: { Pet } } = {} -- Studio only (Debug): they work like equipped ones and are in no save
 
 local function slotsFor(player: Player, _data: PlayerData): number
 	return PetConfig.GetSlots(if MonetizationService.OwnsPass(player, "PetSlots") then MonetizationConfig.ExtraPetSlots else 0)
@@ -84,6 +81,19 @@ local function publish(player: Player, data: PlayerData)
 			entry.Parent = folder
 		end
 		entry:SetAttribute("Slot", table.find(data.EquippedPets, pet.Id) or 0)
+	end
+	for i, pet in lent[player] or {} do
+		local name = tostring(pet.Id)
+		wanted[name] = true
+		if not folder:FindFirstChild(name) then
+			local entry = Instance.new("Folder")
+			entry.Name = name
+			entry:SetAttribute("Species", pet.Species)
+			entry:SetAttribute("Rarity", pet.Rarity)
+			entry:SetAttribute("Golden", pet.Golden)
+			entry:SetAttribute("Slot", #data.EquippedPets + i)
+			entry.Parent = folder
+		end
 	end
 	for _, child in folder:GetChildren() do
 		if not wanted[child.Name] then
@@ -291,7 +301,42 @@ function PetService.Grant(player: Player, speciesId: string, rarity: number, gol
 	return pet, nil
 end
 
--- The pets the player has equipped, in equip order (a copy, safe to keep).
+-- Studio only (Debug): the next look of a species as a pet that works for you: each rarity, golden, all together, then none.
+local nextLook: { [Player]: number } = {}
+local lentId = 1000000
+function PetService.DebugLend(player: Player, species: string): string
+	local data = readyData(player)
+	if not RunService:IsStudio() or not data then
+		return "Not now"
+	end
+	local all = #PetConfig.Rarities
+	local before = lent[player] and lent[player][1]
+	local look = if before and before.Species ~= species then 1 else ((nextLook[player] or 0) + 1) % (all + 4)
+	nextLook[player] = look
+	local pets: { Pet } = {}
+	local function lend(rarity: number, golden: boolean)
+		lentId += 1
+		table.insert(pets, { Id = lentId, Species = species, Rarity = rarity, Golden = golden })
+	end
+	local said = "none"
+	if look >= 1 and look <= all then
+		lend(look, false)
+		said = PetConfig.Rarities[look].Id
+	elseif look == all + 1 or look == all + 2 then
+		local rarity = if look == all + 1 then 3 else all
+		lend(rarity, true)
+		said = `Golden {PetConfig.Rarities[rarity].Id}`
+	elseif look == all + 3 then
+		for rarity = 1, all do
+			lend(rarity, false)
+		end
+		said = "all rarities"
+	end
+	lent[player] = pets
+	publish(player, data)
+	return `{PetConfig.Get(species).DisplayName}: {said}`
+end
+
 -- Studio only (Debug RESET SAVE): removes every pet.
 function PetService.DebugClear(player: Player)
 	local data = DataService.GetData(player)
@@ -302,6 +347,7 @@ function PetService.DebugClear(player: Player)
 	end
 end
 
+-- The pets the player has equipped, in equip order (a copy, safe to keep).
 function PetService.GetEquipped(player: Player): { Pet }
 	local list: { Pet } = {}
 	local data = readyData(player)
@@ -311,6 +357,9 @@ function PetService.GetEquipped(player: Player): { Pet }
 			if pet then
 				table.insert(list, table.clone(pet))
 			end
+		end
+		for _, pet in lent[player] or {} do
+			table.insert(list, table.clone(pet))
 		end
 	end
 	return list
@@ -323,75 +372,23 @@ end
 
 -- Auto-melt -----------------------------------------------------------------
 
--- A block, or a point on a terrain field.
-type Candidate = { Block: BasePart?, Position: Vector3, ZoneId: number, Distance: number }
-
-local function nearbyBlocks(player: Player, root: BasePart, limit: number): { Candidate }
-	local found: { Candidate } = {}
-	local range = PetConfig.AutoMeltRange
-	local position = root.Position
-	for zoneId, zone in ZoneConfig.Zones do
-		if ZoneAccessService.IsUnlocked(player, zoneId) then
-			local min, max = ZoneService.GetFieldBounds(zoneId)
-			local near = position.X >= min.X - range
-				and position.X <= max.X + range
-				and position.Z >= min.Z - range
-				and position.Z <= max.Z + range
-			local field = if near then ZoneService.GetField(zoneId) else nil
-			if field then
-				for _, point in field:FindNearest(position, range, limit) do
-					table.insert(found, { Block = nil, Position = point, ZoneId = zoneId, Distance = (point - position).Magnitude })
-				end
-			end
-			local ice = if near then ZoneService.GetIceFolder(zoneId) else nil
-			if ice then
-				local half = zone.BlockSize / 2
-				for _, block in ice:GetChildren() do
-					if block:IsA("BasePart") then
-						local distance = (block.Position - position).Magnitude - half
-						if distance <= range then
-							table.insert(found, { Block = block, Position = block.Position, ZoneId = zoneId, Distance = distance })
-						end
-					end
-				end
-			end
-		end
-	end
-	table.sort(found, function(a, b)
-		return a.Distance < b.Distance
-	end)
-	while #found > limit do
-		table.remove(found)
-	end
-	return found
-end
-
 local function autoMeltTick()
 	local events: { { any } } = {}
 	for _, player in Players:GetPlayers() do
 		local data = readyData(player)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if data and #data.EquippedPets > 0 and root and root:IsA("BasePart") and player.Presence == Enum.PlayerPresence.Connected then
-			local pets = PetService.GetEquipped(player)
-			local targets = nearbyBlocks(player, root, #pets)
-			if #targets > 0 then
-				for index, pet in pets do
-					local target = targets[(index - 1) % #targets + 1]
-					local damage = PetConfig.GetPower(pet.Species, pet.Rarity, pet.Golden) * PetConfig.AutoMeltTick
-					local position = target.Position
-					local block = target.Block
-					local hit
-					if block then
-						hit = block.Parent ~= nil and IceService.DamageBlock(player, block, damage)
-					else
-						hit = IceService.DamageField(player, target.ZoneId, position, MeltConfig.PetBrush, damage)
-					end
-					if hit and #events < PetConfig.HitEventsPerTick then
-						table.insert(events, { player.UserId, pet.Id, position.X, position.Y, position.Z })
-					end
-				end
+		if data and root and root:IsA("BasePart") and player.Presence == Enum.PlayerPresence.Connected then
+			local folder = petsFolder(player)
+			local workers: { PetWork.Worker } = {}
+			for _, pet in PetService.GetEquipped(player) do
+				table.insert(workers, {
+					Id = pet.Id,
+					Power = PetConfig.GetPower(pet.Species, pet.Rarity, pet.Golden),
+					Entry = folder:FindFirstChild(tostring(pet.Id)),
+				})
 			end
+			PetWork.Step(player, root, workers, events)
 		end
 	end
 	if #events > 0 then
@@ -401,6 +398,7 @@ end
 
 function PetService.Start()
 	hitRemote = Remotes.Event("PetHit")
+	PetWork.Start()
 	Remotes.Function("EquipPet").OnServerInvoke = onEquip
 	Remotes.Function("UnequipPet").OnServerInvoke = onUnequip
 	Remotes.Function("MergePets").OnServerInvoke = onMerge
@@ -412,6 +410,7 @@ function PetService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastAction[player] = nil
+		lent[player] = nil
 	end)
 
 	MonetizationService.OnPassChanged(function(player: Player, passId: string)

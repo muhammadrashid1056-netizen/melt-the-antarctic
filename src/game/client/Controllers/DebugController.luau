@@ -25,10 +25,16 @@ local SECTIONS = {
 		{ "Toggle Low Performance (this client)", "ClientLowPerf", nil },
 		{ "Melt power x10", "Power", nil },
 		{ "All tools + Thermite (again: undo)", "AllTools", nil },
+		{ "Weapons: no cooldown (again: off)", "NoCooldown", nil },
 		{ "Lent tools: level 1", "ToolLevel", 1 },
 		{ "Lent tools: level 4", "ToolLevel", 4 },
 		{ "Lent tools: level 7", "ToolLevel", 7 },
 		{ "Lent tools: level 10", "ToolLevel", 10 },
+		{ "Storm Ring upgrades: max / none", "RingUpgrades", nil },
+		{ "Sunfall: a second star joins yours (again: off)", "StarPartner", nil },
+		{ "Find the Storm Ring (lent)", "LoseRing", nil },
+		{ "Arctic fox: next look (lent)", "PetLook", "ArcticFox" },
+		{ "Dire wolf: next look (lent)", "PetLook", "DireWolfPup" },
 		{ "Fill backpack", "FillBackpack", nil },
 		{ "Almost melt this zone", "AlmostMelt", nil },
 		{ "Cut the ice's base away", "CutBase", nil },
@@ -58,7 +64,7 @@ function DebugController.Start()
 
 	local toggle = Instance.new("TextButton")
 	toggle.AnchorPoint = Vector2.new(1, 1)
-	toggle.Position = UDim2.new(1, -8, 1, -8)
+	toggle.Position = UDim2.new(1, -8, 1, -76) -- above the weapon bar
 	toggle.Size = UDim2.fromOffset(80, 32)
 	toggle.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
 	toggle.TextColor3 = Color3.new(1, 1, 1)
@@ -70,7 +76,7 @@ function DebugController.Start()
 
 	local panel = Instance.new("ScrollingFrame")
 	panel.AnchorPoint = Vector2.new(1, 1)
-	panel.Position = UDim2.new(1, -8, 1, -46)
+	panel.Position = UDim2.new(1, -8, 1, -114)
 	panel.Size = UDim2.fromOffset(250, 380)
 	panel.BackgroundColor3 = Color3.fromRGB(25, 30, 45)
 	panel.BackgroundTransparency = 0.1

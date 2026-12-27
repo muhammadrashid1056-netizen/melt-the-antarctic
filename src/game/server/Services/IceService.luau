@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ToolWait = require(ReplicatedStorage.Shared.Util.ToolWait)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local ToolHeat = require(ReplicatedStorage.Shared.Util.ToolHeat)
@@ -63,6 +64,7 @@ local lastShownAt: { [Player]: number } = {}
 local heats: { [Player]: ToolHeat.State } = {} -- of weapons that overheat
 local meltShown: UnreliableRemoteEvent
 local shotHandler: ((Shot) -> ())? = nil -- ShotService
+local toolHitHandler: ((Player, Vector3, MeltField.MeltField?) -> ())? = nil -- StormRingService
 local brokenCallbacks: { (Player, BrokenBlock) -> () } = {}
 local zoneMeltedCallbacks: { (number) -> () } = {}
 local fieldMeltedCallbacks: { (Player, FieldMelt) -> () } = {}
@@ -321,7 +323,7 @@ end
 -- Returns false if the weapon is too hot to work.
 local function heatUp(player: Player, tool: ToolConfig.Tool, form: number, now: number): boolean
 	local overheat = tool.Overheat
-	if not overheat then
+	if not overheat or ToolWait.IsOff(player) then
 		return true
 	end
 	local state = heats[player]
@@ -349,6 +351,9 @@ local function isReady(player: Player, tool: ToolConfig.Tool, now: number): bool
 		readyClocks[player] = clocks
 	end
 	local interval = 1 / tool.HitsPerSecond
+	if tool.Cooldown then
+		interval = ToolWait.Get(player, interval)
+	end
 	local last = clocks[clock]
 	if last and now - last < math.max(interval * ToolConfig.FireRateLeeway, interval - 0.3) then
 		return false
@@ -382,8 +387,8 @@ local function onMeltPoint(player: Player, target: unknown, inAir: unknown)
 	local toolId = data.Tools.Equipped
 	local toolLevel = data.Tools.Levels[toolId]
 	local tool = ToolConfig.Tools[toolId]
-	if not tool or not toolLevel or tool.Comet or player:GetAttribute("ToolOut") == toolId then
-		return
+	if not tool or not toolLevel or tool.Comet or tool.Fall or player:GetAttribute("ToolOut") == toolId then
+		return -- the Sunfall Staff has a way of its own (SunfallService)
 	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -428,7 +433,9 @@ local function onMeltPoint(player: Player, target: unknown, inAir: unknown)
 		return
 	end
 	showMelt(player, point, true)
-	breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, eye, point), damage))
+	if breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, eye, point), damage)) and toolHitHandler then
+		toolHitHandler(player, point, field)
+	end
 	if tool.Swing then
 		ZoneService.ShowNow(zoneId)
 	end
@@ -494,6 +501,9 @@ local function onMeltBlock(player: Player, block: unknown)
 		local dealt = math.min(damage, hp)
 		part:SetAttribute("Hp", hp - dealt)
 		eventBlock.OnDamage(player, dealt)
+		if toolHitHandler then
+			toolHitHandler(player, part.Position, nil)
+		end
 		return
 	end
 	applyDamage(player, part, zoneId, damage)
@@ -536,8 +546,9 @@ function IceService.GetToolDamage(player: Player, toolId: string): number
 end
 
 -- Breaks the ice along a line with up to `damage` HP, in the zones the player may melt. The caller has checked everything else.
--- `near`: if there is no ice right there, it goes to the nearest that holds what stands there. Returns the HP that went.
-function IceService.StrikePath(player: Player, from: Vector3, to: Vector3, radius: number, damage: number, near: boolean?): number
+-- `near`: if there is no ice right there, it goes to the nearest that holds what stands there. `quiet`: this
+-- sets off nothing else (OnToolHit). Returns the HP that went.
+function IceService.StrikePath(player: Player, from: Vector3, to: Vector3, radius: number, damage: number, near: boolean?, quiet: boolean?): number
 	if damage <= 0 or damage ~= damage or not DataService.IsReady(player) then
 		return 0
 	end
@@ -546,7 +557,9 @@ function IceService.StrikePath(player: Player, from: Vector3, to: Vector3, radiu
 		return 0
 	end
 	local removed = field:Hit({ From = from, To = to, FromRadius = radius, ToRadius = radius }, damage, not near)
-	breakIce(player, zoneId, field, removed)
+	if breakIce(player, zoneId, field, removed) and not quiet and toolHitHandler then
+		toolHitHandler(player, removed.Position, field)
+	end
 	ZoneService.ShowNow(zoneId)
 	return removed.Hp
 end
@@ -595,6 +608,51 @@ end
 -- handler(shot) runs for each allowed shot of a weapon that fires something (ShotService).
 function IceService.OnShot(handler: (Shot) -> ())
 	shotHandler = handler
+end
+
+-- handler(player, place, field) runs whenever a player's weapon has melted something. No field: an event block.
+function IceService.OnToolHit(handler: (Player, Vector3, MeltField.MeltField?) -> ())
+	toolHitHandler = handler
+end
+
+-- Could this weapon fire now? Spends nothing.
+function IceService.CanShoot(player: Player, tool: ToolConfig.Tool): boolean
+	local clocks = readyClocks[player]
+	local last = clocks and clocks[if tool.Cooldown then tool.Id else ""]
+	return not last or os.clock() - last >= ToolWait.Get(player, 1 / tool.HitsPerSecond) - 0.5
+end
+
+-- Fires the weapon in the player's hand at a place that the caller has checked, however far away. False if it isn't ready.
+function IceService.Shoot(player: Player, tool: ToolConfig.Tool, point: Vector3): boolean
+	local data = DataService.IsReady(player) and DataService.GetData(player)
+	local level = data and data.Tools.Levels[tool.Id]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not data or not level or data.Tools.Equipped ~= tool.Id or not root or not root:IsA("BasePart") or not shotHandler then
+		return false
+	end
+	local form = ToolConfig.GetForm(level)
+	local brush = MeltConfig.GetBrush(tool.Id, form)
+	local zoneId, field = fieldAt(point, 1)
+	if zoneId then
+		ZoneAccessService.CanMelt(player, zoneId) -- tells them if it is locked; it falls, but breaks nothing there
+	end
+	if not trigger(player, tool, form) then
+		return false
+	end
+	shotHandler({
+		Player = player,
+		Tool = tool,
+		Form = form,
+		Field = field,
+		Eye = root.Position + Vector3.new(0, ToolConfig.EyeHeight, 0),
+		Point = point,
+		Air = false,
+		Struck = {},
+		Radius = brush.Radius,
+		Damage = getDamage(player, data, tool.Id) * brush.Power,
+	})
+	return true
 end
 
 -- A player melts with something that isn't checked here (the comet).

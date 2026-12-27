@@ -72,10 +72,10 @@ WeaponLookConfig.Forms = {
 		form(Color3.fromRGB(252, 184, 84), Color3.fromRGB(255, 246, 222), 1.3, 0.9, 0, Color3.fromRGB(170, 40, 74)),
 	},
 	StormCoil = {
-		form(Color3.fromRGB(84, 156, 220), Color3.fromRGB(204, 230, 250), 1, 0.7, 0),
-		form(Color3.fromRGB(70, 172, 214), Color3.fromRGB(208, 240, 248), 1.1, 0.8, 0),
-		form(Color3.fromRGB(114, 132, 228), Color3.fromRGB(214, 220, 252), 1.2, 0.8, 0),
-		form(Color3.fromRGB(226, 190, 104), Color3.fromRGB(255, 244, 214), 1.3, 0.8, 0),
+		form(Color3.fromRGB(62, 138, 226), Color3.fromRGB(190, 224, 250), 1, 0.7, 0, Color3.fromRGB(24, 66, 160)),
+		form(Color3.fromRGB(38, 168, 226), Color3.fromRGB(190, 240, 252), 1.1, 0.8, 0, Color3.fromRGB(12, 88, 160)),
+		form(Color3.fromRGB(44, 108, 250), Color3.fromRGB(180, 214, 255), 1.2, 0.8, 0, Color3.fromRGB(16, 70, 196)),
+		form(Color3.fromRGB(56, 150, 255), Color3.fromRGB(216, 240, 255), 1.3, 0.8, 0, Color3.fromRGB(10, 88, 214)),
 	},
 	LavaCannon = {
 		form(Color3.fromRGB(236, 150, 66), Color3.fromRGB(250, 206, 128), 1, 0.8, 0, Color3.fromRGB(204, 122, 58)),
@@ -84,10 +84,10 @@ WeaponLookConfig.Forms = {
 		form(Color3.fromRGB(247, 186, 96), Color3.fromRGB(254, 236, 188), 1.3, 0.9, 0, Color3.fromRGB(222, 148, 72)),
 	},
 	SunfallStaff = {
-		form(Color3.fromRGB(236, 166, 84), Color3.fromRGB(250, 220, 156), 1, 0.8, 0, Color3.fromRGB(206, 122, 66)),
-		form(Color3.fromRGB(240, 180, 96), Color3.fromRGB(252, 228, 168), 1.1, 0.9, 0, Color3.fromRGB(212, 130, 70)),
-		form(Color3.fromRGB(244, 194, 112), Color3.fromRGB(253, 236, 186), 1.2, 0.9, 0, Color3.fromRGB(218, 142, 78)),
-		form(Color3.fromRGB(247, 210, 142), Color3.fromRGB(254, 244, 214), 1.3, 1, 0, Color3.fromRGB(222, 156, 92)),
+		form(Color3.fromRGB(226, 172, 108), Color3.fromRGB(246, 226, 188), 1, 0.8, 0, Color3.fromRGB(206, 122, 66)),
+		form(Color3.fromRGB(230, 182, 118), Color3.fromRGB(248, 230, 196), 1.1, 0.9, 0, Color3.fromRGB(212, 130, 70)),
+		form(Color3.fromRGB(234, 192, 130), Color3.fromRGB(250, 235, 205), 1.2, 0.9, 0, Color3.fromRGB(218, 142, 78)),
+		form(Color3.fromRGB(238, 206, 150), Color3.fromRGB(252, 242, 220), 1.3, 1, 0, Color3.fromRGB(222, 156, 92)),
 	},
 } :: { [string]: { Form } }
 
@@ -170,11 +170,11 @@ WeaponLookConfig.Parts = {
 		{ Shell = rgb(30, 74, 60), Body = rgb(52, 66, 64), Plate = rgb(40, 96, 76), Trim = SILVER, Copper = SILVER, Grey = rgb(96, 116, 112) },
 		{ Shell = rgb(224, 218, 206), Body = rgb(74, 40, 58), Plate = rgb(150, 44, 66), Trim = rgb(236, 218, 172), Copper = rgb(236, 218, 172), Grey = rgb(216, 204, 170) },
 	},
-	StormCoil = {
-		{},
-		{ Body = rgb(28, 84, 98), Trim = SILVER },
-		{ Body = rgb(52, 54, 110), Plate = rgb(66, 72, 150), Trim = SILVER, Gold = SILVER },
-		{ Body = rgb(226, 222, 212), Trim = BRASS },
+	StormCoil = { -- the Storm Ring
+		{ Stone = rgb(56, 116, 186) },
+		{ Body = rgb(30, 74, 84), Stone = rgb(44, 150, 176), Trim = SILVER },
+		{ Body = rgb(26, 42, 96), Plate = rgb(70, 100, 176), Stone = rgb(48, 104, 226), Trim = SILVER },
+		{ Body = rgb(222, 218, 208), Trim = BRASS, Gold = BRASS, Plate = BRASS, Stone = rgb(70, 148, 224) },
 	},
 	LavaCannon = {
 		{},
@@ -183,10 +183,10 @@ WeaponLookConfig.Parts = {
 		{ Body = rgb(34, 32, 42), Trim = rgb(236, 218, 172), Copper = rgb(236, 218, 172), Obsidian = rgb(28, 30, 48), Steel = rgb(236, 218, 172) },
 	},
 	SunfallStaff = {
-		{},
-		{ Body = rgb(112, 62, 40), Trim = BRASS },
-		{ Body = rgb(128, 48, 44), Trim = rgb(236, 218, 172) },
-		{ Body = IVORY, Trim = rgb(236, 218, 172), Handle = rgb(120, 36, 40) },
+		{ Body = rgb(74, 80, 94), Trim = rgb(160, 170, 186), Spike = rgb(170, 130, 80) },
+		{ Body = rgb(56, 74, 112), Trim = rgb(188, 198, 214), Spike = rgb(174, 136, 86) },
+		{ Body = rgb(66, 72, 94), Trim = rgb(214, 204, 182), Spike = rgb(178, 142, 94), Crystal = rgb(44, 54, 80) },
+		{ Body = rgb(222, 216, 202), Trim = rgb(206, 192, 160), Spike = rgb(182, 150, 104), Crystal = rgb(38, 46, 72), Ray = rgb(214, 202, 172) },
 	},
 } :: { [string]: { { [string]: Color3 } } }
 

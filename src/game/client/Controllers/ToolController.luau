@@ -12,6 +12,7 @@
 -- Weapons with a Cooldown each have their own clock, shown as a ring round the crosshair; it goes on while you use another one.
 -- The same ring shows the heat of a weapon that overheats. The Star Heart is held to steer (CometController). The Plasma
 -- Drill is charged by holding and launched by letting go (stepDrill); a press while it flies makes it grow.
+-- The Sunfall Staff is only pressed: SunfallController does the rest; Auto-Melt leaves it alone.
 -- Auto-Melt pass (player attribute Pass_AutoMelt): the tool fires on its own while you aim. With a mouse, it fires
 -- whenever the crosshair is on ice in range (no button held). With touch or a gamepad the Melt button becomes
 -- a toggle: tap once to start melting, tap again to stop. The server still checks every hit.
@@ -26,7 +27,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationConfig)
+local SunfallConfig = require(ReplicatedStorage.Shared.Config.SunfallConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ToolWait = require(ReplicatedStorage.Shared.Util.ToolWait)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local ToolComet = require(ReplicatedStorage.Shared.Util.ToolComet)
 local ToolHeat = require(ReplicatedStorage.Shared.Util.ToolHeat)
@@ -39,6 +42,7 @@ local NotificationController = require(script.Parent.NotificationController)
 local ThrowController = require(script.Parent.ThrowController)
 local ShotController = require(script.Parent.ShotController)
 local SoundController = require(script.Parent.SoundController)
+local SunfallController = require(script.Parent.SunfallController)
 local ToolFlame = require(script.Parent.ToolFlame)
 local ToolHitEffects = require(script.Parent.ToolHitEffects)
 local ToolPoseController = require(script.Parent.ToolPoseController)
@@ -59,6 +63,7 @@ local autoToggled = false -- Auto-Melt on touch or gamepad: the Melt button togg
 local pressed = false -- since the last frame
 local nextHitAt = 0
 local readyAt: { [string]: number } = {} -- os.clock, by weapon with a cooldown
+local castAskedAt = -10 -- os.clock: the Sunfall Staff was pressed
 local hitDueAt: number? = nil -- a swing that is on its way down
 local hitDueTool = ""
 local struck: Aim? = nil -- what the swing that is going on will hit; the server knows already
@@ -307,7 +312,7 @@ local function stepDrill(tool: ToolConfig.Tool, shot: ToolConfig.Shot, root: Bas
 		end
 		if drillCharge >= 1 and (not held or (auto and not melting)) then
 			drillFrom, drillCharge = nil, 0
-			readyAt[tool.Id] = now + 1 / tool.HitsPerSecond
+			readyAt[tool.Id] = now + ToolWait.Get(player, 1 / tool.HitsPerSecond)
 			ViewmodelController.Fire()
 			hit(tool, root, tip, aim)
 		elseif not held then
@@ -332,7 +337,7 @@ local function stepHeat(tool: ToolConfig.Tool, form: number, firing: boolean, ti
 	if not heat then
 		return
 	end
-	if ToolHeat.Step(heatState, heat, form, firing and tool == hot, now, dt) then
+	if ToolHeat.Step(heatState, heat, form, firing and tool == hot and not ToolWait.IsOff(player), now, dt) then
 		SoundController.Play("Vent", tip)
 		MeltEffectsController.Vent(tip)
 	end
@@ -379,7 +384,7 @@ local function step(dt: number)
 	CameraController.SetHoleSize(MeltConfig.GetBrush(toolId :: string, form).Radius)
 	local ready = if canThrow then ThrowController.GetReady(toolId :: string) else 1
 	local now = os.clock()
-	local interval = 1 / tool.HitsPerSecond
+	local interval = if tool.Cooldown then ToolWait.Get(player, 1 / tool.HitsPerSecond) else 1 / tool.HitsPerSecond
 	local locked = tool.Overheat ~= nil and ToolHeat.IsLocked(heatState, now)
 	local loaded = true
 	if out then
@@ -415,7 +420,7 @@ local function step(dt: number)
 	local aim = findAim(root, tool, wasMelting)
 	local onTarget = aim.Block ~= nil or aim.Point ~= nil
 	-- With Auto-Melt and a mouse the tool fires by itself, but only at what you point at.
-	local using = not out and not throwDueAt and (melting or autoToggled or (auto and usingMouse() and onTarget)) and not CameraController.IsMouseFree() and not locked
+	local using = not tool.Fall and not out and not throwDueAt and (melting or autoToggled or (auto and usingMouse() and onTarget)) and not CameraController.IsMouseFree() and not locked
 	wasMelting = using and onTarget
 	CameraController.SetAimState(onTarget)
 
@@ -469,6 +474,18 @@ local function step(dt: number)
 	end
 	if tool.Shot then
 		stepDrill(tool, tool.Shot, root, tip, aim, justPressed, auto and usingMouse() and onTarget, dt)
+		return
+	end
+
+	if tool.Fall then
+		throwAsked = false
+		if justPressed and not CameraController.IsMouseFree() then
+			castAskedAt = now
+		end
+		-- In the middle of a jump it waits until you are down.
+		if now - castAskedAt < SunfallConfig.Stomp.AskSeconds and now >= (readyAt[tool.Id] or 0) and SunfallController.Begin(form, aim.Spot) then
+			castAskedAt = -10
+		end
 		return
 	end
 
@@ -547,7 +564,7 @@ local function ownedTools(): { string }
 	local ids = {}
 	for toolId in ToolConfig.Tools do
 		local level = player:GetAttribute("ToolLevel_" .. toolId)
-		if type(level) == "number" and level > 0 then
+		if type(level) == "number" and level > 0 and not ToolConfig.Tools[toolId].Worn then
 			table.insert(ids, toolId)
 		end
 	end
@@ -557,17 +574,18 @@ local function ownedTools(): { string }
 	return ids
 end
 
-local function switchTool()
+-- `step`: 1 the next weapon, -1 the one before.
+local function switchTool(step: number)
 	local current = player:GetAttribute("EquippedTool")
 	if type(current) ~= "string" then
 		return
 	end
 	local ids = ownedTools()
-	if #ids < 2 then
+	if #ids < 2 or SunfallController.IsBusy() then
 		return
 	end
 	local index = table.find(ids, current) or 0
-	local nextId = ids[index % #ids + 1]
+	local nextId = ids[(index - 1 + step) % #ids + 1]
 	equipRemote:FireServer(nextId)
 end
 
@@ -698,7 +716,7 @@ local function buildInputs(meltButton: TextButton, swapButton: TextButton, throw
 	melt.StateChanged:Connect(function(state: any)
 		local equipped = ToolConfig.Tools[tostring(player:GetAttribute("EquippedTool"))]
 		local comet = equipped and equipped.Comet
-		if equipped and (equipped.Shot or (comet and ToolComet.CanCharge(comet, ToolConfig.GetPlayerForm(player, equipped.Id)))) then
+		if equipped and (equipped.Shot or equipped.Fall or (comet and ToolComet.CanCharge(comet, ToolConfig.GetPlayerForm(player, equipped.Id)))) then
 			autoToggled = false -- holding it charges the orb or the drill
 		elseif hasAutoMelt() and not usingMouse() then
 			-- Auto-Melt on touch or gamepad: each press toggles melting on or off.
@@ -712,7 +730,9 @@ local function buildInputs(meltButton: TextButton, swapButton: TextButton, throw
 		melting = state == true
 		pressed = pressed or melting
 	end)
-	switch.Pressed:Connect(switchTool)
+	switch.Pressed:Connect(function()
+		switchTool(1)
+	end)
 	throw.StateChanged:Connect(function(state: any)
 		specialHeld = state == true
 		local now = os.clock()
@@ -750,6 +770,17 @@ function ToolController.Start()
 		end
 	end
 
+	SunfallController.OnStrike = function()
+		readyAt[SunfallConfig.Id] = os.clock() + ToolWait.Get(player, 1 / ToolConfig.Get(SunfallConfig.Id).HitsPerSecond)
+	end
+	-- Switched off in the Debug panel: whatever still waits is ready at once.
+	player:GetAttributeChangedSignal("NoCooldown"):Connect(function()
+		if ToolWait.IsOff(player) then
+			table.clear(readyAt)
+			heatState = ToolHeat.new()
+		end
+	end)
+
 	local meltButton, swapButton, throwButton = buildTouchButtons()
 	buildInputs(meltButton, swapButton, throwButton)
 
@@ -760,6 +791,34 @@ function ToolController.Start()
 	end)
 
 	RunService:BindToRenderStep("MeltTool", Enum.RenderPriority.Camera.Value + 2, step)
+end
+
+-- For the weapon bar.
+function ToolController.Equip(toolId: string)
+	if player:GetAttribute("EquippedTool") ~= toolId and not SunfallController.IsBusy() then
+		equipRemote:FireServer(toolId)
+	end
+end
+
+function ToolController.Switch(step: number)
+	switchTool(step)
+end
+
+-- How far a weapon has recharged, 0 to 1; one that is locked by its heat counts as recharging too.
+function ToolController.GetReady(toolId: string): number
+	local tool = ToolConfig.Tools[toolId]
+	if not tool then
+		return 1
+	elseif tool.Comet then
+		return CometController.GetReady()
+	elseif tool.Throw then
+		return ThrowController.GetReady(toolId)
+	elseif tool.Overheat then
+		return if heatTool == toolId and ToolHeat.IsLocked(heatState, os.clock()) then 1 - heatState.Value else 1
+	elseif tool.Cooldown then
+		return math.clamp(1 - ((readyAt[toolId] or 0) - os.clock()) / ToolWait.Get(player, 1 / tool.HitsPerSecond), 0, 1)
+	end
+	return 1
 end
 
 -- For tests and other controllers.

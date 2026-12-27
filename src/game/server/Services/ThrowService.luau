@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ToolWait = require(ReplicatedStorage.Shared.Util.ToolWait)
 local ToolThrow = require(ReplicatedStorage.Shared.Util.ToolThrow)
 local DataService = require(script.Parent.DataService)
 local IceService = require(script.Parent.IceService)
@@ -108,9 +109,10 @@ local function fly(player: Player, flight: Flight, toolId: string, throw: ToolCo
 	end
 	if flights[player] == flight then
 		flights[player] = nil
-		readyAt[player] = os.clock() + throw.Cooldown
+		local wait_ = ToolWait.Get(player, throw.Cooldown)
+		readyAt[player] = os.clock() + wait_
 		if player.Parent then
-			player:SetAttribute("ThrowReadyAt", workspace:GetServerTimeNow() + throw.Cooldown)
+			player:SetAttribute("ThrowReadyAt", workspace:GetServerTimeNow() + wait_)
 			player:SetAttribute("ToolOut", nil)
 		end
 	end

@@ -57,6 +57,7 @@ export type Icicles = { Count: number, Low: Vector3, High: Vector3 }
 -- player: a deep hole or a tunnel. With EndRadius as well it is a cone that starts at the player.
 export type Brush = {
 	Radius: number, -- studs around the aim point (or the line)
+	Radii: { number }?, -- by form, instead of RadiusPerForm
 	Length: number?, -- studs
 	EndRadius: number?, -- studs, a cone's far end
 	Power: number, -- HP removed = the tool's damage x this (covers the old splash and pierce)
@@ -300,9 +301,9 @@ MeltConfig.Brushes = {
 	Flamethrower = { Radius = 4, EndRadius = 13, Length = 30, Power = 4 },
 	FireworkLauncher = { Radius = 12, Power = 1 }, -- its middle; its stars are smaller (ToolConfig.Spread) and they share the power
 	PlasmaDrill = { Radius = 6.5, Power = 1 }, -- all along the way of its shot, before it grows (ToolConfig.Shot)
-	StormCoil = { Radius = 7, Power = 1 }, -- each spot
+	StormCoil = { Radius = 5.5, Power = 1 }, -- each spot
 	LavaCannon = { Radius = 14, Power = 1 }, -- where it bursts; its way is in ToolConfig.Flow
-	SunfallStaff = { Radius = 44, Power = 1 },
+	SunfallStaff = { Radius = 44, Radii = { 44, 52, 61, 72 }, Power = 1 }, -- wider at levels 4, 7 and 10; the others add power
 } :: { [string]: Brush }
 MeltConfig.RadiusPerForm = 0.08 -- a hole is this much wider with each stronger form of a weapon (ToolConfig.FormLevels)
 MeltConfig.PetBrush = { Radius = 5, Power = 1 } :: Brush
@@ -344,7 +345,7 @@ function MeltConfig.GetBrush(toolId: string, form: number?): Brush
 	if not form or form <= 1 then
 		return brush
 	end
-	local wider = 1 + MeltConfig.RadiusPerForm * (form - 1)
+	local wider = if brush.Radii then brush.Radii[math.min(form, #brush.Radii)] / brush.Radius else 1 + MeltConfig.RadiusPerForm * (form - 1)
 	return { Radius = brush.Radius * wider, Length = brush.Length, EndRadius = brush.EndRadius and brush.EndRadius * wider, Power = brush.Power }
 end
 

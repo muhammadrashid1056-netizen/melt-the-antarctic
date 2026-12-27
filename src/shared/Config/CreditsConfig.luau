@@ -66,7 +66,9 @@ CreditsConfig.Credits = {
 	{ Asset = "Realistic Fire Effect", Creator = "jaonayMC", AssetId = 14602956487 },
 	{ Asset = "Plasma Gun", Creator = "Moderna6912", AssetId = 137114779060585 },
 	{ Asset = "Hand Cannon", Creator = "ituzis", AssetId = 12849814706 },
-	{ Asset = "Magical Light Staff", Creator = "XxMewtwo12Xx", AssetId = 1568586364 },
+	{ Asset = "wand", Creator = "xherox20", AssetId = 18166773887 },
+	{ Asset = "The Great and The Small Stellated Dodecahedron", Creator = "snow87534", AssetId = 6919226083 },
+	{ Asset = "Wolf model", Creator = "iiWxlfieCxteii", AssetId = 9348718273 },
 	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
 } :: { Credit }
 

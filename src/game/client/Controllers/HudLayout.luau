@@ -4,6 +4,7 @@
 --   (Codes, Settings, Credits). A tile opens a small grid above the bar; tapping anything in it closes it again. When the bar would
 --   run into the touch melt and jump buttons (bottom right), it wraps to a second row above the first.
 --   Left stack (under the HUD panel): deposit buttons, then the grenade button. Constants here keep the controllers in step.
+--   Weapon bar (WeaponBarController): beside the menu bar, or above it on a narrow screen (GetBarSpace).
 --   The bar's height is published as the PlayerGui attribute BottomClear so centred panels (UiSkin) stop above it.
 -- A ModuleScript used by controllers; it is not started by Main.client.
 
@@ -40,6 +41,8 @@ local groups: { [string]: Group } = {}
 local menuGui: ScreenGui? = nil
 local listeners: { () -> () } = {}
 local connected = false
+local menuRight, menuTop, menuRows, menuHidden = 0, 0, 1, false -- the menu bar as it lies now: pixels from the left and from the bottom
+local barAbove = 0 -- pixels the weapon bar takes above the menu (0: it is beside it)
 
 -- PlayerGui.MenuOpen: a pop-up is open, so the mouse is free to click it (CameraController).
 local function publishOpen()
@@ -108,8 +111,10 @@ local function layout()
 	local rows = math.max(1, math.ceil(#slots / perRow))
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if playerGui then
-		playerGui:SetAttribute("BottomClear", HudLayout.Margin + lift + rows * pitchY + 4)
+		playerGui:SetAttribute("BottomClear", HudLayout.Margin + lift + rows * pitchY + math.max(barAbove, 8) + 4)
 	end
+	menuRight = HudLayout.Margin + math.min(#slots, perRow) * pitchX
+	menuTop, menuRows = HudLayout.Margin + lift + rows * pitchY, rows
 	for _, group in groups do
 		local config = group.config
 		local position = table.find(slots, config.slot) or 1
@@ -131,6 +136,7 @@ local function layout()
 	for _, object in docked do
 		object.Visible = not hidden
 	end
+	menuHidden = hidden
 	if hidden then
 		closeAll()
 	end
@@ -158,6 +164,27 @@ end
 -- How much of the right edge the touch Melt and jump buttons use (0 with a mouse, or in portrait).
 function HudLayout.RightInset(): number
 	return if usingTouch() and not HudLayout.IsPortrait() then HudLayout.TouchReserve else 0
+end
+
+-- Where the weapon bar goes: the left and right end and its bottom, in pixels (the last one from the bottom of the screen), and
+-- whether it hides. Beside the menu buttons if there is room for `least` pixels there, or else above them, `height` high.
+function HudLayout.GetBarSpace(least: number, height: number): (number, number, number, boolean)
+	local camera = workspace.CurrentCamera
+	local right = (if camera then camera.ViewportSize.X else 0) - HudLayout.Margin - HudLayout.RightInset()
+	local left = menuRight + HudLayout.Margin
+	local beside = menuRows == 1 and right - left >= least
+	local above = if beside then 0 else height
+	if above ~= barAbove then
+		barAbove = above
+		local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		if playerGui then
+			playerGui:SetAttribute("BottomClear", menuTop + math.max(barAbove, 8) + 4)
+		end
+	end
+	if beside then
+		return left, right, HudLayout.Margin, menuHidden
+	end
+	return HudLayout.Margin, right, menuTop + 2, menuHidden
 end
 
 -- Calls fn now and every time the layout is recalculated (screen size or input type changed).

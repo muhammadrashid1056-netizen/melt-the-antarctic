@@ -1,5 +1,5 @@
 --!strict
--- UpgradeService: buying the 6 player upgrades with Meltwater.
+-- UpgradeService: buying the player upgrades with Meltwater.
 --
 -- Remotes:
 --   BuyUpgrade(upgradeId) -> ok, why   RemoteFunction. Buys the next level of an upgrade.
@@ -14,6 +14,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
+local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local UpgradeConfig = require(ReplicatedStorage.Shared.Config.UpgradeConfig)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
@@ -48,6 +49,10 @@ local function onBuyUpgrade(player: Player, upgradeId: unknown): (boolean, strin
 		return false, "Still loading"
 	end
 
+	local needs = UpgradeConfig.Get(upgradeId).Needs
+	if needs and (data.Tools.Levels[needs] or 0) < 1 then
+		return false, `You need the {ToolConfig.Get(needs).DisplayName} first`
+	end
 	local level = data.Upgrades[upgradeId] or 0
 	local cost = UpgradeConfig.GetCost(upgradeId, level)
 	if not cost then
@@ -74,6 +79,14 @@ end
 
 function UpgradeService.GetValue(player: Player, upgradeId: string): number
 	return UpgradeConfig.GetValue(upgradeId, UpgradeService.GetLevel(player, upgradeId))
+end
+
+-- After levels were changed elsewhere (DebugService).
+function UpgradeService.Publish(player: Player)
+	local data = DataService.GetData(player)
+	if data then
+		publish(player, data)
+	end
 end
 
 function UpgradeService.Start()

@@ -27,6 +27,7 @@ export type Tool = {
 	Spread: Spread?, -- and it bursts into sparks there
 	Shot: Shot?, -- fires a shot that flies on through the ice in an arc
 	Chain: Chain?, -- lightning that jumps on
+	Worn: boolean?, -- not held but worn with any weapon, and found, not bought (the Storm Ring, StormRingConfig)
 	Fall: Fall?, -- something big drops on the spot
 	Comet: Comet?, -- flies out and follows your aim until you let go (Util/ToolComet)
 	Swing: Swing?, -- swung like an axe: the hit lands a moment after you press
@@ -37,8 +38,8 @@ export type Tool = {
 
 export type Overheat = { Seconds: number, Cool: number, BestCool: number, Locked: number } -- seconds until full, to cool (in the strongest form), locked when full
 export type Spread = { Sparks: { number }, Away: number, Seconds: number, Late: number, Radius: number, Middle: number } -- how many by form (the first one is the rocket itself), studs from the middle, seconds the small rockets fly at least, and up to so much longer; the radius of each small one and the middle's share of the power
-export type Chain = { Jumps: { number }, Range: number, Apart: number, Step: number } -- how many by form, studs per jump, least studs between spots, seconds per jump
-export type Fall = { Height: number, Seconds: number, Sink: number, Widths: { number }, Size: number } -- studs, seconds until it touches, seconds it melts in, share of the radius each time, studs across
+export type Chain = { Jumps: { number }, Range: { number }, Apart: number, Step: number } -- how many by form, studs per jump by form, least studs between spots, seconds per jump
+export type Fall = { Height: number, Seconds: number, Sink: number, Deep: number, Widths: { number }, Size: number } -- studs, seconds until it touches, seconds it melts in, share of the radius each time, studs across Deep: studs it bores straight down, so that all the ice in its circle is hit
 export type Comet = {
 	Seconds: number, -- longest flight
 	Cooldown: number,
@@ -253,24 +254,25 @@ ToolConfig.Tools = {
 		PierceLength = 14,
 		PierceFactor = 0.75,
 	},
-	-- 8,400 / 1.5 s = 5,600 HP/s, shared by its spots.
+	-- The Storm Ring. The id is that of the weapon it replaced, so that saves stay valid. 1,800 / 1.5 s = 1,200 HP/s on top of what
+	-- you hold, shared by its spots. The price only sets what its levels cost.
 	StormCoil = {
 		Id = "StormCoil",
-		DisplayName = "Storm Coil",
+		DisplayName = "Storm Ring",
 		Tier = 8,
-		Damage = 8400,
+		Damage = 1800,
 		HitsPerSecond = 1 / 1.5,
 		Range = 40,
-		Price = 5500000,
+		Price = 2500000,
 		UnlockZone = 4,
-		Order = 8,
+		Order = 11, -- after the weapons
 		FlameColor = Color3.fromRGB(96, 168, 226),
 		BeamWidth = 1,
-		Feel = "Lightning that jumps on to three more spots.",
-		Forms = { "glowing coils and thicker lightning", "three prongs and four jumps", "a turning crown, five jumps and crawling arcs" },
+		Feel = "Worn with any weapon: lightning jumps on from what you hit.",
+		Forms = { "a second band, and lightning jumps further", "floating shards and four jumps", "a golden crown of spikes and five jumps" },
 		LevelShare = 0.22,
-		Cooldown = true,
-		Chain = { Jumps = { 3, 3, 4, 5 }, Range = 20, Apart = 9, Step = 0.08 },
+		Worn = true,
+		Chain = { Jumps = { 3, 3, 4, 5 }, Range = { 16, 20, 23, 27 }, Apart = 7, Step = 0.08 },
 	},
 	-- 8,500 HP/s.
 	LavaCannon = {
@@ -292,24 +294,24 @@ ToolConfig.Tools = {
 		SplashRadius = 10,
 		SplashFactor = 0.6,
 	},
-	-- 102,000 / 6 s = 17,000 HP/s.
+	-- 765,000 / 45 s = 17,000 HP/s. How it is aimed: SunfallConfig.
 	SunfallStaff = {
 		Id = "SunfallStaff",
 		DisplayName = "Sunfall Staff",
 		Tier = 10,
-		Damage = 102000,
-		HitsPerSecond = 1 / 6,
+		Damage = 765000,
+		HitsPerSecond = 1 / 45,
 		Range = 150,
 		Price = 600000000,
 		UnlockZone = 5,
 		Order = 10,
 		FlameColor = Color3.fromRGB(240, 160, 52),
 		BeamWidth = 1.2,
-		Feel = "Calls down a small sun. Use another weapon while it recharges.",
-		Forms = { "golden horns and a brighter sun", "a turning ring, and light before it lands", "a crown of sunbeams, and a small sunrise over the zone" },
+		Feel = "Stomp it, rise over the zone and choose where a star falls. Use another weapon while it recharges.",
+		Forms = { "a wider star strike, and a second ring", "a wider star strike, and crystals that circle the staff", "the widest star strike, a crown of rays and a small sunrise" },
 		LevelShare = 0.12,
 		Cooldown = true,
-		Fall = { Height = 60, Seconds = 1.5, Sink = 0.45, Widths = { 0.5, 0.78, 1 }, Size = 15 },
+		Fall = { Height = 145, Seconds = 4, Sink = 0.45, Deep = 44, Widths = { 0.5, 0.78, 1 }, Size = 17 },
 	},
 } :: { [string]: Tool }
 
@@ -336,7 +338,7 @@ end
 
 -- Does it fire something (ShotService)? The Star Heart is steered and goes its own way.
 function ToolConfig.IsShot(tool: Tool): boolean
-	return tool.Lob ~= nil or tool.Flow ~= nil or tool.Shot ~= nil or tool.Chain ~= nil or tool.Fall ~= nil
+	return tool.Lob ~= nil or tool.Flow ~= nil or tool.Shot ~= nil or tool.Fall ~= nil
 end
 
 -- Seconds from the shot to its hit on the spot aimed at.

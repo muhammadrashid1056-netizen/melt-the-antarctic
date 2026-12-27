@@ -76,6 +76,7 @@ local function build(source: Model, parent: Instance)
 		_wrist = point(hand, "RightWristRigAttachment"),
 		_lowerWrist = CFrame.new(0, ARM.Fore / 2 + 0.06, 0),
 		_dressAt = 0,
+		_wristAt = CFrame.identity,
 	}, HandRig)
 end
 
@@ -118,8 +119,14 @@ function HandRig.Update(self: HandRig, grip: CFrame, shoulder: Vector3, elbow: V
 	local corner = wrist + way * along + (if bend.Magnitude > 0.01 then bend.Unit else Vector3.zero) * out
 	local fore = limb(wrist, corner, hand.RightVector)
 	self._hand.CFrame = hand
+	self._wristAt = CFrame.fromMatrix(wrist, fore.RightVector, fore.UpVector)
 	self._lower.CFrame = fore * self._lowerWrist
 	self._upper.CFrame = limb(corner, wrist + way * far, fore.RightVector) * CFrame.new(0, self._upper.Size.Y / 2 - ELBOW, 0) * CFrame.Angles(math.pi, 0, 0)
+end
+
+-- Where the hand meets the arm, its Y towards the elbow, after Update.
+function HandRig.GetWrist(self: HandRig): CFrame
+	return self._wristAt
 end
 
 return HandRig

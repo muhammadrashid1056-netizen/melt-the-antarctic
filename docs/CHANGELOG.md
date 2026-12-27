@@ -6,6 +6,67 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.102 · 2026-12-28 · Milestone 8b: the arctic fox (on the owner's request)
+- **Added:** the Arctic Fox is an animal: the wolf's parts reshaped (slim body, short thin legs, pointed face with cheek fur, big ears, a tail a third fuller), kept in the place as `ReplicatedStorage.PetModels.ArcticFox`. Its ice sits on the tail. Looks by rarity: grey-blue summer coat; white with a few tail crystals; full crystal tail and ruff; a small ice crown and blue eyes; night teal with glowing eyes, ice on the back and cold mist; golden with dark legs.
+- **Added:** foxes pounce on the ice: crouch, leap, dive nose first (`PetLookConfig` `Pounce`). Each species now has its own way of sitting and carrying its tail.
+- **Added:** Debug button "Arctic fox: next look (lent)".
+
+## 0.8.101 · 2026-12-28 · Milestone 8b: pets work on their own (on the owner's request)
+- **Changed:** equipped pets no longer melt only what is next to you. Each goes to its own spot of ice within 70 studs, strikes every 1.1 seconds until it is gone, and takes the next, wherever you walk or look. Farther than 110 studs they come back; with no ice about they stay with you. HP per second is unchanged (`PetConfig.Work`, new `PetWork` on the server).
+- **Changed:** pets with a model run round what is in their way (`PetsWorldController`). The ball pets fly to their ice too.
+- **Changed:** the Debug button "Dire wolf: next look (lent)" now lends wolves that really melt. They are in no save.
+
+## 0.8.100 · 2026-12-28 · Milestone 8b: the first real pet, the dire wolf (on the owner's request)
+- **Added:** the Dire Wolf Pup is an animal instead of a ball: a free model by iiWxlfieCxteii with 27 joints and our own ice crystals (`ReplicatedStorage.PetModels.DireWolfPup`, kept in the place). Five looks by rarity (plain coat; a few crystals; a full mane of ice; ice horns and frosted legs; dark coat, glowing eyes, crystals on the hips and cold mist), and a golden one with amber crystals (`PetLookConfig`).
+- **Added:** `PetRigs` (client): walk, run, breathing, looking round, ear flicks, tail, panting after a run, sitting after 7 seconds of rest. All worked out from the pet's speed; no animation files.
+- **Changed:** pets with a model run on the ground beside their owner, turn, stop and start softly, and pick a free place where ice or a wall is in the way (`PetsWorldController`, `PetLookConfig.Walk`). The other species are still balls.
+- **Changed:** a wolf turns to the ice it melts, swipes with a paw and leaves three thin warm strokes, instead of the orange line.
+- **Added:** Debug button "Dire wolf: next look (lent)": every rarity, golden, all together, then none. Doesn't touch the save. Studio only.
+
+## 0.8.99 · 2026-12-28 · Milestone 8b: smoother stomp and rise, no-cooldown switch (on the owner's request)
+- **Removed:** the impact frame of the Sunfall Staff's stomp. The landing keeps its own.
+- **Changed:** the stomp shakes and kicks the view less and is over before the camera leaves; the staff sinks out of the picture first.
+- **Changed:** the camera's rise is one even movement of 1.45 seconds (was 0.92), without the sink, the twist and the wide lens. It swings back a little so that you see yourself, and your character fades in (`SunfallConfig.Sky.Even`, `PullBack`, `Stretch`).
+- **Added:** Debug button "Weapons: no cooldown (again: off)": weapons, throws and Thermite wait 0.3 seconds at most, and nothing overheats. Studio only (`Util/ToolWait`).
+
+## 0.8.98 · 2026-12-28 · Milestone 8b: Sunfall Staff, new star, soft movements, party stars (on the owner's request)
+- **Changed:** the falling star is a new model: a dark, sharp 20-pointed star with a gold and a pale one burning inside it that turn the other way, long thin rays and circling shards. More of it with each look. Free meshes by snow87534 (`WeaponModels.StarGreat`, `StarSmall`; see CREDITS).
+- **Changed:** everything starts and ends softly: the staff is raised, drops faster and faster, bounces a little and settles (`WeaponMoves` keys can `Fall`); the camera's rise (0.92 seconds) and way back (0.85); the drawn star, spikes, strands, words and circle.
+- **Added:** seen from above, the view tilts up to the star and follows it down (`SunfallConfig.Sky.Follow`).
+- **Added:** party stars: a star called down near one that still falls flies into it, and they land as one: 20 % wider for each star that joins (at most 40 %), and everyone in it does 25 % more damage (`SunfallConfig.Party`, `ShotService`, remote `StarsMerged`). While you aim near a friend's star, the hint tells you.
+- **Added:** Debug button "Sunfall: a second star joins yours", to see it alone.
+
+## 0.8.97 · 2026-12-28 · Milestone 8b: Sunfall Staff, second version (on the owner's request)
+- **Changed:** the stomp: light runs out of the ground into the raised staff, then an eight-pointed star is drawn on the ground round it, and spikes of ground shoot up in three rings (`SunfallEffects.Rouse`, `Stomp`).
+- **Changed:** the rise takes 0.7 seconds instead of 1.15: you sink a little, then shoot up, turning, with the lens wide open, while strands race up round you.
+- **Changed:** the star strikes wider at levels 4, 7 and 10: 44, 52, 61 and 72 studs (`Brush.Radii`). The other levels only add damage. The view from above opens so that the circle fits.
+- **Changed:** the star falls for 4 seconds instead of 1.5, is bigger, and comes from the side. Strokes run in over the land meanwhile, and a ring closes in the last moment.
+- **Added:** once you have struck, right-click (or X, B, Back) takes you back to your own eyes at once, turned up to the star, and you can move again.
+- **Changed:** strokes close to the camera stay thin (`SunfallConfig.Finest`).
+
+## 0.8.96 · 2026-12-28 · Milestone 8b: the Sunfall Staff (on the owner's request)
+- **Changed:** the **Sunfall Staff** is a big staff now, from an existing free model ("wand" by xherox20), with a star of our own between its claws. Looks: plain dark steel; from level 4 a second ring; from level 7 dark crystals that circle it; at level 10 ivory with a crown of rays.
+- **Added:** you stomp it on the ground, strands of light wind up into the sky, and the camera rises to a view of the zone from above. Move the circle (mouse, WASD, stick, or drag with a finger; it is as wide as the hole and shows through crags), then strike. Right-click, X, B or Back returns without spending anything. After 15 seconds the star falls by itself. Your character stands still meanwhile (`SunfallConfig`, `SunfallService`, `SunfallController`, `SunfallEffects`).
+- **Added:** the star falls with turning rings and streaming strands; on landing, strokes race out over the land, strands wind up, and white cracks run into the ice.
+- **Added:** impact frames: one for the stomp, two in a row on the same paper for the landing (`ImpactFrame.Show` takes a number of pictures).
+- **Changed:** wait 45 seconds instead of 6, with 7.5 times the power per strike (same power per second). It bores 44 studs straight down, so the ice low in its circle melts too.
+- **Changed:** `CameraController.SetCutscene` can keep the mouse locked, and hands over when another scene begins.
+- **Removed:** the old falling sun and the old staff's place in the game (model kept in `ServerStorage.OldWeaponModels`).
+
+## 0.8.95 · 2026-12-27 · Milestone 8b: Storm Ring lightning and upgrades (on the owner's request)
+- **Changed:** the ring's lightning (`StormBolts`, new): bolts leap in an arch and run ahead of themselves, with a pale blue core, darker blue strands winding round it and branches; thin arcs run out over the ice where they land, small bolts spring from the last spot, and a soft blue light goes along. Blue at every level; no more gold at level 10.
+- **Added:** two upgrades for who has the ring, under it in the shop: **Storm Reach** (10 levels, +2 studs per jump each, from 400K) and **Storm Chain** (5 levels, +1 jump each, from 1.5M). At most 10 jumps of up to 47 studs. The extra jumps do full damage. `UpgradeConfig` has `Needs`, `Unit` and `CostGrowth` for this.
+- **Changed:** the lightning prefers ice in front of the player (`StormRingConfig.Picks`), and finding spots costs little however far it looks (`MeltField.PickOpen`).
+- **Added:** Debug panel: "Storm Ring upgrades: max / none".
+
+## 0.8.94 · 2026-12-27 · Milestone 8b: Storm Ring and weapon bar (on the owner's request)
+- **Added:** the **Storm Ring** in place of the Storm Coil: worn round the wrist with any weapon. Every 1.5 seconds, lightning jumps on from what you hit to 3 to 5 more spots (`StormRingService`, `StormRingController`, `StormRingConfig`). Four looks: steel band, second band, floating shards, golden crown of spikes. Its model `WeaponModels.StormRing` is made of plain cut shapes.
+- **Added:** the ring is found, not bought: it floats at the edge of the crystal cavern once half the ice there is melted. Lightning shows the way.
+- **Added:** a **weapon bar** at the bottom of the screen (`WeaponBarController`, `WeaponBarConfig`): a picture of each weapon with its level, dark shapes for the ones you don't have, a slot that fills up while its weapon recharges, and a round slot for the ring. Tap a slot, press 1 to 9, or use the D-pad left and right. On narrow screens it scrolls, or goes above the menu buttons.
+- **Changed:** `ToolConfig.Worn` tools can't be equipped or bought; the shop shows where the ring is hidden, and levels it up once found.
+- **Changed:** the Debug button sits above the weapon bar. New in the panel: "Find the Storm Ring (lent)".
+- **Removed:** the Storm Coil as a weapon (model kept in `ServerStorage.OldWeaponModels`). Its level in a save counts for the ring.
+
 ## 0.8.93 · 2026-12-27 · Milestone 8b: weapon polish: own sounds, reloads, crosshairs, marks, vibration (on the owner's request)
 - **Fixed:** the stretched lines across the sky when a firework goes off: the line behind each rocket was tied to a point hundreds of studs away (`LobEffects.Throw`). The drill's ribbons started at the map's origin for the same reason.
 - **Changed:** the firework's rocket only cracks open softly, with drifting grains (`FireEffects.Crackle`). Its small rockets fly about 1.7 times as far, are larger, and each has its own colour, with its trail and sparks.

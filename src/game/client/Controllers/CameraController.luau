@@ -42,6 +42,8 @@ local shake = 0 -- studs, fades out
 local shakeFade = 1
 local kick, kickSpeed, kicked = 0, 0, 0 -- radians the view is thrown up by a shot; `kicked`: what the camera has now
 local cutscene = false -- another controller has the camera
+local giveWay: (() -> ())? = nil -- ends the scene that is on, if another one begins
+local lockMouse = false -- the scene is moved with the mouse
 local widen, widenNow = 0, 0 -- degrees added to the field of view
 local turn: { From: number, FromPitch: number, To: number, Pitch: number, Started: number, Seconds: number, Last: Vector3 }? = nil
 
@@ -87,8 +89,16 @@ local function refreshView()
 	end
 end
 
--- While on, tools rest and the crosshair is gone. The caller moves the camera.
-function CameraController.SetCutscene(on: boolean)
+-- While on, tools rest and the crosshair is gone. The caller moves the camera. `leave`: called when another scene takes over, which
+-- one without it can't be asked. `mouse`: the mouse moves something in it, so it stays locked.
+function CameraController.SetCutscene(on: boolean, leave: (() -> ())?, mouse: boolean?)
+	local before = giveWay
+	giveWay = nil
+	if on and cutscene and before then
+		before()
+	end
+	giveWay = if on then leave else nil
+	lockMouse = on and mouse == true
 	cutscene = on
 	local camera = workspace.CurrentCamera
 	camera.CameraType = if on then Enum.CameraType.Scriptable else Enum.CameraType.Custom
@@ -550,6 +560,13 @@ function CameraController.Start()
 	-- After the camera script, which locks the mouse in first person every frame.
 	local wasFree = false
 	RunService:BindToRenderStep("MeltFreeMouse", Enum.RenderPriority.Last.Value, function()
+		if cutscene and lockMouse then
+			if usingMouse() then
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+			end
+			wasFree = true
+			return
+		end
 		local free = firstPerson and CameraController.IsMouseFree()
 		if free then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
@@ -564,7 +581,7 @@ function CameraController.Start()
 		-- In third person with a mouse the cursor itself is the aim.
 		crosshair.Visible = not free and (firstPerson or not mouse)
 		hint.Visible = firstPerson and mouse and not free
-		UserInputService.MouseIconEnabled = not (firstPerson and mouse and not free)
+		UserInputService.MouseIconEnabled = not (mouse and (firstPerson and not free or cutscene and lockMouse))
 		pulse *= math.exp(-14 * dt)
 		crossShown += (crossSize - crossShown) * (1 - math.exp(-12 * dt))
 		local size = crossShown + pulse * 7

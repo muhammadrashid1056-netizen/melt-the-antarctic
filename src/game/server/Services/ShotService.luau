@@ -4,14 +4,15 @@
 --   Spread  and it bursts into stars, each of which melts a hole of its own around it
 --   Flow    a gush of lava that melts all along its arc, bursts on the spot and flows on (Lava Cannon)
 --   Shot    charged first; bores through the ice in an arc and can be made to grow on the way (Plasma Drill)
---   Chain   lightning that jumps on to more spots (Storm Coil)
---   Fall    something big that drops on the spot (Sunfall Staff)
+--   Fall    a star that drops on the spot (Sunfall Staff, by way of SunfallService); one that is called down near another
+--           flies into it, and both land as one bigger hit (SunfallConfig.Party)
 --   Comet   steered by the player's aim until they let go (Star Heart)
 -- Every strike comes IceService.GetLead before the thing itself is there, so that the ice breaks the moment it is touched.
 --
 -- Shots may go anywhere: with Air there is nothing at the point, and they fly on until they touch something.
 --
 -- To clients: ShotFired(player, toolId, eye, point, spots, air) for each shot; ShotGrew(player) when a drill swells up; CometMoved(player, place, velocity) many times a second, to the others; CometState(player, state, place)
+-- StarsMerged(first, joiner, from, count, radius): the joiner's star flies into the first one's. CometState
 -- with "Start", "Burst" or "No" (refused, only to its owner). From clients: GrowShot(), CometCharge(on) (orb and drill), Comet(true, target,
 -- charged), CometSteer(target), Comet(false, place) to let it burst. Player attribute CometReadyAt: server time of the next one.
 
@@ -19,7 +20,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
+local SunfallConfig = require(ReplicatedStorage.Shared.Config.SunfallConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ToolWait = require(ReplicatedStorage.Shared.Util.ToolWait)
 local ShotPath = require(ReplicatedStorage.Shared.Util.ShotPath)
 local ToolComet = require(ReplicatedStorage.Shared.Util.ToolComet)
 local DataService = require(script.Parent.DataService)
@@ -44,11 +47,15 @@ local grew: RemoteEvent
 local CHARGE_LEEWAY = 0.45 -- seconds, for network lag
 local cometMoved: UnreliableRemoteEvent
 local cometState: RemoteEvent
+local merged: RemoteEvent
 
 type Shot = IceService.Shot
 type Bolt = { Grown: boolean }
 type Comet = { Target: Vector3, BurstAt: Vector3?, Done: boolean, Charged: boolean }
 
+type Star = { Shots: { Shot }, Point: Vector3, Reach: number, Radius: number, LandsAt: number } -- os.clock; the first shot is whose star it is
+local stars: { Star } = {} -- still falling
+local partners: { [Player]: boolean } = {} -- only for tests
 local bolts: { [Player]: { Bolt } } = {} -- the oldest first
 local comets: { [Player]: Comet } = {}
 local cometReadyAt: { [Player]: number } = {}
@@ -99,36 +106,6 @@ local function getSparks(shot: Shot, spread: ToolConfig.Spread): { Vector3 }
 			hit = workspace:Raycast(aim, into * 30 - Vector3.new(0, 22, 0), rayParams)
 		end
 		spots[index + 1] = if hit then hit.Position else shot.Point + random:NextUnitVector() * spread.Away * random:NextNumber(0.8, 1.35)
-	end
-	return spots
-end
-
--- Where lightning jumps on to: open ice near the last spot, not too close to one it has hit.
-local function getJumps(shot: Shot, chain: ToolConfig.Chain): { Vector3 }
-	local spots = { shot.Point }
-	local field = shot.Field
-	if not field then
-		return spots
-	end
-	for _ = 1, chain.Jumps[shot.Form] do
-		local last = spots[#spots]
-		local free = {}
-		for _, place in field:FindNearest(last, chain.Range, math.huge) do
-			local clear = true
-			for _, spot in spots do
-				if (spot - place).Magnitude < chain.Apart then
-					clear = false
-					break
-				end
-			end
-			if clear then
-				table.insert(free, place)
-			end
-		end
-		if #free == 0 then
-			break
-		end
-		table.insert(spots, free[random:NextInteger(1, #free)])
 	end
 	return spots
 end
@@ -218,6 +195,65 @@ local function pour(shot: Shot, flow: ToolConfig.Flow)
 	end)
 end
 
+-- A star near one that still falls joins it.
+local function join(star: Star, shot: Shot)
+	local party = SunfallConfig.Party
+	table.insert(star.Shots, shot)
+	local widest = 0
+	for _, other in star.Shots do
+		widest = math.max(widest, other.Radius)
+	end
+	star.Radius = widest * math.min(1 + party.Radius * (#star.Shots - 1), party.RadiusMost)
+	merged:FireAllClients(star.Shots[1].Player, shot.Player, shot.Point, #star.Shots, star.Radius)
+end
+
+local function dropStar(shot: Shot, fall: ToolConfig.Fall)
+	local party = SunfallConfig.Party
+	local now = os.clock()
+	for _, star in stars do
+		if star.Shots[1].Player ~= shot.Player and star.LandsAt - now >= party.Least and SunfallConfig.IsNear(star.Point, star.Reach, shot.Point) then
+			join(star, shot)
+			return
+		end
+	end
+	local star: Star = { Shots = { shot }, Point = shot.Point, Reach = shot.Radius, Radius = shot.Radius, LandsAt = now + fall.Seconds }
+	table.insert(stars, star)
+	local lead = IceService.GetLead(shot.Player, shot.Point)
+	-- It melts its way in: a small hole first, then wider. Everyone whose star is in it strikes, one just after the other.
+	for index, share in fall.Widths do
+		task.delay(math.max(fall.Seconds + (index - 1) * fall.Sink / #fall.Widths - lead, 0), function()
+			if index == 1 then
+				local at = table.find(stars, star)
+				if at then
+					table.remove(stars, at)
+				end
+			end
+			local foot = star.Point - Vector3.new(0, fall.Deep * index / #fall.Widths, 0)
+			local power = if #star.Shots > 1 then party.Power else 1
+			for _, mine in star.Shots do
+				if mine.Player.Parent then
+					IceService.StrikePath(mine.Player, star.Point, foot, star.Radius * share, mine.Damage * power / #fall.Widths, index == 1)
+					IceService.StrikeEventBlocks(mine.Player, star.Point, foot, star.Radius * share, mine.Damage * power, mine.Struck)
+				end
+			end
+		end)
+	end
+	if partners[shot.Player] then
+		task.delay(1.2, function()
+			local second = table.clone(shot)
+			second.Struck = {}
+			second.Point += Vector3.new(shot.Radius * 0.6, 0, shot.Radius * 0.3)
+			join(star, second)
+		end)
+	end
+end
+
+-- For tests in Studio, alone: a second star follows each of yours and joins it. Returns whether that is on now.
+function ShotService.TogglePartner(player: Player): boolean
+	partners[player] = if partners[player] then nil else true
+	return partners[player] == true
+end
+
 local function onShot(shot: Shot)
 	local tool = shot.Tool
 	if tool.Shot then
@@ -230,11 +266,9 @@ local function onShot(shot: Shot)
 	end
 	local spots: { Vector3 }? = nil
 	local flight = if tool.Lob then ToolConfig.GetFlightSeconds(tool.Lob, shot.Eye, shot.Point) else 0
-	local spread, chain, fall = tool.Spread, tool.Chain, tool.Fall
+	local spread, fall = tool.Spread, tool.Fall
 	if spread then
 		spots = getSparks(shot, spread)
-	elseif chain then
-		spots = getJumps(shot, chain)
 	end
 	fired:FireAllClients(shot.Player, tool.Id, shot.Eye, shot.Point, spots, shot.Air)
 	if spread and spots then
@@ -244,22 +278,8 @@ local function onShot(shot: Shot)
 				hitRound(shot, spot, shot.Radius * (if middle then 1 else spread.Radius), shot.Damage * (if middle then spread.Middle else (1 - spread.Middle) / (#spots - 1)), true)
 			end)
 		end
-	elseif chain and spots then
-		-- The shooter's client waits for this message to draw the jumps, so there is no lead for them.
-		for index, spot in spots do
-			task.delay((index - 1) * chain.Step, function()
-				if shot.Player.Parent then
-					hitRound(shot, spot, shot.Radius, shot.Damage / #spots, index == 1)
-				end
-			end)
-		end
 	elseif fall then
-		-- It melts its way in: a small hole first, then wider.
-		for index, share in fall.Widths do
-			after(shot, fall.Seconds + (index - 1) * fall.Sink / #fall.Widths, shot.Point, function()
-				hitRound(shot, shot.Point, shot.Radius * share, shot.Damage / #fall.Widths, index == 1)
-			end)
-		end
+		dropStar(shot, fall)
 	elseif tool.Flow then
 		pour(shot, tool.Flow)
 	elseif tool.Shot then
@@ -320,8 +340,9 @@ local function guide(player: Player, comet: Comet, toolId: string, config: ToolC
 	if not player.Parent then
 		return
 	end
-	cometReadyAt[player] = os.clock() + config.Cooldown
-	player:SetAttribute("CometReadyAt", workspace:GetServerTimeNow() + config.Cooldown)
+	local wait_ = ToolWait.Get(player, config.Cooldown)
+	cometReadyAt[player] = os.clock() + wait_
+	player:SetAttribute("CometReadyAt", workspace:GetServerTimeNow() + wait_)
 	local place = state.Place
 	local asked = comet.BurstAt
 	if asked and (asked - place).Magnitude <= PLACE_LEEWAY then
@@ -404,6 +425,7 @@ function ShotService.Start()
 	grew = Remotes.Event("ShotGrew")
 	cometMoved = Remotes.Unreliable("CometMoved")
 	cometState = Remotes.Event("CometState")
+	merged = Remotes.Event("StarsMerged")
 	IceService.OnShot(onShot)
 	Remotes.Event("GrowShot").OnServerEvent:Connect(function(player)
 		-- The newest one, as on the client.
@@ -429,7 +451,7 @@ function ShotService.Start()
 		if comet then
 			comet.Done = true
 		end
-		bolts[player], comets[player], cometReadyAt[player], chargingFrom[player] = nil, nil, nil, nil
+		bolts[player], comets[player], cometReadyAt[player], chargingFrom[player], partners[player] = nil, nil, nil, nil, nil
 	end)
 end
 

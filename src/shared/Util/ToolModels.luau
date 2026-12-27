@@ -187,6 +187,11 @@ function ToolModels.BuildBack(toolId: string, form: number): Model?
 	return cloneReal(toolId, form, toolId .. "Back")
 end
 
+-- The Storm Ring, round the Y axis of its pivot, or nil.
+function ToolModels.BuildRing(form: number): Model?
+	return cloneReal("StormCoil", form, "StormRing")
+end
+
 -- `form`: 1 to 4, how strong it looks (ToolConfig.GetForm).
 function ToolModels.Build(toolId: string, form: number?): Model
 	local real = cloneReal(toolId, form or 1)

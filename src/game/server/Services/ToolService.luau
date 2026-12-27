@@ -8,6 +8,7 @@
 -- Player attributes (replicated, read by the client tool and the shop):
 --   EquippedTool: string
 --   ToolLevel_<Id>: number       level of each tool (0 = not owned)
+-- The Storm Ring is a tool that is worn (ToolConfig.Worn): it has levels like the others, but is never equipped or bought.
 --
 -- The model in the hand is built by Shared.Util.ToolModels, in the form that goes with the tool's level.
 
@@ -15,7 +16,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
+local StormRingConfig = require(ReplicatedStorage.Shared.Config.StormRingConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
+local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local ToolModels = require(ReplicatedStorage.Shared.Util.ToolModels)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
@@ -26,6 +29,8 @@ type PlayerData = DataConfig.PlayerData
 local ToolService = {}
 
 local MODEL_NAME = "EquippedTool"
+local RING_NAME = "StormRing"
+local RING_HAND = 0.515 -- studs: the width of the hand its model fits
 local LEVEL_UP_COOLDOWN = 0.15 -- seconds between level-ups per player, against remote spam
 local lastSwitchAt: { [Player]: number } = {}
 local lastLevelUpAt: { [Player]: number } = {}
@@ -85,6 +90,30 @@ local function attachModel(player: Player, toolId: string, level: number)
 	model.Parent = character
 end
 
+-- The ring round the wrist, for the others to see. Your own one in first person: StormRingController.
+local function attachRing(player: Player, data: PlayerData)
+	local character = player.Character
+	local old = character and character:FindFirstChild(RING_NAME)
+	if old then
+		old:Destroy()
+	end
+	local level = data.Tools.Levels[StormRingConfig.Id]
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
+	if not character or not level or not hand or not hand:IsA("BasePart") then
+		return
+	end
+	local ring = ToolModels.BuildRing(ToolConfig.GetForm(level))
+	if not ring then
+		return
+	end
+	ring.Name = RING_NAME
+	ring:ScaleTo(hand.Size.X / RING_HAND)
+	local wrist = hand:FindFirstChild("RightWristRigAttachment")
+	ring:PivotTo(hand.CFrame * (if wrist and wrist:IsA("Attachment") then wrist.CFrame else CFrame.new(0, -hand.Size.Y * 0.3, 0)) * CFrame.Angles(StormRingConfig.Tilt, 0, 0))
+	weldTo(ring, hand)
+	ring.Parent = character
+end
+
 -- ToolLevel_<Id> = level (0 = not owned) for every tool, for the shop.
 local function publishLevels(player: Player, data: PlayerData)
 	for toolId in ToolConfig.Tools do
@@ -96,10 +125,11 @@ local function publish(player: Player, data: PlayerData)
 	player:SetAttribute("EquippedTool", data.Tools.Equipped)
 	publishLevels(player, data)
 	attachModel(player, data.Tools.Equipped, data.Tools.Levels[data.Tools.Equipped] or 1)
+	attachRing(player, data)
 end
 
 local function equip(player: Player, data: PlayerData, toolId: string): boolean
-	if not ToolConfig.Tools[toolId] or not data.Tools.Levels[toolId] then
+	if not ToolConfig.Tools[toolId] or ToolConfig.Tools[toolId].Worn or not data.Tools.Levels[toolId] then
 		return false
 	end
 	data.Tools.Equipped = toolId
@@ -139,6 +169,9 @@ local function onBuyTool(player: Player, toolId: unknown): (boolean, string?)
 	end
 	if data.Tools.Levels[toolId] then
 		return false, "Already owned"
+	end
+	if tool.Worn then
+		return false, `The {tool.DisplayName} is hidden in the {ZoneConfig.Get(StormRingConfig.Zone).Name}`
 	end
 	if getHighestZone(data) < tool.UnlockZone then
 		return false, `Reach Zone {tool.UnlockZone} first`
@@ -181,8 +214,13 @@ local function onLevelUpTool(player: Player, toolId: unknown): (boolean, string?
 	lastLevelUpAt[player] = now
 	data.Tools.Levels[toolId] = level + 1
 	publishLevels(player, data)
-	if data.Tools.Equipped == toolId and ToolConfig.GetForm(level + 1) ~= ToolConfig.GetForm(level) then
-		attachModel(player, toolId, level + 1) -- it looks stronger now
+	if ToolConfig.GetForm(level + 1) ~= ToolConfig.GetForm(level) then
+		-- It looks stronger now.
+		if data.Tools.Equipped == toolId then
+			attachModel(player, toolId, level + 1)
+		elseif toolId == StormRingConfig.Id then
+			attachRing(player, data)
+		end
 	end
 	task.spawn(DataService.SaveNow, player) -- purchases are saved straight away
 	return true, nil
@@ -199,6 +237,17 @@ function ToolService.Reset(player: Player)
 	data.Tools.Levels = { [ToolConfig.StartingTool] = 1 }
 	data.Tools.Equipped = ToolConfig.StartingTool
 	publish(player, data)
+end
+
+-- Gives the player something they found.
+function ToolService.Grant(player: Player, toolId: string)
+	local data = DataService.GetData(player)
+	if not data or data.Tools.Levels[toolId] then
+		return
+	end
+	data.Tools.Levels[toolId] = 1
+	publish(player, data)
+	task.spawn(DataService.SaveNow, player)
 end
 
 -- Shows a change made to the player's tools (DebugService).
@@ -222,7 +271,8 @@ function ToolService.Start()
 
 	DataService.OnPlayerReady(function(player, data)
 		-- A save from an older version could point at a tool that no longer exists.
-		if not ToolConfig.Tools[data.Tools.Equipped] or not data.Tools.Levels[data.Tools.Equipped] then
+		local equipped = ToolConfig.Tools[data.Tools.Equipped]
+		if not equipped or equipped.Worn or not data.Tools.Levels[data.Tools.Equipped] then
 			data.Tools.Equipped = ToolConfig.StartingTool
 			data.Tools.Levels[ToolConfig.StartingTool] = data.Tools.Levels[ToolConfig.StartingTool] or 1
 		end
@@ -232,6 +282,7 @@ function ToolService.Start()
 			if current then
 				-- Wait a frame so the character's parts are in place.
 				task.defer(attachModel, player, current.Tools.Equipped, current.Tools.Levels[current.Tools.Equipped] or 1)
+				task.defer(attachRing, player, current)
 			end
 		end)
 	end)

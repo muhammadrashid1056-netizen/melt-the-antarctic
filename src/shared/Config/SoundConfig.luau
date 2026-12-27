@@ -117,7 +117,12 @@ SoundConfig.Sfx = {
 	CoolHiss = { Clips = { { Id = 9119625292 }, { Id = 9119623306 } }, Volume = 0.12, PitchMin = 1.4, PitchMax = 1.6, MinInterval = 1, Range = 30 },
 	Zap = { Clips = { { Id = 9116275998 } }, Volume = 0.6, PitchMin = 0.9, PitchMax = 1.05, MinInterval = 0.1, Range = 130 },
 	ZapJump = { Clips = { { Id = 9116275998, To = 0.7 } }, Volume = 0.3, PitchMin = 1.15, PitchMax = 1.4, MinInterval = 0.04, Range = 110, Voices = 4 },
-	SunCall = { Clips = { { Id = 9114446277, From = 0.15 } }, Volume = 0.6, PitchMin = 0.5, PitchMax = 0.55, MinInterval = 0.3, Range = 160 },
+	RingZap = { Clips = { { Id = 9116275998 } }, Volume = 0.34, PitchMin = 1, PitchMax = 1.2, MinInterval = 0.1, Range = 120 },
+	StaffStomp = { Clips = BIG_CRASHES, Volume = 0.75, PitchMin = 0.8, PitchMax = 0.88, MinInterval = 0.2, Range = 120 }, -- the staff strikes the ground
+	StaffRise = { Clips = { { Id = 9114446277, From = 0.15, To = 0.7 } }, Volume = 0.6, PitchMin = 0.72, PitchMax = 0.8, MinInterval = 0.3, Range = 80 }, -- up you go
+	StarLand = { Clips = { { Id = 9113220683 } }, Volume = 1.3, PitchMin = 0.72, PitchMax = 0.8, MinInterval = 0.3, Range = 420 },
+	StarsMeet = { Clips = { { Id = 9114446277, From = 0.15 } }, Volume = 0.9, PitchMin = 0.8, PitchMax = 0.86, MinInterval = 0.2, Range = 420 }, -- two stars become one
+	SunCall = { Clips = { { Id = 9114446277, From = 0.15 } }, Volume = 0.7, PitchMin = 0.5, PitchMax = 0.55, MinInterval = 0.3, Range = 420 },
 
 	-- Rewards and messages
 	Pickup = { Clips = { { Id = 9126073001 } }, Volume = 0.8, PitchMin = 0.95, PitchMax = 1.3, MinInterval = 0.09, Voices = 4 }, -- shards reach your backpack

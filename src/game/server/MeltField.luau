@@ -1014,6 +1014,51 @@ end
 
 -- Looking around ----------------------------------------------------------------
 
+local function isCellOpen(self: MeltField, x: number, y: number, z: number): boolean
+	local config = self.Config
+	if x < 0 or z < 0 or x >= config.CellsX or y >= config.CellsY or z >= config.CellsZ then
+		return true
+	end
+	return y >= 0 and buffer.readf32(self._left, cellAt(config, x, y, z) * 4) <= 0
+end
+
+-- A random spot of ice you can see within `range` studs of a position, at least `apart` from each of `taken`. Tries at random
+-- (from a random cell along an axis to where ice and air meet), so it costs little however far it looks.
+function MeltField.PickOpen(self: MeltField, position: Vector3, range: number, apart: number, taken: { Vector3 }, random: Random): Vector3?
+	local steps = math.ceil(range / CELL)
+	for _ = 1, 40 do
+		local at = (position + random:NextUnitVector() * range * random:NextNumber() ^ 0.4 - self.Low) / CELL
+		local x, y, z = math.floor(at.X), math.floor(at.Y), math.floor(at.Z)
+		local sign = if random:NextNumber() < 0.5 then -1 else 1
+		local axis = random:NextInteger(1, 3)
+		local dx, dy, dz = if axis == 1 then sign else 0, if axis == 2 then sign else 0, if axis == 3 then sign else 0
+		local open = isCellOpen(self, x, y, z)
+		for _ = 1, steps do
+			local nx, ny, nz = x + dx, y + dy, z + dz
+			local nextOpen = isCellOpen(self, nx, ny, nz)
+			if nextOpen ~= open then
+				if open then
+					x, y, z = nx, ny, nz
+				end
+				-- Ice seen only from below doesn't count, as in FindNearest.
+				if y >= 0 and not (axis == 2 and (if open then dy else -dy) > 0) then
+					local place = self.Low + Vector3.new(x + 0.5, y + 0.5, z + 0.5) * CELL
+					local free = (place - position).Magnitude <= range
+					for _, spot in taken do
+						free = free and (spot - place).Magnitude >= apart
+					end
+					if free then
+						return place
+					end
+				end
+				break
+			end
+			x, y, z = nx, ny, nz
+		end
+	end
+	return nil
+end
+
 -- Up to `limit` spots of ice you can see (not buried) within `range` studs of a position, nearest first.
 function MeltField.FindNearest(self: MeltField, position: Vector3, range: number, limit: number): { Vector3 }
 	local config = self.Config
@@ -1023,10 +1068,7 @@ function MeltField.FindNearest(self: MeltField, position: Vector3, range: number
 	local y0, y1 = cellRange(at.Y - reach, at.Y + reach, config.CellsY)
 	local z0, z1 = cellRange(at.Z - reach, at.Z + reach, config.CellsZ)
 	local function isOpen(x: number, y: number, z: number): boolean
-		if x < 0 or z < 0 or x >= config.CellsX or y >= config.CellsY or z >= config.CellsZ then
-			return true
-		end
-		return y >= 0 and buffer.readf32(self._left, cellAt(config, x, y, z) * 4) <= 0
+		return isCellOpen(self, x, y, z)
 	end
 	local found: { Vector3 } = {}
 	for z = z0, z1 do

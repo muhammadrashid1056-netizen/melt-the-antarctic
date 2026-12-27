@@ -15,7 +15,6 @@ local ToolModels = require(ReplicatedStorage.Shared.Util.ToolModels)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local WeaponMoves = require(ReplicatedStorage.Shared.Config.WeaponMoves)
 local BoltEffects = require(script.Parent.BoltEffects)
-local CrystalEffects = require(script.Parent.CrystalEffects)
 local FireEffects = require(script.Parent.FireEffects)
 local HandRig = require(script.Parent.HandRig)
 local CameraController = require(script.Parent.CameraController)
@@ -24,6 +23,7 @@ local OrbHand = require(script.Parent.OrbHand)
 local HapticController = require(script.Parent.HapticController)
 local SoundController = require(script.Parent.SoundController)
 local StarOrb = require(script.Parent.StarOrb)
+local StormRingController = require(script.Parent.StormRingController)
 
 local ViewmodelController = {}
 
@@ -85,6 +85,7 @@ local orbPlace, orbFlow = Vector3.zero, Vector3.zero
 local leftHand: HandRig.HandRig? = nil -- the orb's, or under a heavy weapon (ViewConfig.OffHand)
 local firedAt = -10 -- os.clock
 local spinParts: { BasePart } = {} -- the drill's bit
+local circling: { { Part: BasePart, Speed: number, Wheel: boolean } } = {} -- turn round the staff's star: round its shaft, or like a wheel
 local charge = 0 -- 0 to 1: the drill is being charged
 local heat, needleAt = 0, 0 -- 0 to 1: how hot the weapon is, and where the needle of its gauge is
 local dial: BasePart?, needle: BasePart? = nil, nil
@@ -182,7 +183,7 @@ local function stepClip(now: number)
 	for _, key in current.Keys do
 		if seconds < key.At then
 			local way = (seconds - beforeAt) / (key.At - beforeAt)
-			way = if key.Snap then 1 - (1 - way) ^ 3 else way * way * (3 - 2 * way)
+			way = if key.Snap then 1 - (1 - way) ^ 3 elseif key.Fall then way ^ 2.4 else way * way * (3 - 2 * way)
 			local new = {}
 			for name, rest in REST :: any do
 				new[name] = (before[name] or rest):Lerp((key :: any)[name] or rest, way)
@@ -223,6 +224,7 @@ local function build(toolId: string, form: number)
 	table.clear(warmParts)
 	table.clear(loadParts)
 	table.clear(spinParts)
+	table.clear(circling)
 	table.clear(carryParts)
 	table.clear(metals)
 	reloadAt, carrying, drainedUntil = nil, false, 0
@@ -250,6 +252,10 @@ local function build(toolId: string, form: number)
 			end
 			if part:GetAttribute("Spin") then
 				table.insert(spinParts, part)
+			end
+			local orbit, wheel = part:GetAttribute("Orbit"), part:GetAttribute("Wheel")
+			if type(orbit) == "number" or type(wheel) == "number" then
+				table.insert(circling, { Part = part, Speed = (wheel or orbit) :: number, Wheel = wheel ~= nil })
 			end
 			if part.Name == "Load" then
 				table.insert(loadParts, part)
@@ -317,6 +323,7 @@ local function approach(value: number, goal: number, speed: number, dt: number):
 end
 
 function ViewmodelController.Hide()
+	StormRingController.Wear(nil, 0)
 	if model then
 		model.Parent = nil
 	end
@@ -459,22 +466,16 @@ function ViewmodelController.GetTip(): Vector3?
 	return if tip and model and model.Parent then tip.WorldPosition else nil
 end
 
--- Lava that drips from the cannon, small arcs that crawl over the coil.
+-- Lava that drips from the cannon.
 local function stepIdle(now: number, form: number)
 	local place = tip
 	if now < nextIdle or not place or player:GetAttribute("LowPerformance") == true then
 		return
 	end
-	local look = WeaponLookConfig.Get(shownTool, form, Color3.new(1, 1, 1))
 	if shownTool == "LavaCannon" and form >= 2 then
 		local wait = ViewConfig.Lava.Drip
 		nextIdle = now + random:NextNumber(wait[1], wait[2])
 		LavaEffects.Gob(place.WorldPosition - Vector3.new(0, 0.25, 0), Vector3.zero, 0.16)
-	elseif shownTool == "StormCoil" and form >= 4 then
-		nextIdle = now + random:NextNumber(0.7, 1.6)
-		local frame = place.WorldCFrame
-		local from = frame.Position + frame:VectorToWorldSpace(random:NextUnitVector()) * 0.3
-		BoltEffects.Strike(from, from + (grip.Position - frame.Position) * 0.4 + random:NextUnitVector() * 0.2, 0.025, look.Color, look.Core, 0.22)
 	else
 		nextIdle = now + 1
 	end
@@ -873,12 +874,22 @@ function ViewmodelController.Update(dt: number, toolId: string, using: boolean, 
 		for _, part in spinParts do
 			part.CFrame *= CFrame.Angles(0, 0, -dt * (part:GetAttribute("Spin") :: number) * (1.5 + 26 * charge ^ 1.5 + 14 * math.exp(-(now - firedAt) * 1.2)))
 		end
+		if #circling > 0 and tip then
+			local head = tip.WorldCFrame
+			local front = CFrame.new(head.Position) * current:GetPivot().Rotation
+			local by = dt * (1 + 14 * math.exp(-(now - firedAt) * 1.2))
+			for _, piece in circling do
+				local frame = if piece.Wheel then front else head
+				piece.Part.CFrame = frame * (if piece.Wheel then CFrame.Angles(0, 0, piece.Speed * by) else CFrame.Angles(0, piece.Speed * by, 0)) * frame:ToObjectSpace(piece.Part.CFrame)
+			end
+		end
 		stepOffHand(camera.CFrame)
 		stepCarry(now)
 	end
 	if hand then
 		local shoulders = ViewConfig.Shoulders[shownTool]
 		hand:Update(grip * (ViewConfig.HandHold[shownTool] or CFrame.identity), camera.CFrame * ((if shoulders then shoulders.Right else ViewConfig.Shoulder) + pushed * 0.4 + clipPose.Move * 0.45), camera.CFrame:VectorToWorldSpace(ViewConfig.Elbow + clipPose.Elbow))
+		StormRingController.Wear(hand:GetWrist(), dt)
 	end
 
 	-- Plasma streams to the bit while it is charged, and small lightning jumps over it.

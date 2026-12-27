@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DataConfig = require(ReplicatedStorage.Shared.Config.DataConfig)
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
+local ToolWait = require(ReplicatedStorage.Shared.Util.ToolWait)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
@@ -163,7 +164,7 @@ local function onThrow(player: Player, target: unknown): (boolean, string?)
 		return false, "Throw it at the ice"
 	end
 
-	readyAt[player] = now + GrenadeConfig.Cooldown
+	readyAt[player] = now + ToolWait.Get(player, GrenadeConfig.Cooldown)
 	publish(player, data)
 	blastEvent:FireAllClients(position, player)
 	task.delay(GrenadeConfig.FlightSeconds, land, player, zoneId, position)

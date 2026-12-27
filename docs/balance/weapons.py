@@ -12,8 +12,9 @@ NOW = {"Lighter": (0, 0, 1.6, None), "Blowtorch": (0, 130, 7.6, None), "Solar Le
        "Flamethrower": (2, 150000, 525, None), "Plasma Drill": (3, 1200000, 3640, None), "Lava Cannon": (4, 250e6, 16320, .0021)}
 # A shot can't take more than the ice in its hole, so a weapon with a cooldown needs a hole big enough for the wait. The shares
 # come from: sphere volume / 64 studs a cell x 0.7 filled x HP a cell / cooldown (the mountain: measured, 0.21% at radius 26).
+# Storm Coil: since 0.8.94 the Storm Ring, on top of any weapon: 1800 damage every 1.5 s (ToolConfig); the numbers below are the old weapon.
 # Star Heart: a tunnel of radius 8 for 4 s and a burst of radius 12, every 6 s; Firework 5 x radius 12 every 2.5 s; Storm Coil 4 x radius 7 every 1.5 s;
-# Lava Cannon radius 22 to 28 every 1 s (middle of it); Sunfall radius 44 every 6 s with the Lava Cannon used in between.
+# Lava Cannon radius 22 to 28 every 1 s (middle of it); Sunfall radius 44 to 72 every 45 s with the Lava Cannon used in between.
 NEW = {"Lighter": (0, 0, 1.6, None), "Blowtorch": (0, 130, 7.0, None), "Ember Axe": (0, 900, 13, None),
        "Star Heart": (1, 8000, 55, .0047), "Flamethrower": (2, 150000, 450, None), "Firework Launcher": (2, 650000, 800, .0036),
        "Plasma Drill": (3, 1200000, 3300, None), "Storm Coil": (3, 5.5e6, 5600, .0058),

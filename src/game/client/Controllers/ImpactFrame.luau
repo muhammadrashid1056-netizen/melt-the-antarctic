@@ -3,7 +3,7 @@
 -- there is only black ink and white paper. Fine lines run at the thing; the thing itself, your arms with the weapon and the
 -- lightning round it are black shapes with a white edge, and streaks cut through them. Our own drawings, put together in several
 -- ways (ViewConfig.Impact.Kinds), turned and mirrored another way every time; never the same kind twice in a row. A single
--- picture, nothing blinks. A helper module. Nothing with reduced motion; Low Performance: lines and the thing only.
+-- picture, or two that follow each other on the same paper, so nothing blinks. A helper module. Nothing with reduced motion; Low Performance: lines and the thing only.
 
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
@@ -127,29 +127,17 @@ local function isBright(part: BasePart): boolean
 	return part.Material == Enum.Material.Neon or color.R * 0.3 + color.G * 0.59 + color.B * 0.11 > BRIGHT
 end
 
--- `thing`: what it is about, which is becoming `size` studs across, `larger` times as big as it is. Call it when the lightning
--- round it is there already (BoltEffects): that is drawn too.
-function ImpactFrame.Show(thing: Model, size: number, larger: number)
-	if showing or GuiService.ReducedMotionEnabled then
-		return
-	end
+-- Fills the page: `thing` as this kind of picture. False if it isn't in view.
+local function draw(thing: Model, size: number, larger: number, kind: typeof(IMPACT.Kinds[1])): boolean
 	local camera = workspace.CurrentCamera
 	local place = thing:GetPivot().Position
 	local at, seen = camera:WorldToViewportPoint(place)
 	if not seen then
-		return
+		return false
 	end
-	showing = true
-	local index = random:NextInteger(1, #IMPACT.Kinds - 1)
-	if index >= last then
-		index += 1
-	end
-	last = index
-	local kind = IMPACT.Kinds[index]
 	local dark = kind.Dark == true
 	local ink = if dark then WHITE else BLACK
 	local low = Players.LocalPlayer:GetAttribute("LowPerformance") == true
-
 	local view = camera.ViewportSize
 	local wide = size * view.Y / (2 * math.tan(math.rad(camera.FieldOfView / 2)) * math.max(at.Z, 1)) -- pixels
 	-- Right in front of you it would hide the ink.
@@ -214,21 +202,57 @@ function ImpactFrame.Show(thing: Model, size: number, larger: number)
 			end
 		end
 	end
+	return true
+end
+
+-- `thing`: what it is about, which is becoming `size` studs across, `larger` times as big as it is. Call it when the lightning
+-- round it is there already (BoltEffects): that is drawn too. `pictures`: how many follow each other, 1 if left out.
+function ImpactFrame.Show(thing: Model, size: number, larger: number, pictures: number?)
+	if showing or GuiService.ReducedMotionEnabled then
+		return
+	end
+	-- Never the same kind twice in a row; those that follow are on the same paper.
+	local function pick(dark: boolean?): number
+		local fits = {}
+		for index, kind in IMPACT.Kinds do
+			if index ~= last and (dark == nil or (kind.Dark == true) == dark) then
+				table.insert(fits, index)
+			end
+		end
+		return fits[random:NextInteger(1, #fits)]
+	end
+	local index = pick(nil)
+	local dark = IMPACT.Kinds[index].Dark == true
+	if not draw(thing, size, larger, IMPACT.Kinds[index]) then
+		return
+	end
+	last = index
+	showing = true
+	local new = getPage()
 	new.Gui.Enabled = true
 
 	local grey = Instance.new("ColorCorrectionEffect")
 	grey.Name = "ImpactFrame"
 	grey.Saturation, grey.Contrast, grey.Brightness = -1, IMPACT.Contrast, if dark then -0.12 else 0.02
 	grey.Parent = Lighting
-	task.delay(IMPACT.Seconds, function()
+	task.spawn(function()
+		task.wait(IMPACT.Seconds)
+		for _ = 2, pictures or 1 do
+			new.Edges:ClearAllChildren()
+			new.Shapes:ClearAllChildren()
+			last = pick(dark)
+			if not draw(thing, size, larger, IMPACT.Kinds[last]) then
+				break
+			end
+			task.wait(IMPACT.Seconds)
+		end
 		new.Gui.Enabled = false
 		new.Edges:ClearAllChildren()
 		new.Shapes:ClearAllChildren()
 		TweenService:Create(grey, TweenInfo.new(IMPACT.Back, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Saturation = 0, Contrast = 0, Brightness = 0 }):Play()
-		task.delay(IMPACT.Back, function()
-			grey:Destroy()
-			showing = false
-		end)
+		task.wait(IMPACT.Back)
+		grey:Destroy()
+		showing = false
 	end)
 end
 

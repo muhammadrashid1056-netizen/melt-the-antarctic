@@ -25,9 +25,9 @@ Times are minutes from the start, solo, steady to slow player (`docs/balance/wea
 | 5 | Flamethrower | Hold; sweeps wide | overheats | up to 13, reach 30 | 3, 150,000 | 27 to 34 |
 | 6 | **Firework Launcher** | One straight rocket, 8 to 12 stars | cooldown 2.5 s | radius 12, stars 9, reach 60 | 3, 650,000 | 34 to 44 |
 | 7 | Plasma Drill | Hold 2 s to charge, let go; press again in flight and it grows | charge 2 s, 4 s between shots | tunnel 6.5, grown 11; blast 10, grown 15; reach 120 | 4, 1.2 million | 43 to 55 |
-| 8 | **Storm Coil** | Lightning jumps to 3 more spots | cooldown 1.5 s | 4 x radius 7, jumps 20, reach 40 | 4, 5.5 million | 50 to 64 |
+| 8 | **Storm Coil** (since 0.8.94 the Storm Ring, see "Second round") | Lightning jumps to 3 more spots | cooldown 1.5 s | 4 x radius 7, jumps 20, reach 40 | 4, 5.5 million | 50 to 64 |
 | 9 | Lava Cannon | Pours lava that melts its way | 1 s between shots | 14, its way 6.5, 8% wider with each look, reach 110 | 5, 200 million | 59 to 75 |
-| 10 | **Sunfall Staff** | Mark a spot, a small sun drops | cooldown 6 s | 44, reach 150 | 5, 600 million | 69 to 88 |
+| 10 | **Sunfall Staff** | Stomp it, aim from above, a star falls | cooldown 45 s | 44 to 72, anywhere in the zone | 5, 600 million | 69 to 88 |
 | + | Thermite | Extra throw | cooldown 8 s | crater 20 | 3, 90,000 | early in Zone 3 |
 
 Whole run: about 77 to 97 minutes (today 75 to 93).
@@ -65,7 +65,7 @@ Players who bought the Solar Lens get the new weapon at the same level (same int
 | Plasma Drill | Amber, second bottle | Jade, claws, lightning | White gold, turning crown, star burst on the ground |
 | Storm Coil | Thicker lightning | 4 jumps | 5 jumps, arcs crawl over the weapon |
 | Lava Cannon | Lava drips from the barrel | Shot leaves a smoke and ember trail | Crater glows and bubbles for a moment |
-| Sunfall Staff | Brighter sun | Ring of light before it lands | Small sunrise flash over the zone |
+| Sunfall Staff | A second ring, on staff and star | Circling crystals, taller strands | Ivory, crown of rays, small sunrise over the zone |
 
 Extra jumps and sparks share the weapon's normal power, so level 10 stays balanced. Flashes stay soft (no strobing), and Low Performance gets simpler versions.
 
@@ -90,7 +90,7 @@ Judged by thumbnail and part count only; not yet seen up close or in the hand. S
 | Plasma Drill | 12351059125, LascoGamer | 1 | none yet |
 | Storm Coil | 137114779060585, Moderna6912 | 7 | none yet |
 | Lava Cannon | 12849814706, ituzis | 3 | 1144663121 |
-| Sunfall Staff | 1568586364, XxMewtwo12Xx | 26 | 14133994532 |
+| Sunfall Staff | 18166773887, xherox20 | 32 | none |
 | Falling sun | 9117111564, aurexhd | 2 | 106199902342046 |
 
 ## Ideas left out
@@ -111,5 +111,5 @@ Existing ids and saves stay valid; bought weapons and levels are kept.
 Every weapon gets a burst of its own. In this order, one part at a time:
 1. **Star Heart (built):** see above. Special moves of all weapons go on the right mouse button (action `Special`).
 2. **Heavy weapons (eighth version 2026-12-27, 0.8.93: own sounds, reloads, crosshairs, marks, vibration, flame from orange to blue; seventh version, 0.8.92: small rockets out of the firework, clean drill arc, whole arms, new parts for each look, blue fire for the Flamethrower, ink impact frames, finer effects, slower drill, striped rocket, arm moves; the user still has to try it):** much larger rolling flames for the Flamethrower, with push and shake; hard kick and muzzle blast for the Firework Launcher; a spinning, glowing drill bit for the Plasma Drill; a real chunk of lava in an arc with a wider hole for the Lava Cannon. A second hand under the barrel. **Second version the same day** after the user found it cartoon-like and light: real fire, a straight rocket with stars that melt, a flat hard drill shot, fluid lava that melts its way.
-3. **Storm Ring instead of the Storm Coil:** found late, worn with any weapon; lightning jumps from your hits about every 1.5 seconds. Upgrades: range, damage, jumps.
-4. **Sunfall Staff:** a tall staff you stomp on the ground; the camera rises to a view of the zone from above, you move the circle and strike. Wait about 45 seconds.
+3. **Storm Ring instead of the Storm Coil (built 2026-12-27, 0.8.94; the user still has to try it):** it floats at the edge of the cavern (Zone 4) once half the ice there is gone, and is found by walking up to it. Worn round the wrist with any weapon; lightning jumps from your hits every 1.5 seconds. Levels raise range (16 to 27 studs), damage and jumps (3 to 5). Two upgrades of its own on top (0.8.95): Storm Reach (+20 studs) and Storm Chain (+5 jumps). Its lightning is always blue. The id in the save stays `StormCoil`. Numbers: `StormRingConfig`, `ToolConfig.Tools.StormCoil`.
+4. **Sunfall Staff (built 2026-12-28):** a tall staff you stomp on the ground; the camera rises to a view of the zone from above, you move the circle and strike. Wait about 45 seconds.

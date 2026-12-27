@@ -1,7 +1,7 @@
 --!strict
 -- ShotController: what weapons that fire something look like (ToolConfig.IsShot): the rocket and its stars, the plasma drill,
--- lightning, the gush of lava and the falling sun. Your own shot starts at once (ToolHitEffects.Show); everyone else's, and what only the
--- server knows (where sparks and lightning go), comes with ShotFired. Only looks and sound: ShotService breaks the ice.
+-- the gush of lava and the falling sun. Your own shot starts at once (ToolHitEffects.Show); everyone else's, and what only the
+-- server knows (where sparks go), comes with ShotFired. Only looks and sound: ShotService breaks the ice.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local MeltConfig = require(Shared.Config.MeltConfig)
+local SunfallConfig = require(Shared.Config.SunfallConfig)
 local ViewConfig = require(Shared.Config.ViewConfig)
 local ToolConfig = require(Shared.Config.ToolConfig)
 local ShotPath = require(Shared.Util.ShotPath)
@@ -17,7 +18,6 @@ local WeaponLookConfig = require(Shared.Config.WeaponLookConfig)
 local BoltEffects = require(script.Parent.BoltEffects)
 local CameraController = require(script.Parent.CameraController)
 local CrackController = require(script.Parent.CrackController)
-local CrystalEffects = require(script.Parent.CrystalEffects)
 local DrillEffects = require(script.Parent.DrillEffects)
 local FireEffects = require(script.Parent.FireEffects)
 local HapticController = require(script.Parent.HapticController)
@@ -28,6 +28,7 @@ local LobEffects = require(script.Parent.LobEffects)
 local MarkEffects = require(script.Parent.MarkEffects)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local SoundController = require(script.Parent.SoundController)
+local SunfallEffects = require(script.Parent.SunfallEffects)
 
 local ShotController = {}
 
@@ -37,6 +38,9 @@ type Look = WeaponLookConfig.Form
 
 local sparkSpots: { [Player]: { Vector3 } } = {} -- from the server, while a rocket still flies
 local growRemote: RemoteEvent
+-- Stars of the Sunfall Staff that still fall. Players whose stars have merged share one.
+export type Sky = { Owner: Player, Point: Vector3, Radius: number, LandsAt: number, Count: number, Star: SunfallEffects.Falling, Settle: () -> () }
+local skies: { [Player]: Sky } = {}
 
 -- The surface at a spot, seen from the `eye`.
 local function getNormal(point: Vector3, eye: Vector3): Vector3
@@ -234,28 +238,6 @@ local function fireDrill(owner: Player, tool: ToolConfig.Tool, form: number, loo
 	})
 end
 
--- Lightning --------------------------------------------------------------------------------------------------------------
-
-local function strikeChain(owner: Player, tool: ToolConfig.Tool, form: number, look: Look, eye: Vector3, tip: Vector3, spots: { Vector3 })
-	local chain = tool.Chain :: ToolConfig.Chain
-	local radius = MeltConfig.GetBrush(tool.Id, form).Radius
-	for index, spot in spots do
-		-- As the ice breaks.
-		task.delay(ToolConfig.ShowSeconds + (index - 1) * chain.Step, function()
-			local from = if index == 1 then tip else spots[index - 1]
-			BoltEffects.Strike(from, spot, (if form >= 2 then 0.25 else 0.19) * (1 - 0.08 * index), look.Color, look.Core, 0.24)
-			local normal = getNormal(spot, eye)
-			CrystalEffects.Star(spot, normal, radius * 0.7, look.Color, look.Core, 6)
-			CrystalEffects.Shards(spot, normal, 5, look.Color, look.Core, 1.5)
-			breakIce(spot, eye, radius)
-			SoundController.Play(if index == 1 then "Zap" else "ZapJump", spot)
-			if index == 1 then
-				shake(owner, spot, 0.09, 0.2)
-			end
-		end)
-	end
-end
-
 -- Lava -------------------------------------------------------------------------------------------------------------------
 
 -- `air`: aimed at nothing: it falls to the ground somewhere.
@@ -309,29 +291,101 @@ local function sunrise(color: Color3)
 	up:Play()
 end
 
+-- The Sunfall Staff's star. Its owner watches from above (SunfallController).
 local function dropSun(owner: Player, tool: ToolConfig.Tool, form: number, look: Look, eye: Vector3, tip: Vector3, point: Vector3)
 	local fall = tool.Fall :: ToolConfig.Fall
 	local radius = MeltConfig.GetBrush(tool.Id, form).Radius
 	local icy = ShotPath.IsIceNear(point, radius)
+	local ahead = (point - eye) * Vector3.new(1, 0, 1)
+	ahead = if ahead.Magnitude > 0.5 then ahead.Unit else Vector3.zAxis
 	SoundController.Play("SunCall", tip)
-	LobEffects.Ring(point + Vector3.yAxis, Vector3.yAxis, radius * 0.55, look.Color, form, fall.Seconds)
-	if form >= 3 then
-		task.delay(fall.Seconds * 0.55, LobEffects.Ring, point + Vector3.yAxis, Vector3.yAxis, radius, look.Core, 4)
+	if owner ~= player then
+		LobEffects.Ring(point + Vector3.yAxis, Vector3.yAxis, radius * 0.55, look.Color, form, fall.Seconds)
 	end
-	LobEffects.DropSun(point, fall, look, form, function()
-		LobEffects.Blast(point, Vector3.yAxis, radius * 0.8, look)
-		LobEffects.Ring(point, Vector3.yAxis, radius, look.Color, 4)
+	local sky: Sky
+	local star_ = SunfallEffects.Drop(point, ahead, fall, look, form, function(star)
+		local mine = skies[player] == sky
+		radius = sky.Radius
+		for other, theirs in skies do
+			if theirs == sky then
+				skies[other] = nil
+			end
+		end
+		if mine then
+			-- Two drawings, one after the other, while the land breaks.
+			ImpactFrame.Show(star, fall.Size * 2.4, 1.3, 2)
+			HapticController.Blast(0.6, 0.8)
+			CameraController.Shake(if CameraController.IsCutscene() then 2.4 else 0.8, 0.9)
+		else
+			shake(owner, point, 0.5, 0.8)
+		end
+		SunfallEffects.Land(point, radius, look, form)
 		if icy then
 			breakIce(point, eye, radius)
-			IceBreakController.Blast(point, Vector3.one * radius * 0.35, Vector3.new(0, 34, 0), 12)
+			IceBreakController.Blast(point, Vector3.one * radius * 0.4, Vector3.new(0, 46, 0), 18)
 		end
-		SoundController.Play("Blast", point)
+		SoundController.Play("StarLand", point)
 		SoundController.Play("Crash", point, 0.7)
-		shake(owner, point, 0.3, 0.7)
-		if form >= 4 then
+		if form >= 4 or sky.Count > 1 then
 			sunrise(look.Color)
 		end
 	end)
+	sky = { Owner = owner, Point = point, Radius = radius, LandsAt = os.clock() + fall.Seconds, Count = 1, Star = star_, Settle = SunfallEffects.Gather(point, radius, look, fall.Seconds) }
+	skies[owner] = sky
+end
+
+-- `joiner`'s star flies into the one of `lead`.
+local function mergeStars(lead: Player, joiner: Player, from: Vector3, count: number, radius: number)
+	local tool = ToolConfig.Get(SunfallConfig.Id)
+	local fall = tool.Fall :: ToolConfig.Fall
+	local sky = skies[lead]
+	if not sky then
+		return
+	end
+	local form = ToolConfig.GetPlayerForm(joiner, tool.Id)
+	local look = WeaponLookConfig.Get(tool.Id, form, tool.FlameColor)
+	local own = if joiner ~= lead then skies[joiner] else nil
+	if own == sky then
+		return
+	end
+	if own then
+		own.Settle()
+	end
+	local star = if own then own.Star else SunfallEffects.Drop(from, -workspace.CurrentCamera.CFrame.RightVector, fall, look, form, function() end)
+	skies[joiner] = sky
+	sky.Count, sky.Radius = count, radius
+	local left = sky.LandsAt - os.clock()
+	star:Merge(sky.Star, math.clamp(left * 0.7, 0.3, 1.7), function()
+		local size = fall.Size * (1 + SunfallConfig.Party.Swell * (count - 1))
+		sky.Star:Swell(size / fall.Size)
+		SunfallEffects.Meet(function()
+			return sky.Star.At
+		end, size, look)
+		SoundController.Play("StarsMeet", sky.Star.At)
+		if skies[player] == sky then
+			HapticController.Blast(0.4, 0.4)
+			CameraController.Shake(0.5, 0.5)
+		end
+	end)
+	if left > 1.2 then
+		SunfallEffects.Gather(sky.Point, radius, look, left)
+	end
+end
+
+-- The star you called down, or the one it has joined.
+function ShotController.GetStar(owner: Player): Sky?
+	return skies[owner]
+end
+
+-- Someone else's star that yours would join if you struck `place` now.
+function ShotController.FindStar(place: Vector3): Sky?
+	for _, sky in skies do
+		local first = MeltConfig.GetBrush(SunfallConfig.Id, ToolConfig.GetPlayerForm(sky.Owner, SunfallConfig.Id)).Radius
+		if sky.Owner ~= player and sky.LandsAt - os.clock() > SunfallConfig.Party.Least + 0.15 and SunfallConfig.IsNear(sky.Point, first, place) then
+			return sky
+		end
+	end
+	return nil
 end
 
 -- One shot of any of them. `eye`: where the player looks from. `tip`: the tool's tip.
@@ -347,7 +401,6 @@ function ShotController.Fire(owner: Player, tool: ToolConfig.Tool, eye: Vector3,
 	elseif tool.Fall then
 		dropSun(owner, tool, form, look, eye, tip, point)
 	end
-	-- Lightning waits for the server, which chooses where it jumps.
 end
 
 -- Makes your own drill swell up on its way. Returns false if there is none that can.
@@ -373,16 +426,16 @@ function ShotController.Start(getTip: (Player) -> Vector3?)
 			return
 		end
 		local tip = getTip(owner) or eye
-		if tool.Chain then
-			local form = ToolConfig.GetPlayerForm(owner, toolId)
-			strikeChain(owner, tool, form, WeaponLookConfig.Get(toolId, form, tool.FlameColor), eye, tip, spots or { point })
-			return
-		end
 		if owner ~= player then
 			ShotController.Fire(owner, tool, eye, tip, point, air == true)
 		end
 		if tool.Spread then
 			sparkSpots[owner] = spots
+		end
+	end);
+	(remotes:WaitForChild("StarsMerged") :: RemoteEvent).OnClientEvent:Connect(function(lead: Player, joiner: Player, from: Vector3, count: number, radius: number)
+		if lead and joiner then
+			mergeStars(lead, joiner, from, count, radius)
 		end
 	end);
 	(remotes:WaitForChild("ShotGrew") :: RemoteEvent).OnClientEvent:Connect(function(owner: Player)
@@ -391,7 +444,7 @@ function ShotController.Start(getTip: (Player) -> Vector3?)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(owner)
-		sparkSpots[owner] = nil
+		sparkSpots[owner], skies[owner] = nil, nil
 	end)
 end
 

@@ -44,7 +44,6 @@ ViewConfig.Hold = {
 	Flamethrower = Vector3.new(0.1, -0.35, 0),
 	FireworkLauncher = Vector3.new(0.45, -0.45, -1.1),
 	PlasmaDrill = Vector3.new(0.05, -0.2, 0.1),
-	StormCoil = Vector3.new(0.05, -0.25, -0.5),
 	LavaCannon = Vector3.new(0.1, 0, -0.15),
 	SunfallStaff = Vector3.new(0.1, -0.25, -0.5),
 } :: { [string]: Vector3 }
@@ -69,9 +68,8 @@ ViewConfig.Handling = {
 	Flamethrower = { Stiff = 74, Damp = 0.52, Loose = 1.35, Sway = 1.4, Step = 0.84, Raise = 6.5, Stroke = 0.45 },
 	FireworkLauncher = { Stiff = 68, Damp = 0.5, Loose = 1.4, Sway = 1.4, Step = 0.84, Raise = 6.5, Stroke = 0.2 },
 	PlasmaDrill = { Stiff = 58, Damp = 0.48, Loose = 1.5, Sway = 1.5, Step = 0.8, Raise = 5.8, Stroke = 0.2 },
-	StormCoil = { Stiff = 100, Damp = 0.55, Loose = 1.1, Sway = 1.15, Step = 0.92, Raise = 8, Stroke = 0.2 },
 	LavaCannon = { Stiff = 52, Damp = 0.48, Loose = 1.6, Sway = 1.6, Step = 0.78, Raise = 5.2, Stroke = 0.15 },
-	SunfallStaff = { Stiff = 82, Damp = 0.52, Loose = 1.2, Sway = 1.25, Step = 0.86, Raise = 7, Stroke = 0.2 },
+	SunfallStaff = { Stiff = 70, Damp = 0.55, Loose = 1.25, Sway = 1.2, Step = 0.82, Raise = 6, Stroke = 0.2 },
 	Other = { Stiff = 110, Damp = 0.55, Loose = 1.15, Sway = 1.15, Step = 0.95, Raise = 9, Stroke = 0.6 },
 } :: { [string]: Handling }
 
@@ -79,9 +77,7 @@ ViewConfig.Handling = {
 ViewConfig.Recoil = {
 	FireworkLauncher = { Push = Vector3.new(0, 2.4, 11), Turn = Vector3.new(6, 0, 0), Kick = 4.2, Settle = 0.16 },
 	PlasmaDrill = { Push = Vector3.new(0, 1.6, 12), Turn = Vector3.new(4.5, 0, 2), Kick = 3.8, Settle = 0.13 },
-	StormCoil = { Push = Vector3.new(0, 0.5, 3), Turn = Vector3.new(1.6, 0, 0) },
 	LavaCannon = { Push = Vector3.new(0, 1.8, 10), Turn = Vector3.new(4.5, 0, 0), Kick = 4.8, Settle = 0.3 },
-	SunfallStaff = { Push = Vector3.new(0, 3.4, -1), Turn = Vector3.new(2.4, 0, 0) }, -- raised to the sky
 } :: { [string]: { Push: Vector3, Turn: Vector3, Kick: number?, Settle: number? } } -- Kick: degrees the view jumps up. Settle: seconds until its weight drops back into the hands
 -- While it burns, the Flamethrower pushes back and trembles: studs.
 ViewConfig.Heave = {
@@ -117,7 +113,6 @@ ViewConfig.Crosshairs = {
 	Flamethrower = { Ring = false, Dot = 4, Ticks = ticks({ 60, 90, 120, 240, 270, 300 }, 0, 6, 2) }, -- open at the top and bottom
 	FireworkLauncher = { Ring = false, Dot = 4, Ticks = ticks({ 0, 60, 120, 180, 240, 300 }, 0, 8, 2) }, -- a burst
 	PlasmaDrill = { Ring = true, Dot = 3, Ticks = ticks({ 90, 180, 270 }, -4, 9, 2) },
-	StormCoil = { Ring = false, Dot = 4, Ticks = ticks({ 30, 150, 270 }, 0, 9, 2) },
 	LavaCannon = { Ring = true, Dot = 7, Ticks = ticks({ 180 }, 2, 9, 3) },
 	SunfallStaff = { Ring = true, Dot = 5, Ticks = ticks({ 45, 135, 225, 315 }, 2, 6, 2) },
 	Other = { Ring = true, Dot = 5, Ticks = {} },
@@ -308,10 +303,6 @@ ViewConfig.Fidgets = {
 	PlasmaDrill = {
 		{ Seconds = 1.8, Turn = Vector3.new(10, 20, 10), Move = Vector3.new(-0.1, 0.1, 0.12), Waves = 0 },
 		{ Seconds = 1.3, Turn = Vector3.new(-6, 0, 3), Move = Vector3.new(0, 0.12, 0), Waves = 1 },
-	},
-	StormCoil = {
-		{ Seconds = 1.6, Turn = Vector3.new(8, 24, 6), Move = Vector3.new(-0.08, 0.1, 0.1), Waves = 0 },
-		{ Seconds = 1.1, Turn = Vector3.new(0, 0, 6), Move = Vector3.new(0, 0.05, 0), Waves = 2 },
 	},
 	LavaCannon = {
 		{ Seconds = 2, Turn = Vector3.new(-9, 0, 3), Move = Vector3.new(0, 0.2, 0.05), Waves = 1 }, -- weighs it

@@ -61,9 +61,11 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Hand Cannon - [ROBLOX GEAR] (the Firework Launcher) | PacificHaze | 1144663121 |
 | realistic fire (two moving pictures of flames) | viewsinho | 131661918110108 |
 | Realistic Fire Effect (a moving picture of a flame) | jaonayMC | 14602956487 |
-| Plasma Gun (the Storm Coil; copper coils added) | Moderna6912 | 137114779060585 |
+| Plasma Gun (the old Storm Coil; no longer in the game since 0.8.94, kept in ServerStorage) | Moderna6912 | 137114779060585 |
 | Hand Cannon (the Lava Cannon; glowing rings added) | ituzis | 12849814706 |
-| Magical Light Staff (the Sunfall Staff) | XxMewtwo12Xx | 1568586364 |
+| wand (the Sunfall Staff) | xherox20 | 18166773887 |
+| The Great Stellated Dodecahedron, The Small Stellated Dodecahedron (the falling star of the Sunfall Staff) | snow87534 | 6919226083, 6919212247 |
+| Wolf model (the Dire Wolf Pup and, reshaped, the Arctic Fox; ice crystals added) | iiWxlfieCxteii | 9348718273 |
 | Our own pictures: the dusk sky of Zone 2, the violet flame, the lightning glow, the ice of the castle and the village | us | 98469034204154 and others, in `ZoneLookConfig`, `EffectsConfig` and the materials `PalaceIce`, `PalaceCore`, `CrackedIce` |
 | All sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
 
