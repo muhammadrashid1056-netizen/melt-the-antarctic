@@ -14,7 +14,7 @@ What we're doing **right now** inside the current milestone, plus any sudden cha
 
 Plan: `docs/PLAN_OVERHAUL.md`, APPROVED by the user on 2026-12-23 with its section 11 defaults. Do one task per session and stop at each STOP point for the user's decision.
 
-**STATUS (2027-01-01, version 0.8.120): Stages A and B done, C1 done, the weapon overhaul done. All five zones are built (I1 to I5c). C2 is under way: dire wolf, arctic fox, snow leopard (was the sabertooth), mammoth, snow owl, gecko (was the seal pup) and penguin done, all seven pets. Next: the rest of C2 (vehicles, hazards), C3, and the glacier finale (I5d). Phone and party tests are still open.**
+**STATUS (2027-01-01, version 0.8.122; milestone 8c has begun beside 8b by the owner's choice, see "Also active" below): Stages A and B done, C1 done, the weapon overhaul done. All five zones are built (I1 to I5c). C2 is under way: dire wolf, arctic fox, snow leopard (was the sabertooth), mammoth, snow owl, gecko (was the seal pup) and penguin done, all seven pets. Next: the rest of C2 (vehicles, hazards), C3, and the glacier finale (I5d). Phone and party tests are still open.**
 
 ### Stage A: prove it (1 session)
 - [x] **A1. Phone test of live terrain.** A Studio-only test area with a sweepable snow patch and a carvable ice wall, plus a fake 8-player load. Measure frame rate, network use and delay. No art.
@@ -45,6 +45,26 @@ Plan: `docs/PLAN_OVERHAUL.md`, APPROVED by the user on 2026-12-23 with its secti
 - [x] **C1. All tools and Thermite** with their own shapes. (done 2026-12-24)
 - [ ] **C2. Pets, all vehicles and hazards.** Pets: dire wolf (0.8.100) and arctic fox (0.8.102) done; sabertooth, mammoth, owl, gecko, penguin to do.
 - [ ] **C3. Events:** Blizzard, Yeti, Golden Glacier, Supply drop, Aurora, creature finales.
+
+---
+
+## Also active: 8c · Story and cutscenes
+
+Script: `docs/STORY.md` (locked). Plan: `docs/PLAN_STORY.md`. The owner started it on 2027-01-01, before the rest of 8b's C2.
+
+- [x] **S0a. StoryConfig + StoryService.** (done 2027-01-01, 0.8.121)
+- [x] **S0b. CutscenePlayer:** camera along markers, bars, subtitles, item cards, hold to skip. (done 2027-01-01, 0.8.122; the owner still has to play the test scene: Debug, Story, "the test scene")
+- [ ] **S0c. Radio and whispers.**
+- [ ] **S0d. Pip.**
+- [ ] **S0e. Relics as rewards.**
+- [ ] **S0f. Sky states.** Then STOP S0.
+
+How it works: a scene is built when its `Ready` in `StoryConfig` is true; until then it never starts by itself. All are false now.
+To build a scene: put invisible parts in `Workspace.StoryMarkers` (saved with the place, not in Git), named `C3_1`, `C3_2` and so on; the camera looks out of their front. `C3_1_End` makes the camera move there; attributes `Lens` (degrees) and `Glide` (seconds from the shot before). In Studio a shot without a marker shows its note.
+Scenes you walk about in (C0, C1, C12) need their own controller; `CutscenePlayer` plays them like any other until then.
+For S1d: C4 starts at the same moment as the giant's own scene of 20.6 s (`BeastConfig.CutsceneUntil`); the two have to become one.
+For S1d: the Ember Axe has violet gems at level 1 (`WeaponLookConfig`), the script says amber: ask the owner.
+Open: C0 is in the Lobby, which loads no save, so it can't know yet who has seen it. C2 with all its lines takes about 60 s, the script says 40.
 
 ---
 
@@ -152,7 +172,7 @@ Plan: `docs/PLAN_OVERHAUL.md`, APPROVED by the user on 2026-12-23 with its secti
 
 ### Change requests (inbox)
 <!-- Add new ideas or changes here as: - YYYY-MM-DD · what · why -->
-- 2027-01-01 · Story and cutscenes (owner's request) · the story is written and locked (except the final boss) in `docs/STORY.md`, with a phased build plan in `docs/PLAN_STORY.md`, added to ROADMAP as milestone 8c. Triage with the owner: when to start S0 (the plan suggests after 8b's pets, vehicles and hazards), and note that 8b's glacier finale (I5d) becomes scene C21.
+- (**Do now**, started 2027-01-01 with S0a, see "Also active") 2027-01-01 · Story and cutscenes (owner's request) · the story is written and locked (except the final boss) in `docs/STORY.md`, with a phased build plan in `docs/PLAN_STORY.md`, added to ROADMAP as milestone 8c. Triage with the owner: when to start S0 (the plan suggests after 8b's pets, vehicles and hazards), and note that 8b's glacier finale (I5d) becomes scene C21.
 - 2026-12-27 · **Weapon overhaul** (models, effects, balance, feel, radius, types, new weapons) · the owner's request. Proposal with unlock times in `docs/PLAN_WEAPONS.md`, numbers in `docs/balance/weapons.py`; lineup approved with the Comet Wand. **Do now**, in three sessions: W1 built, then redone with an axe, a real hand and sharp effects (the owner still has to play it), then W2 (Comet Wand, Flamethrower heat, Firework Launcher) and W3 (Plasma Drill blast, Storm Coil, Lava Cannon, Sunfall Staff, prices).
 - 2026-12-24 · **Now Stage I: ice destruction replaces sweeping.** The owner isn't satisfied with the current melting. Decided: the Zone 1 snow becomes normal snow that can't be melted; one new destruction system for big, tall structures, used for a large ice castle or mansion in the forest (Zone 2), the whole ice lake mined down (Zone 3) and the last glacier, a mountain (Zone 4); tools destroy, for example a Plasma Drill shot bores straight through. The three should look slightly different from each other. Zone 1 needs an ice structure that hooks at once. DECIDED later that day: smooth carved terrain ice in three slightly different styles; Zone 1 gets a giant frozen wave with a ship in its crest and penguins inside. MEASURED in Studio on a rough 96x72x64 stud castle (PC, not a phone): terrain gives smooth walls and round tunnels but soft edges (4-stud cells); merged blocks of 2 studs give 298 parts, and a tunnel through everything took 2 ms and left 372 parts, but look blocky; GeometryService:FragmentAsync took 70 to 120 ms a shot on one plain wall, too slow for tools that fire all the time.
 - (approved 2026-12-23, now milestone 8b) Overhaul the map, terrain and the mining/melting methods.
@@ -167,6 +187,8 @@ Plan: `docs/PLAN_OVERHAUL.md`, APPROVED by the user on 2026-12-23 with its secti
 - 2026-12-21 · Art and button style pass for the whole game (HUD, banners, touch buttons, shop, placeholder models) · user's call: build every system with placeholder looks first, restyle everything together in milestone 8
 
 ### Session log
+- **2027-01-01 (8c, S0b):** the scene player with a test scene (0.8.122, place v529). Checked in Studio with a test profile: all five voices, camera move and glide, item card, title, skip by key and with the mouse on the button, a short press doesn't skip, C1 can be skipped only after 5 s, the player stands still and can move again, the HUD comes back; layout on a small phone lying and standing. Not checked: a real finger on the skip button, how the blips sound, two players, places far away being loaded in time.
+- **2027-01-01 (8c, S0a):** the 24 scenes as data and the service that starts them (0.8.121). Checked in Studio with a fresh test profile: C3, C4, C5, C7 and C8 started at the right moment, wrong answers ignored, no event during a scene, time-out, skip, Refreeze starts the story again; with everything set to not ready a normal round starts no scene. All spoken lines compared with STORY.md. Not checked: two players, the percent, C3's radius by walking, a real save.
 - **2027-01-01 (8b, Zone 2 town, second round):** winding Main Road with crooked lanes, bigger houses each in its own size, a town wall on the right with a broken hole and siege machines, castle 64 studs further left (0.8.120, place v524). Checked in Studio: roads and the hole clear, all pieces have ice, 60 fps on the PC, melting to the finale with the debug button and refreezing, the last view of the giant's scene. Not checked: a phone, the giant's whole scene, events, melting the wall by hand, two players. Next: rest of C2.
 - **2027-01-01 (8b, Zone 2 town):** the village became a small town with streets and squares, the castle moved 128 studs to the left (0.8.119, place v520). Checked in Studio: streets clear, all pieces have ice, 60 fps on the PC, melting to the finale with the debug button, the way to the lake, the ice wall, the last view of the giant's scene. Not checked: a phone, the giant's whole scene, events, melting the town by hand, two players. Next: rest of C2.
 - **2027-01-01 (8b, C2, golden):** one Golden form per pet as the last rarity, new gold, glowing marks and an aura; golden wolf without spikes; merging climbs a rarity at a time (0.8.118, place v517). Checked in Studio: all seven standing, wolf running and a real one on the shore, the Debug cycle, the Pets menu, merging and old saves with test data, Low Performance build. Not checked: a phone, a real merge in play, zones 2 to 5, two players. Next: rest of C2.

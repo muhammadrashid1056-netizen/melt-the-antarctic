@@ -6,6 +6,7 @@
 --       the same target replaces itself (the stronger multiplier, the longer end), so repeats don't stack. Different
 --       sources multiply, up to BoostConfig.MaxMultiplier.
 --   BoostService.GetMultiplier(player, kind) -> number   1 when nothing is active. Other services call this.
+--   BoostService.Extend(player, seconds)   the player's own boosts last longer.
 --   BoostService.RemoveSource(source)   ends every boost from that source (an event that ended early).
 --   BoostService.OnChanged(callback(player))   runs after a player's boosts changed or one expired.
 --
@@ -156,6 +157,18 @@ end
 function BoostService.GetMultiplier(player: Player, kind: string): number
 	local product = multiplierOf(activeBoosts(player, workspace:GetServerTimeNow()), kind)
 	return product
+end
+
+-- Gives the player's own boosts more time (a story scene they had to watch).
+function BoostService.Extend(player: Player, seconds: number)
+	local list = playerBoosts[player]
+	if not list or #list == 0 or seconds <= 0 then
+		return
+	end
+	for _, boost in list do
+		boost.EndsAt += seconds
+	end
+	publish(player)
 end
 
 function BoostService.RemoveSource(source: string)

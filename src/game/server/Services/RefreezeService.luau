@@ -15,6 +15,7 @@ local EconomyConfig = require(ReplicatedStorage.Shared.Config.EconomyConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local CurrencyService = require(script.Parent.CurrencyService)
 local DataService = require(script.Parent.DataService)
+local StoryService = require(script.Parent.StoryService)
 local ToolService = require(script.Parent.ToolService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneEventService = require(script.Parent.ZoneEventService)
@@ -85,6 +86,7 @@ local function onRefreeze(player: Player, action: unknown): (boolean, string?)
 			end
 		end
 		ZoneAccessService.Reset(player)
+		StoryService.Reset(player) -- a new expedition
 		player:SetAttribute("Refreezes", data.Refreezes)
 		sendToSpawn(player)
 		task.spawn(function()

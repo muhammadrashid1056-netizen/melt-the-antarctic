@@ -52,6 +52,7 @@ local current: Running? = nil
 local lastEventId: string? = nil
 local nextRollAt = 0
 local tokenCounter = 0
+local held = false -- a story scene is playing
 local random = Random.new()
 
 local stateFolder: Folder
@@ -246,6 +247,9 @@ function EventService.StartEvent(eventId: string, zoneId: number?): (boolean, st
 	if not implementation or not def then
 		return false, "That event is not built yet"
 	end
+	if held then
+		return false, "A story scene is playing"
+	end
 	if current then
 		return false, "An event is already running"
 	end
@@ -301,6 +305,16 @@ end
 function EventService.Cancel()
 	if current then
 		finish(current, "Ended", nil)
+	end
+end
+
+-- While held no event starts, and a running one gives way (StoryService).
+function EventService.SetHeld(on: boolean)
+	held = on
+	if on then
+		EventService.Cancel()
+	else
+		nextRollAt = math.max(nextRollAt, os.clock() + EventConfig.RetryDelaySeconds)
 	end
 end
 
@@ -393,7 +407,7 @@ function EventService.Start()
 	task.spawn(function()
 		while true do
 			task.wait(EventConfig.SchedulerTick)
-			if not current and os.clock() >= nextRollAt then
+			if not current and not held and os.clock() >= nextRollAt then
 				rollRandomEvent()
 			end
 		end

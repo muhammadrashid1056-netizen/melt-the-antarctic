@@ -6,6 +6,22 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.122 · 2027-01-01 · Milestone 8c: the player for the story's scenes (S0b)
+- **Added:** `CutscenePlayer`: camera from marker to marker (`Workspace.StoryMarkers`), black bars, subtitles that type out with the speaker's name and colour, item cards with the weapon's picture, text on the screen, fades. Sized for monitors and phones, also upright.
+- **Added:** hold to skip for 0.8 seconds: E, B on a gamepad, or the button. C1 only after 5 seconds the first time.
+- **Added:** a voice blip for each word: Borrin hums, Ysolde chirps, Juno crackles, the Rime chimes, Aurelia rings (`SoundConfig`, Pro Sound Effects clips). The Rime's words in a borrowed voice are faintly violet.
+- **Added:** whoever watches stands still, and their paid or won boosts last that much longer (`BoostService.Extend`).
+- **Added:** a test scene with all of it: Debug panel, Story, "the test scene". It never plays by itself.
+- **Changed:** the weapon pictures of the weapon bar come from `ToolPicture`, which the item cards use too.
+
+## 0.8.121 · 2027-01-01 · Milestone 8c: the story's scenes as data, and the service that starts them (S0a)
+- **Added:** `StoryConfig`: all 24 scenes of `STORY.md` with shots, lines, speakers, item cards, triggers, lengths and the Borrin and Ysolde versions. Long lines are split to at most 15 words. The boss fights and radio lines are not in it.
+- **Added:** `StoryService`: starts a scene for the whole party at its trigger (joining, entering a zone, a place or marker, melted percent, first giant freed, zone finished, after another scene, by hand), one after the other. Each player finishes or skips alone; whoever never answers is waited for 12 seconds at most.
+- **Added:** the save keeps the freed giant, the scenes seen and the relics (`Story` in `DataConfig`). A Refreeze starts the story again; which scenes were ever seen stays.
+- **Changed:** while a scene plays no event starts (a running one is ended) and no hazard chills anyone.
+- **Added:** Debug panel, section Story: where are we, test the next scene, skip.
+- Nothing to see in the game yet: every scene waits for its `Ready` until it is built, and the player for them comes in S0b.
+
 ## 0.8.120 · 2027-01-01 · Milestone 8b: Zone 2's town with a winding main road, taller houses and a broken town wall
 - **Changed:** one winding Main Road from the gate over the market square to the bridge, crooked lanes off it (Crooked Lane, Cliff Lane, Cut Lane, South Court, Moat Lane, Mill Lane) and Lake Street up to Zone 3. No more straight rows.
 - **Changed:** every house has its own size (`Scale` in `VillageConfig.Places`), mostly 1.1 to 1.4 where all were 0.88, so they are about 15 to 55 % bigger. 18 bigger houses instead of 29.

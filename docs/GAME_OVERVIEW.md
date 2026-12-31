@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2027-01-01**, version **0.8.120**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2027-01-01**, version **0.8.122**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -76,6 +76,8 @@ There are also **Thermite grenades** (key G).
 ### Latest changes
 | Version | What |
 |---|---|
+| 0.8.122 | Player for the story scenes: camera, subtitles with voice blips, item cards, hold to skip (test scene only) |
+| 0.8.121 | Story groundwork: all scenes as data and the service that starts them (nothing visible yet) |
 | 0.8.120 | Zone 2's town: a winding main road, taller houses, a town wall with a hole broken through it |
 | 0.8.119 | Zone 2 is a small town: eight streets, two squares, 29 buildings, many more things to break |
 | 0.8.118 | One Golden form per pet as the last rarity, with an aura; merging climbs a rarity at a time |

@@ -17,7 +17,7 @@ Full design: [Game design document](https://claude.ai/artifact/AftBCRTkUXAn7ZVNY
 | 7 | Events | ✅ | 3–4 |
 | 8 | Monetization, retention and polish | ⏸️ (tasks 1 to 14 done, playtest waits for 8b) | 3 |
 | 8b | Map, terrain and melting overhaul | 🟨 | 26 |
-| 8c | Story and cutscenes | ⬜ (planned: `PLAN_STORY.md`) | 24–30 |
+| 8c | Story and cutscenes | 🟨 (S0a, S0b done: `PLAN_STORY.md`) | 24–30 |
 | 9 | Launch | ⬜ | 1–2 |
 
 ---
@@ -56,7 +56,7 @@ One connected journey upstream from a beach to a glacier, on Roblox terrain: bre
 **Done when:** all five zones run on the new melting system, a full expedition works solo and in a party, and the full playtest and phone check (F2, which replaces milestone 8's task 15) passes.
 
 ## 8c. Story and cutscenes
-The locked story script (`docs/STORY.md`): 24 scenes from the cold open to the ending, the Ice Lake boss, the Old Wood and Hollow Way interludes, Pip as a companion, relics as story rewards, and the final boss (still a draft). Build order in 8 phases, S0 to S7: `docs/PLAN_STORY.md`. Starts after 8b's pets, vehicles and hazards; the glacier finale (I5d) is built as scene C21.
+The locked story script (`docs/STORY.md`): 24 scenes from the cold open to the ending, the Ice Lake boss, the Old Wood and Hollow Way interludes, Pip as a companion, relics as story rewards, and the final boss (still a draft). Build order in 8 phases, S0 to S7: `docs/PLAN_STORY.md`. Started 2027-01-01 by the owner's choice, before 8b's vehicles and hazards; the glacier finale (I5d) is built as scene C21.
 **Done when:** the whole story plays from the cold open to the credits, solo and in a party, on PC and phone.
 
 ## 9. Launch

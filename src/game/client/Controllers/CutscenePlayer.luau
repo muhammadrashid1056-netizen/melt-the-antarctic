@@ -1,0 +1,578 @@
+--!strict
+-- CutscenePlayer: shows a scene of StoryConfig when StoryService starts one (remote StoryPlay) and tells it when this player is
+-- through (StoryDone). The camera goes from marker to marker (Workspace.StoryMarkers, see StoryConfig), with black bars, subtitles
+-- that type out with a blip for each word, item cards and text on the screen. Holding the skip button ends it for this player only.
+-- Everything follows one clock, so a slow frame never puts words and pictures out of step.
+-- In Studio a shot that has no marker yet shows its note, so a scene can be read before it is built.
+-- Input Action System: ReplicatedStorage.Inputs.StoryContext, action Skip (E, B on a gamepad, or the button).
+-- Not in here: a scene you walk about in (Playable: C0, C1, C12). Until those are built they play like any other.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
+local UiStyleConfig = require(ReplicatedStorage.Shared.Config.UiStyleConfig)
+local CameraController = require(script.Parent.CameraController)
+local SoundController = require(script.Parent.SoundController)
+local ToolPicture = require(script.Parent.ToolPicture)
+
+local CutscenePlayer = {}
+
+local BIND = "StoryCutscene"
+local WHITE = Color3.new(1, 1, 1)
+
+type Words = { From: number, Until: number, Line: StoryConfig.Line, Text: string, Letters: number, Starts: { number } } -- Starts: letters that begin a word
+type Take = { From: number, Until: number, Shot: StoryConfig.Shot, Start: BasePart?, End: BasePart? }
+type Playing = {
+	Token: number,
+	Scene: StoryConfig.Scene,
+	Takes: { Take },
+	Words: { Words },
+	Length: number,
+	Began: number,
+	SkipFrom: number,
+	Before: CFrame, -- the player's own view
+	Lens: number,
+	Shown: { CFrame: CFrame, Lens: number }, -- what the camera has now
+	Came: { CFrame: CFrame, Lens: number }, -- what it had when the shot began
+	Take: number,
+	Word: number,
+	Blips: number,
+	Hidden: { ScreenGui },
+	Prompts: boolean,
+}
+
+local player = Players.LocalPlayer
+local playing: Playing? = nil
+local holding = false
+local held = 0 -- seconds the skip button is down
+
+local doneRemote: RemoteEvent
+local context: InputContext
+local screen: ScreenGui
+local barScreen: ScreenGui
+local bars: { Frame } = {}
+local dark: Frame
+local subtitle: Frame
+local nameLabel: TextLabel
+local lineLabel: TextLabel
+local title: TextLabel
+local note: TextLabel
+local card: Frame
+local cardScale: UIScale
+local cardPicture: ViewportFrame
+local cardTitle: TextLabel
+local cardText: TextLabel
+local skip: TextButton
+local skipFill: Frame
+local skipLabel: TextLabel
+
+local function ease(x: number): number
+	local way = math.clamp(x, 0, 1)
+	return way * way * (3 - 2 * way)
+end
+
+-- Screen ------------------------------------------------------------------------
+
+local function newLabel(name: string, parent: Instance): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Font = UiStyleConfig.Font
+	label.TextColor3 = WHITE
+	label.TextStrokeColor3 = UiStyleConfig.Outline
+	label.TextStrokeTransparency = 0.3
+	label.TextWrapped = true
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.Size = UDim2.new(1, 0, 0, 0)
+	label.Parent = parent
+	return label
+end
+
+local function newScreen(name: string, order: number, insets: Enum.ScreenInsets): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = insets
+	gui.DisplayOrder = order
+	gui.Enabled = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return gui
+end
+
+local function round(parent: Instance, radius: UDim)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = radius
+	corner.Parent = parent
+end
+
+local function stack(parent: Instance, gap: number)
+	local list = Instance.new("UIListLayout")
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, gap)
+	list.Parent = parent
+end
+
+local function buildScreen()
+	-- Black over the whole display, also behind a phone's notch; everything to read or press keeps clear of that.
+	barScreen = newScreen("StoryBars", 60, Enum.ScreenInsets.None)
+	screen = newScreen("Story", 61, Enum.ScreenInsets.DeviceSafeInsets)
+	for index = 0, 1 do
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar"
+		bar.AnchorPoint = Vector2.new(0, index)
+		bar.Position = UDim2.fromScale(0, index)
+		bar.BackgroundColor3 = Color3.new(0, 0, 0)
+		bar.BorderSizePixel = 0
+		bar.ZIndex = 2
+		bar.Parent = barScreen
+		table.insert(bars, bar)
+	end
+	dark = Instance.new("Frame")
+	dark.Name = "Dark"
+	dark.Size = UDim2.fromScale(1, 1)
+	dark.BackgroundColor3 = Color3.new(0, 0, 0)
+	dark.BorderSizePixel = 0
+	dark.Parent = barScreen
+
+	-- A dark strip that fades out to its sides, so words can be read on snow.
+	subtitle = Instance.new("Frame")
+	subtitle.Name = "Subtitle"
+	subtitle.AnchorPoint = Vector2.new(0.5, 1)
+	subtitle.AutomaticSize = Enum.AutomaticSize.Y
+	subtitle.BackgroundColor3 = UiStyleConfig.NavyDark
+	subtitle.BackgroundTransparency = 0
+	subtitle.BorderSizePixel = 0
+	subtitle.Parent = screen
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.2, 0.35),
+		NumberSequenceKeypoint.new(0.8, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fade.Parent = subtitle
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 9)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0.06, 0), UDim.new(0.06, 0)
+	pad.Parent = subtitle
+	stack(subtitle, 1)
+	nameLabel = newLabel("Speaker", subtitle)
+	nameLabel.LayoutOrder = 1
+	lineLabel = newLabel("Line", subtitle)
+	lineLabel.LayoutOrder = 2
+	lineLabel.RichText = true
+
+	title = newLabel("Title", screen)
+	title.AnchorPoint = Vector2.new(0.5, 0.5)
+	title.Position = UDim2.fromScale(0.5, 0.42)
+	title.Size = UDim2.fromScale(0.86, 0)
+	title.TextStrokeTransparency = 1
+
+	note = newLabel("Note", screen)
+	note.Font = Enum.Font.Code
+	note.AnchorPoint = Vector2.new(0.5, 0)
+	note.Size = UDim2.fromScale(0.6, 0)
+	note.TextSize = 14
+
+	card = Instance.new("Frame")
+	card.Name = "Card"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.4)
+	card.AutomaticSize = Enum.AutomaticSize.Y
+	card.BackgroundColor3 = UiStyleConfig.Navy
+	card.BackgroundTransparency = 0.08
+	card.Parent = screen
+	round(card, UDim.new(0, UiStyleConfig.PanelCorner))
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = UiStyleConfig.ButtonStroke
+	edge.Color = UiStyleConfig.GoldBottom
+	edge.Parent = card
+	local inside = Instance.new("UIPadding")
+	inside.PaddingTop, inside.PaddingBottom = UDim.new(0, 8), UDim.new(0, 12)
+	inside.PaddingLeft, inside.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	inside.Parent = card
+	stack(card, 2)
+	cardScale = Instance.new("UIScale")
+	cardScale.Parent = card
+	cardPicture = Instance.new("ViewportFrame")
+	cardPicture.Name = "Picture"
+	cardPicture.BackgroundTransparency = 1
+	cardPicture.Ambient = Color3.fromRGB(150, 156, 172)
+	cardPicture.LightColor = Color3.fromRGB(255, 250, 240)
+	cardPicture.LightDirection = Vector3.new(1, -1.6, 0.8)
+	cardPicture.LayoutOrder = 1
+	cardPicture.Parent = card
+	cardTitle = newLabel("Title", card)
+	cardTitle.TextColor3 = UiStyleConfig.GoldTop
+	cardTitle.LayoutOrder = 2
+	cardText = newLabel("Text", card)
+	cardText.TextColor3 = UiStyleConfig.SnowShade
+	cardText.LayoutOrder = 3
+
+	skip = Instance.new("TextButton")
+	skip.Name = "Skip"
+	skip.AnchorPoint = Vector2.new(1, 0)
+	skip.Size = UDim2.fromOffset(148, 44)
+	skip.BackgroundColor3 = UiStyleConfig.Navy
+	skip.BackgroundTransparency = 0.25
+	skip.AutoButtonColor = false
+	skip.ClipsDescendants = true
+	skip.Text = ""
+	skip.Parent = screen
+	round(skip, UDim.new(0, UiStyleConfig.ButtonCorner))
+	skipFill = Instance.new("Frame")
+	skipFill.Name = "Fill"
+	skipFill.BackgroundColor3 = UiStyleConfig.GoldBottom
+	skipFill.BorderSizePixel = 0
+	skipFill.Size = UDim2.fromScale(0, 1)
+	skipFill.Parent = skip
+	round(skipFill, UDim.new(0, UiStyleConfig.ButtonCorner))
+	skipLabel = newLabel("Label", skip)
+	skipLabel.AutomaticSize = Enum.AutomaticSize.None
+	skipLabel.Size = UDim2.fromScale(1, 1)
+	skipLabel.TextSize = 18
+	skipLabel.ZIndex = 2
+end
+
+-- Sizes for this display: a phone lying down, one standing up, or a monitor.
+local function layout()
+	local size = barScreen.AbsoluteSize
+	local short = math.min(size.X, size.Y)
+	local text = math.clamp(math.round(short * 0.047), 18, 32)
+	local bar = math.round(size.Y * (if size.X > size.Y then 0.1 else 0.13))
+	lineLabel.TextSize, nameLabel.TextSize = text, math.round(text * 0.8)
+	title.TextSize = math.clamp(math.round(short * 0.11), 34, 84)
+	cardTitle.TextSize, cardText.TextSize = math.round(text * 1.3), math.round(text * 0.85)
+	cardPicture.Size = UDim2.fromOffset(short * 0.3, short * 0.24)
+	card.Size = UDim2.fromOffset(math.clamp(short * 0.7, 240, 420), 0)
+	subtitle.Size = UDim2.fromOffset(math.min(size.X * (if size.X > size.Y then 0.74 else 0.98), 980), 0)
+	subtitle.Position = UDim2.new(0.5, 0, 1, -bar - 8)
+	skip.Position = UDim2.new(1, -14, 0, bar + 8)
+	note.Position = UDim2.new(0.5, 0, 0, bar + 6)
+	for _, frame in bars do
+		frame.Size = UDim2.new(1, 0, 0, bar)
+	end
+end
+
+local function nameSkip()
+	local input = UserInputService.PreferredInput
+	skipLabel.Text = if input == Enum.PreferredInput.KeyboardAndMouse then "Hold E to skip" elseif input == Enum.PreferredInput.Gamepad then "Hold B to skip" else "Hold to skip"
+end
+
+-- A scene as one clock ------------------------------------------------------------
+
+local function lettersOf(text: string): string
+	return (string.gsub(text, "</?i>", ""))
+end
+
+local function findMarker(name: string): BasePart?
+	local markers = workspace:FindFirstChild(StoryConfig.MarkerFolder)
+	local marker = markers and markers:FindFirstChild(name)
+	return if marker and marker:IsA("BasePart") then marker else nil
+end
+
+local function plan(sceneId: string, giant: StoryConfig.Giant): ({ Take }, { Words }, number)
+	local seconds, total = StoryConfig.GetTimings(sceneId, giant)
+	local takes: { Take } = {}
+	local words: { Words } = {}
+	local at = 0
+	for index, shot in StoryConfig.GetShots(sceneId, giant) do
+		local name = StoryConfig.GetMarker(sceneId, index)
+		table.insert(takes, { From = at, Until = at + seconds[index], Shot = shot, Start = findMarker(name), End = findMarker(name .. "_End") })
+		local from = at
+		for _, line in shot.Lines or {} do
+			for _, piece in StoryConfig.Split(line.Text) do
+				local plain = lettersOf(piece)
+				local starts = {}
+				local letters = 0
+				local blank = true
+				for _, code in utf8.codes(plain) do
+					letters += 1
+					if blank and code ~= 32 then
+						table.insert(starts, letters)
+					end
+					blank = code == 32
+				end
+				local lasts = StoryConfig.GetPieceSeconds(piece)
+				table.insert(words, { From = from, Until = from + lasts, Line = line, Text = piece, Letters = letters, Starts = starts })
+				from += lasts
+			end
+			from += if line.Beat then StoryConfig.BeatSeconds else 0
+		end
+		at += seconds[index]
+	end
+	return takes, words, total
+end
+
+-- An <i> that a cut left open would show as plain text.
+local function whole(text: string): string
+	local opens, closes = select(2, string.gsub(text, "<i>", "")), select(2, string.gsub(text, "</i>", ""))
+	return string.rep("<i>", closes - opens) .. text .. string.rep("</i>", opens - closes)
+end
+
+-- Playing ---------------------------------------------------------------------------
+
+local function showTake(now: Playing, index: number)
+	now.Take = index
+	now.Came = now.Shown
+	local take = now.Takes[index]
+	local shot = take.Shot
+	title.Text = shot.Screen or ""
+	title.Visible = shot.Screen ~= nil
+	note.Visible = RunService:IsStudio() and take.Start == nil
+	note.Text = `{StoryConfig.GetMarker(now.Scene.Id, index)}: {shot.Note}`
+	local item = shot.Card
+	card.Visible = item ~= nil
+	if item then
+		cardTitle.Text, cardText.Text = item.Title, item.Text
+		cardText.Visible = item.Text ~= ""
+		cardPicture.Visible = item.Tool ~= nil
+		if item.Tool then
+			ToolPicture.Draw(cardPicture, item.Tool, 1)
+		end
+		cardScale.Scale = 0.7
+		TweenService:Create(cardScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
+end
+
+local function showWords(now: Playing, index: number)
+	now.Word = index
+	now.Blips = 0
+	local words = now.Words[index]
+	local line = words.Line
+	local speaker = StoryConfig.Speakers[line.Who]
+	local radio = line.Who == "Juno" and now.Scene.Radio and not now.Takes[now.Take].Shot.InPerson
+	nameLabel.Text = if radio then `{speaker.Name}  ·  radio` else speaker.Name
+	nameLabel.TextColor3 = speaker.Color
+	lineLabel.TextColor3 = if line.As then StoryConfig.Borrowed else WHITE
+	lineLabel.Text = whole(words.Text)
+end
+
+local function stepWords(now: Playing, t: number)
+	local nextWords = now.Words[now.Word + 1]
+	while nextWords and t >= nextWords.From do
+		showWords(now, now.Word + 1)
+		nextWords = now.Words[now.Word + 1]
+	end
+	local words = now.Words[now.Word]
+	subtitle.Visible = words ~= nil and t < words.Until
+	if not words or not subtitle.Visible then
+		return
+	end
+	local typed = math.floor((t - words.From) / StoryConfig.TypeSeconds) + 1
+	lineLabel.MaxVisibleGraphemes = if typed >= words.Letters then -1 else typed
+	local spoken = words.Starts[now.Blips + 1]
+	if spoken and typed >= spoken then
+		while words.Starts[now.Blips + 1] and typed >= words.Starts[now.Blips + 1] do
+			now.Blips += 1
+		end
+		SoundController.Play(StoryConfig.Speakers[words.Line.Who].Blip)
+	end
+end
+
+local function lensOf(marker: BasePart): number
+	local lens = marker:GetAttribute("Lens")
+	return if type(lens) == "number" then lens else StoryConfig.Lens
+end
+
+local function stepCamera(now: Playing, t: number)
+	local take = now.Takes[now.Take]
+	local start = take.Start
+	local at, lens = now.Came.CFrame, now.Came.Lens
+	if start then
+		at, lens = start.CFrame, lensOf(start)
+		local stop = take.End
+		if stop then
+			local way = ease((t - take.From) / (take.Until - take.From))
+			at, lens = at:Lerp(stop.CFrame, way), lens + (lensOf(stop) - lens) * way
+		end
+		local glide = start:GetAttribute("Glide")
+		if type(glide) == "number" and glide > 0 and now.Take > 1 then
+			local way = ease((t - take.From) / glide)
+			at, lens = now.Came.CFrame:Lerp(at, way), now.Came.Lens + (lens - now.Came.Lens) * way
+		end
+	end
+	now.Shown = { CFrame = at, Lens = lens }
+	local camera = workspace.CurrentCamera
+	-- Held by hand: never quite still.
+	local sway = if start and not GuiService.ReducedMotionEnabled then CFrame.Angles(math.noise(t * 0.4, 1) * 0.012, math.noise(t * 0.35, 5) * 0.014, math.noise(t * 0.3, 9) * 0.006) else CFrame.identity
+	camera.CFrame = at * sway
+	camera.FieldOfView = lens
+end
+
+-- `taken`: another scene has the camera now.
+local function finish(taken: boolean?)
+	local now = playing
+	if not now then
+		return
+	end
+	playing = nil
+	holding, held = false, 0
+	context.Enabled = false
+	RunService:UnbindFromRenderStep(BIND)
+	screen.Enabled = false
+	cardPicture:ClearAllChildren()
+	doneRemote:FireServer(now.Token)
+	for _, other in now.Hidden do
+		if other.Parent then
+			other.Enabled = true
+		end
+	end
+	ProximityPromptService.Enabled = now.Prompts
+	if not taken then
+		-- Out of the dark, back in the player's own eyes, looking where they looked.
+		workspace.CurrentCamera.CFrame = now.Before
+		CameraController.SetCutscene(false)
+		workspace.CurrentCamera.FieldOfView = now.Lens
+	end
+	dark.BackgroundTransparency = if taken then 1 else 0
+	TweenService:Create(dark, TweenInfo.new(StoryConfig.FadeSeconds), { BackgroundTransparency = 1 }):Play()
+	for index, bar in bars do
+		TweenService:Create(bar, TweenInfo.new(StoryConfig.FadeSeconds), { Position = UDim2.new(0, 0, index - 1, (index * 2 - 3) * bar.AbsoluteSize.Y) }):Play()
+	end
+	task.delay(StoryConfig.FadeSeconds, function()
+		if not playing then
+			barScreen.Enabled = false
+		end
+	end)
+end
+
+local function step(dt: number)
+	local now = playing
+	if not now then
+		return
+	end
+	local fade = StoryConfig.FadeSeconds
+	local t = os.clock() - now.Began - fade
+	if t < 0 then
+		dark.BackgroundTransparency = -t / fade -- the player's own view goes dark first
+		return
+	end
+	if t >= now.Length then
+		finish()
+		return
+	end
+	while now.Take == 0 or t >= now.Takes[now.Take].Until and now.Takes[now.Take + 1] do
+		showTake(now, now.Take + 1)
+	end
+	stepCamera(now, t)
+	stepWords(now, t)
+	dark.BackgroundTransparency = math.min(t / fade, (now.Length - t) / fade, 1)
+	screen.Enabled = true
+	local take = now.Takes[now.Take]
+	local into, left = t - take.From, take.Until - t
+	title.TextTransparency = 1 - math.clamp(math.min(into / 0.6, left / 0.5), 0, 1)
+	if card.Visible and into > StoryConfig.CardSeconds then
+		card.Visible = false
+	end
+
+	skip.Visible = t >= now.SkipFrom
+	held = if holding and skip.Visible then held + dt else math.max(held - dt * 3, 0)
+	skipFill.Size = UDim2.fromScale(math.min(held / StoryConfig.HoldSeconds, 1), 1)
+	if held >= StoryConfig.HoldSeconds then
+		finish()
+	end
+end
+
+local function play(sceneId: string, giant: StoryConfig.Giant, token: number, first: boolean)
+	finish(true) -- of a scene that is still on
+	local scene = StoryConfig.Scenes[sceneId]
+	local takes, words, length = plan(sceneId, giant)
+	CameraController.SetCutscene(true, function()
+		finish(true)
+	end)
+	local camera = workspace.CurrentCamera
+	local own = { CFrame = camera.CFrame, Lens = camera.FieldOfView }
+	local hidden: { ScreenGui } = {}
+	for _, other in player:WaitForChild("PlayerGui"):GetChildren() do
+		if other:IsA("ScreenGui") and other.Enabled and other ~= screen and other ~= barScreen then
+			other.Enabled = false
+			table.insert(hidden, other)
+		end
+	end
+	playing = {
+		Token = token,
+		Scene = scene,
+		Takes = takes,
+		Words = words,
+		Length = length,
+		Began = os.clock(),
+		SkipFrom = if first then scene.SkipAfter or 0 else 0,
+		Before = own.CFrame,
+		Lens = own.Lens,
+		Shown = own,
+		Came = own,
+		Take = 0,
+		Word = 0,
+		Blips = 0,
+		Hidden = hidden,
+		Prompts = ProximityPromptService.Enabled,
+	}
+	ProximityPromptService.Enabled = false
+	holding, held = false, 0
+	layout()
+	nameSkip()
+	subtitle.Visible, title.Visible, card.Visible, note.Visible, skip.Visible = false, false, false, false, false
+	screen.Enabled = false
+	barScreen.Enabled = true
+	dark.BackgroundTransparency = 1
+	for index, bar in bars do
+		bar.Position = UDim2.new(0, 0, index - 1, (index * 2 - 3) * bar.Size.Y.Offset)
+		TweenService:Create(bar, TweenInfo.new(StoryConfig.FadeSeconds), { Position = UDim2.fromScale(0, index - 1) }):Play()
+	end
+	context.Enabled = true
+	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 2, step)
+end
+
+local function buildInputs()
+	local inputs = ReplicatedStorage:FindFirstChild("Inputs") or Instance.new("Folder")
+	inputs.Name = "Inputs"
+	inputs.Parent = ReplicatedStorage
+	context = Instance.new("InputContext")
+	context.Name = "StoryContext"
+	context.Priority = 3000
+	context.Sink = true -- E and B do nothing else meanwhile
+	context.Enabled = false
+	local action = Instance.new("InputAction")
+	action.Name = "Skip"
+	action.Type = Enum.InputActionType.Bool
+	for name, key in { Keyboard = Enum.KeyCode.E, Gamepad = Enum.KeyCode.ButtonB } do
+		local binding = Instance.new("InputBinding")
+		binding.Name = name
+		binding.KeyCode = key
+		binding.Parent = action
+	end
+	local touch = Instance.new("InputBinding")
+	touch.Name = "Button"
+	touch.UIButton = skip
+	touch.Parent = action
+	action.Parent = context
+	context.Parent = inputs
+	action.StateChanged:Connect(function(state: any)
+		holding = state == true
+	end)
+end
+
+function CutscenePlayer.Start()
+	buildScreen()
+	buildInputs()
+	barScreen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(nameSkip)
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	doneRemote = remotes:WaitForChild("StoryDone") :: RemoteEvent
+	;(remotes:WaitForChild("StoryEnd") :: RemoteEvent).OnClientEvent:Connect(function(token: number)
+		if playing and playing.Token == token then
+			finish() -- the server gave up waiting
+		end
+	end)
+	;(remotes:WaitForChild("StoryPlay") :: RemoteEvent).OnClientEvent:Connect(play)
+end
+
+return CutscenePlayer

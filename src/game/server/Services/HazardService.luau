@@ -23,6 +23,7 @@ type PatchInstance = { Zone: number, Position: Vector3, Config: HazardConfig.Pat
 local patches: { PatchInstance } = {}
 local dwell: { [Player]: { [PatchInstance]: number } } = {}
 local nextIcicle: { [Player]: number } = {}
+local held = false -- a story scene is playing
 local noticeRemote: RemoteEvent
 local icicleRemote: RemoteEvent
 
@@ -41,6 +42,9 @@ local function zoneAt(position: Vector3): number?
 end
 
 local function chill(player: Player, speed: number, seconds: number, message: string)
+	if held then
+		return -- an icicle that was on its way
+	end
 	MovementService.Slow(player, speed, seconds)
 	noticeRemote:FireClient(player, message)
 end
@@ -150,6 +154,13 @@ local function tick()
 	end
 end
 
+-- While held nothing falls and nobody is chilled (StoryService). Afterwards every wait starts again.
+function HazardService.SetHeld(on: boolean)
+	held = on
+	table.clear(nextIcicle)
+	table.clear(dwell)
+end
+
 function HazardService.Start()
 	noticeRemote = Remotes.Event("Notice")
 	icicleRemote = Remotes.Event("IcicleWarning")
@@ -161,7 +172,9 @@ function HazardService.Start()
 	task.spawn(function()
 		while true do
 			task.wait(HazardConfig.Tick)
-			tick()
+			if not held then
+				tick()
+			end
 		end
 	end)
 end

@@ -21,6 +21,12 @@ local SECTIONS = {
 		{ "Creature thaw", "Event", "CreatureThaw" },
 		{ "Cancel event", "Cancel", nil },
 	} },
+	{ "Story", {
+		{ "Story: the test scene", "Story", "Test" },
+		{ "Story: where are we?", "Story", "Info" },
+		{ "Story: test the next scene", "Story", "Next" },
+		{ "Story: skip the scene", "Story", "Skip" },
+	} },
 	{ "Helpers", {
 		{ "Toggle Low Performance (this client)", "ClientLowPerf", nil },
 		{ "Melt power x10", "Power", nil },

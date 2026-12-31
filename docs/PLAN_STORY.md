@@ -29,7 +29,7 @@ Milestone 8b still has pets, vehicles, hazards, events and the glacier finale (I
 3. Rebuild 8b's C3 events with the story in mind (Blizzard and Aurora Night become the Rime's weather in Zones 3 to 5).
 4. **The glacier finale I5d becomes scene C21 ("Sunrise")**, so build it in phase S6, not before.
 
-Ask the owner before reordering.
+Ask the owner before reordering. (2027-01-01: the owner started S0 before vehicles and hazards.)
 
 ---
 
@@ -52,8 +52,8 @@ About 24 to 30 sessions in total.
 
 ## S0 · Story foundations (3 to 4 sessions)
 
-- [ ] **S0a. StoryConfig + StoryService.** `StoryConfig` holds scenes as data. A server `StoryService` tracks story flags per expedition (scenes seen, `FreedGiant` = "Borrin" or "Ysolde", relics given), saves them in the player's data (keys `User_` .. UserId, as now), and fires scenes for the whole party at the right triggers (zone %, entering an area, reaching a marker).
-- [ ] **S0b. CutscenePlayer (client).** Builds on `CameraController.SetCutscene`. Camera moves along marker parts placed in Studio (`Workspace.StoryMarkers`), letterbox bars, subtitles that type out with a coloured speaker name and a voice blip per word (Borrin a low hum, Ysolde a sharp chirp, Juno a radio crackle, the Rime a breathy chime, Aurelia a soft bell), item cards ("EMBER AXE, relic of..."), a hold-to-skip button that works on touch, and a party pause.
+- [x] **S0a. StoryConfig + StoryService.** `StoryConfig` holds scenes as data. A server `StoryService` tracks story flags per expedition (scenes seen, `FreedGiant` = "Borrin" or "Ysolde", relics given), saves them in the player's data (keys `User_` .. UserId, as now), and fires scenes for the whole party at the right triggers (zone %, entering an area, reaching a marker).
+- [x] **S0b. CutscenePlayer (client).** Builds on `CameraController.SetCutscene`. Camera moves along marker parts placed in Studio (`Workspace.StoryMarkers`), letterbox bars, subtitles that type out with a coloured speaker name and a voice blip per word (Borrin a low hum, Ysolde a sharp chirp, Juno a radio crackle, the Rime a breathy chime, Aurelia a soft bell), item cards ("EMBER AXE, relic of..."), a hold-to-skip button that works on touch, and a party pause.
 - [ ] **S0c. Radio and whispers.** Short lines outside cutscenes, triggered by zone %, by area, or by hand. Juno's lines look like a radio (crackle, her colour). The Rime's whispers are violet and italic. The radio can be turned off by the story (static from C7 to C14).
 - [ ] **S0d. Pip, the companion.** Not a pet: no slot, no melting, no stats, nothing saved except "has Pip". He follows, rides on the backpack or shoulder on vehicles, can be hidden in Settings, and **is the idle hint**: after 10 s of no melting he waddles to the nearest ice and taps it (this replaces the glow hint). He's a grey chick in a red scarf, not the adult Penguin pet.
 - [ ] **S0e. Relics as story rewards.** Remove the shop price of the Ember Axe, Star Heart (`SolarLens`) and Sunfall Staff (the Storm Ring is already found, not bought). Add `ToolService.GrantRelic(player, toolId)` for the story to call. They level up with Meltwater as now. Rerun the balance model in `docs/balance/` for the new timing.

@@ -124,6 +124,13 @@ SoundConfig.Sfx = {
 	StarsMeet = { Clips = { { Id = 9114446277, From = 0.15 } }, Volume = 0.9, PitchMin = 0.8, PitchMax = 0.86, MinInterval = 0.2, Range = 420 }, -- two stars become one
 	SunCall = { Clips = { { Id = 9114446277, From = 0.15 } }, Volume = 0.7, PitchMin = 0.5, PitchMax = 0.55, MinInterval = 0.3, Range = 420 },
 
+	-- The voices of the story: one blip for each word (StoryConfig.Speakers)
+	VoiceHum = { Clips = { { Id = 9114621053, From = 0.7, To = 0.85 }, { Id = 9114621053, From = 1.7, To = 1.85 } }, Volume = 0.9, PitchMin = 0.36, PitchMax = 0.42, MinInterval = 0.1, Voices = 4 }, -- Borrin
+	VoiceChirp = { Clips = { { Id = 9126073001, From = 0.1, To = 0.3 } }, Volume = 0.8, PitchMin = 1.75, PitchMax = 2.1, MinInterval = 0.08, Voices = 4 }, -- Ysolde
+	VoiceRadio = { Clips = { { Id = 9113733528, From = 1.5, To = 1.62 }, { Id = 9113733528, From = 3.4, To = 3.52 }, { Id = 9113733528, From = 4.45, To = 4.57 }, { Id = 9113733528, From = 4.8, To = 4.92 } }, Volume = 0.6, PitchMin = 1.05, PitchMax = 1.25, MinInterval = 0.08 }, -- Juno
+	VoiceChime = { Clips = { { Id = 9114369623, From = 1.2, To = 1.5 }, { Id = 9114369623, From = 2.6, To = 2.9 } }, Volume = 0.9, PitchMin = 0.55, PitchMax = 0.65, MinInterval = 0.12, Voices = 4 }, -- the Rime
+	VoiceBell = { Clips = { { Id = 9126073318, From = 0.16, To = 0.7 } }, Volume = 0.6, PitchMin = 1.1, PitchMax = 1.2, MinInterval = 0.16, Voices = 5 }, -- Aurelia
+
 	-- Rewards and messages
 	Pickup = { Clips = { { Id = 9126073001 } }, Volume = 0.8, PitchMin = 0.95, PitchMax = 1.3, MinInterval = 0.09, Voices = 4 }, -- shards reach your backpack
 	Sell = { Clips = { { Id = 9113728639, To = 1.4 } }, Volume = 0.45, PitchMin = 1, PitchMax = 1, MinInterval = 0.4 }, -- sold at a deposit

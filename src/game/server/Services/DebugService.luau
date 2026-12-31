@@ -18,6 +18,7 @@ local MonetizationConfig = require(ReplicatedStorage.Shared.Config.MonetizationC
 local DailyRewardService = require(script.Parent.DailyRewardService)
 local CodesService = require(script.Parent.CodesService)
 local TutorialService = require(script.Parent.TutorialService)
+local StoryService = require(script.Parent.StoryService)
 local QuestService = require(script.Parent.QuestService)
 local EggService = require(script.Parent.EggService)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
@@ -31,6 +32,7 @@ local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
 local StormRingConfig = require(ReplicatedStorage.Shared.Config.StormRingConfig)
+local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local GrenadeService = require(script.Parent.GrenadeService)
 local ShotService = require(script.Parent.ShotService)
@@ -347,6 +349,21 @@ handlers.PaidEggs = function(player, arg)
 	return `Paid eggs now {if arg == "restricted" then "restricted" else "allowed"} for you (until you rejoin)`
 end
 
+-- The story: "Info", "Skip", "Next" (each press the next scene) or a scene id. A scene played here changes no save.
+local nextScene = 1
+handlers.Story = function(player, arg)
+	if arg == "Skip" then
+		return StoryService.DebugSkip(player)
+	elseif arg == "Next" then
+		local sceneId = StoryConfig.Order[nextScene]
+		nextScene = nextScene % #StoryConfig.Order + 1
+		return StoryService.DebugPlay(sceneId)
+	elseif type(arg) == "string" and arg ~= "Info" then
+		return StoryService.DebugPlay(arg)
+	end
+	return StoryService.DebugInfo(player)
+end
+
 -- Adds work to the stats the quests count (blocks +100, shards sold +150, events +1, eggs +1, earned = minutes of income).
 handlers.QuestProgress = function(player, _arg)
 	local data = DataService.GetData(player)
@@ -394,6 +411,7 @@ handlers.Reset = function(player, _arg)
 		QuestService.DebugReset(player)
 		CodesService.DebugReset(player)
 		TutorialService.DebugReset(player)
+		StoryService.DebugReset(player)
 		PetService.DebugClear(player)
 		EggService.DebugClearEggs(player)
 	end
