@@ -35,7 +35,7 @@ local kitFolder = ServerStorage:FindFirstChild("VillageKit")
 for number, place in VillageConfig.Places do
 	local kit = VillageConfig.Kits[place.Kit]
 	local frame = CFrame.new(place.X, VillageConfig.Ground, place.Z) * CFrame.Angles(0, math.rad(place.Turn), 0)
-	local spot: Spot = { Kit = place.Kit, Frame = frame, Scale = if kit then VillageConfig.Scale else 1, Ice = kit and kit.Ice }
+	local spot: Spot = { Kit = place.Kit, Frame = frame, Scale = place.Scale or 1, Ice = kit and kit.Ice }
 	spots[number] = spot
 	if spot.Ice then
 		local reach = 0
@@ -71,8 +71,8 @@ for number, place in VillageConfig.Places do
 	end
 end
 
-local function inBlock(block: VillageConfig.Block, at: Vector3): boolean
-	local skin = VillageConfig.Skin / VillageConfig.Scale
+local function inBlock(block: VillageConfig.Block, at: Vector3, scale: number): boolean
+	local skin = VillageConfig.Skin / scale
 	local low, high = block.Low + Vector3.new(skin, 0, skin), block.High - Vector3.new(skin, 0, skin)
 	if at.X < low.X or at.X > high.X or at.Y < low.Y or at.Y > high.Y or at.Z < low.Z or at.Z > high.Z then
 		return false
@@ -82,7 +82,7 @@ local function inBlock(block: VillageConfig.Block, at: Vector3): boolean
 	elseif not block.Gable then
 		return true
 	end
-	local up = (at.Y + VillageConfig.RoofSkin / VillageConfig.Scale - low.Y) / (high.Y - low.Y)
+	local up = (at.Y + VillageConfig.RoofSkin / scale - low.Y) / (high.Y - low.Y)
 	local middle, half
 	if block.Gable == "X" then
 		middle, half = (low.Z + high.Z) / 2, (high.Z - low.Z) / 2
@@ -90,6 +90,16 @@ local function inBlock(block: VillageConfig.Block, at: Vector3): boolean
 	end
 	middle, half = (low.X + high.X) / 2, (high.X - low.X) / 2
 	return math.abs(at.X - middle) <= half * (1 - up)
+end
+
+local function inHouse(spot: Spot, at: Vector3): boolean
+	local inside = spot.Frame:PointToObjectSpace(at) / spot.Scale
+	for _, block in spot.Ice or {} do
+		if inBlock(block, inside, spot.Scale) then
+			return true
+		end
+	end
+	return false
 end
 
 function VillageLayout.IsHidden(at: Vector3): boolean
@@ -101,11 +111,8 @@ function VillageLayout.IsSolid(at: Vector3): boolean
 		return true
 	end
 	for _, spot in housesNear[columnOf(at.X, at.Z)] or {} do
-		local inside = spot.Frame:PointToObjectSpace(at) / spot.Scale
-		for _, block in spot.Ice or {} do
-			if inBlock(block, inside) then
-				return true
-			end
+		if inHouse(spot, at) then
+			return true
 		end
 	end
 	return false
@@ -138,6 +145,10 @@ function VillageLayout.SortCells(places: { [number]: Vector3 }): { { number } }
 		-- The middle of a cell at the edge can lie just outside the ice: the nearest house has it.
 		local best, bestDistance: number = nil :: Spot?, math.huge
 		for _, spot in housesNear[columnOf(at.X, at.Z)] or {} do
+			if inHouse(spot, at) then
+				best = spot
+				break
+			end
 			local distance = (spot.Frame.Position - at).Magnitude
 			if distance < bestDistance then
 				best, bestDistance = spot, distance

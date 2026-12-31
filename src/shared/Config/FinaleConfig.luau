@@ -25,7 +25,7 @@ FinaleConfig.HintDarkBelow = -66 -- studs high: in the dark of the cavern the gl
 FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 
 -- The ice wall across the way to the next zone, by the zone it closes. Low corner and size in studs, multiples of 4.
--- NoSign: another structure stands right in front of it (the castle), so a sign would not be seen.
+-- NoSign: another structure stands right in front of it, so a sign would not be seen.
 -- Rise: studs higher at both ends, where it meets the cliffs.
 -- Tunnel: it fills a tunnel, so the barrier is only as big as the wall.
 -- Sealed: no way through on foot, whatever is thawed. The map's own cliffs fill the gap, so no ice is drawn.
@@ -33,7 +33,7 @@ FinaleConfig.HintMinDistance = 10 -- studs: not right under the player's feet
 export type Wall = { Corner: Vector3, Size: Vector3, Height: number, OpenSeconds: number, Sealed: boolean?, Geyser: boolean?, Tunnel: boolean?, Rise: number?, NoSign: boolean? }
 FinaleConfig.Walls = {
 	[2] = { Corner = Vector3.new(-48, 0, 228), Size = Vector3.new(96, 40, 12), Height = 15, Rise = 20, OpenSeconds = 0.4 }, -- smashed by a giant (BeastConfig)
-	[3] = { Corner = Vector3.new(196, 0, 480), Size = Vector3.new(56, 60, 20), Height = 46, OpenSeconds = 4, NoSign = true }, -- the gap in the lake's ice wall, behind the castle
+	[3] = { Corner = Vector3.new(196, 0, 480), Size = Vector3.new(56, 60, 20), Height = 46, OpenSeconds = 4 }, -- the gap in the lake's ice wall, at the top of the town's Lake Street
 	-- In the tunnel from the right corner of the lake's floor down to the cavern.
 	[4] = { Corner = Vector3.new(-16, -64, 836), Size = Vector3.new(64, 40, 12), Height = 60, OpenSeconds = 5, Tunnel = true },
 	-- Over the cavern's roof: the cliffs behind the lake. The glacier is reached by the geyser.

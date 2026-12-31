@@ -19,6 +19,7 @@ export type Zone = {
 	ResetDelay: number, -- seconds between 100% melted and the zone refreezing
 	GatePrice: number, -- Meltwater to unlock the zone (0 = open from the start); zones unlock in order
 	Reach: number?, -- studs from Origin (flat) that count as being in the zone; 160 if left out
+	Area: Rect?, -- ground (X, Z) that is this zone's, whichever origin is nearest
 	SnowFraction: number?, -- share of the zone's blocks that are soft snow (0 to 1): vehicles plow them, tools melt them fast
 	Open: Vector2?, -- open ground without any ice yet, studs across (X) and deep (Z) round Origin: no blocks are built
 	OpenAt: Vector3?, -- the middle of the open ground, if it is not Origin
@@ -82,6 +83,7 @@ ZoneConfig.Zones = {
 		Open = Vector2.new(64, 60), -- the village square: events happen here
 		OpenAt = Vector3.new(0, 0, 374),
 		Reach = 330,
+		Area = Rect.new(-200, 240, 504, 468), -- the town and the castle
 		IceColor = Color3.fromRGB(150, 205, 215),
 		IceReflectance = 0.12,
 		ResetDelay = 10,
@@ -163,13 +165,30 @@ function ZoneConfig.GetReach(zoneId: number): number
 	return ZoneConfig.Get(zoneId).Reach or 160
 end
 
+local function inArea(zone: Zone, position: Vector3): boolean
+	local area = zone.Area
+	return area ~= nil and position.X >= area.Min.X and position.X <= area.Max.X and position.Z >= area.Min.Y and position.Z <= area.Max.Y
+end
+
 -- The cavern lies under the last zone, so flat distance is not enough: is a height in studs on this zone's level?
 function ZoneConfig.IsAtLevel(zoneId: number, height: number): boolean
 	return if ZoneConfig.Get(zoneId).Underground then height < 0 else height > ZoneConfig.SurfaceAbove
 end
 
+-- Whether a spot counts as in the zone: within its reach or on its own ground, and on its level.
+function ZoneConfig.IsNear(zoneId: number, position: Vector3): boolean
+	local zone = ZoneConfig.Get(zoneId)
+	local offset = Vector3.new(position.X - zone.Origin.X, 0, position.Z - zone.Origin.Z)
+	return (offset.Magnitude <= ZoneConfig.GetReach(zoneId) or inArea(zone, position)) and ZoneConfig.IsAtLevel(zoneId, position.Y)
+end
+
 -- The zone a spot belongs to: the nearest one on its level.
 function ZoneConfig.Nearest(position: Vector3): number
+	for zoneId, zone in ZoneConfig.Zones do
+		if inArea(zone, position) and ZoneConfig.IsAtLevel(zoneId, position.Y) then
+			return zoneId
+		end
+	end
 	local best, bestDistance = 1, math.huge
 	for zoneId, zone in ZoneConfig.Zones do
 		if zone.From and position.Z >= zone.From and position.Y > 0 then

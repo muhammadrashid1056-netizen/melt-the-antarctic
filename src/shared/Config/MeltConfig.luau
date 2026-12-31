@@ -171,13 +171,13 @@ MeltConfig.Fields = {
 	},
 	-- The ice palace on its hill behind a trench, its back against the ice wall of the lake: it blocks the way in (CastleConfig): the ice behind its walls. Deep blue below, pale on top.
 	[2] = {
-		Corner = Vector3.new(-144, 0, 240),
-		CellsX = 110,
+		Corner = Vector3.new(-192, 0, 240),
+		CellsX = 170,
 		CellsY = 62,
 		CellsZ = 58,
 		Shape = "Castle",
 		OnLand = true,
-		Rise = { FromX = 152, Y = 16 },
+		Rise = { FromX = 344, Y = 16 },
 		Look = {
 			Slot = 49, -- to 60
 			Base = Enum.Material.Glacier,
@@ -195,7 +195,7 @@ MeltConfig.Fields = {
 		},
 		SupportSlack = 16, -- like the ice mountain: bored through, the rest stands until nothing holds it
 		ShellReach = 16,
-		Hp = 62000, -- docs/balance/castle.py; the village has 5900 of it
+		Hp = 62000, -- docs/balance/castle.py; the town and its wall have about 30% of it
 		Shards = 2590,
 		Blocks = 680,
 	},

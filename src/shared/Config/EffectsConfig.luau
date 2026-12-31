@@ -113,8 +113,8 @@ EffectsConfig.Fires = {
 
 -- Little stars that hang and twinkle in the air of the village and around the castle (CityStarsController).
 EffectsConfig.CityStars = {
-	Low = Vector3.new(-150, -10, 262), -- the camera is in this box
-	High = Vector3.new(330, 170, 480),
+	Low = Vector3.new(-200, -10, 262), -- the camera is in this box
+	High = Vector3.new(522, 170, 480),
 	Box = Vector3.new(110, 34, 110), -- where they appear, ahead of the camera
 	Ahead = 34,
 	Above = 11, -- studs from the camera to the middle of the box

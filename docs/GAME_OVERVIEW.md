@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2027-01-01**, version **0.8.118**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2027-01-01**, version **0.8.120**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -16,7 +16,7 @@ A progression simulator for 1 to 8 players, mobile first, suitable for all ages.
 | # | Zone | What you melt | Special |
 |---|---|---|---|
 | 1 | Frozen Shore | see-through ice around two frozen giant animals | penguin camp, tutorial |
-| 2 | Frozen Forest | an ice castle and its village, piece by piece | dusk sky, siege look |
+| 2 | Frozen Forest | an ice castle and the small town before it, piece by piece | dusk sky, siege look |
 | 3 | Ice Lakes | a whole lake, mined downwards | curved ice spikes |
 | 4 | Crystal Cavern | ice pillars and crystals in a dark cave | the Storm Ring is hidden here; a geyser carries you out |
 | 5 | Glacier Fields | a meltable ice mountain | its big finale isn't built yet |
@@ -76,6 +76,8 @@ There are also **Thermite grenades** (key G).
 ### Latest changes
 | Version | What |
 |---|---|
+| 0.8.120 | Zone 2's town: a winding main road, taller houses, a town wall with a hole broken through it |
+| 0.8.119 | Zone 2 is a small town: eight streets, two squares, 29 buildings, many more things to break |
 | 0.8.118 | One Golden form per pet as the last rarity, with an aura; merging climbs a rarity at a time |
 | 0.8.117 | Round tunnels sized to the weapon or pet; the axe bores both ways; the penguin slides through ice and to you |
 | 0.8.116 | Penguin: six looks, slides on its belly, four ways to hit the ice |

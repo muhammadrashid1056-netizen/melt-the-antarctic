@@ -168,7 +168,7 @@ IceShapes.Castle = {
 	end,
 	GetTop = function(x: number, z: number): number
 		if x < villageTo then
-			return if VillageLayout.HasColumn(x + castleCorner.X, z + castleCorner.Z) then 60 else 0
+			return if VillageLayout.HasColumn(x + castleCorner.X, z + castleCorner.Z) then VillageConfig.Top else 0
 		end
 		local terrace = CastleConfig.Terrace
 		local spot = onPlan(Vector3.new(x, 0, z))

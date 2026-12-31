@@ -49,6 +49,14 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Medieval House (the village hall) | VicyX | 1819167267 |
 | frozen windmill (the windmill) | hambur3rplays2 | 13367063109 |
 | Medieval Market Stalls (stalls, barrels, crates) | Scripted_Kool | 16263631766 |
+| Free Fountain, European Town Square Props (fountain, bench) | adkim16 | 131622472126618 |
+| [Ez Custom] - Medieval Marketplace Kit (the carts) | detonador665 | 2199756085 |
+| Meshes/snowman (the snowmen) | ZackyGaminz | 4550526002 |
+| Logs (the wood piles) | olka6791 | 12201189340 |
+| Model 274 (the signposts) | RayAurus | 112449399 |
+| Medieval siege catapult (the catapults outside the town wall) | jesperx | 133638358505817 |
+| Catapult / ballista (the ballistas) | Noskur | 3020200058 |
+| Pikes 2 (the spiked barricades) | 681494 | 3027392732 |
 | Old Well (the well) | farmfantasy | 15924684660 |
 | Standing Lantern (the lanterns) | Hexmixx | 7093345093 |
 | Flip lighter (the Lighter; recoloured, brass and gem added) | M1ngutu | 6430010829 |

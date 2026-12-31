@@ -6,6 +6,25 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.120 · 2027-01-01 · Milestone 8b: Zone 2's town with a winding main road, taller houses and a broken town wall
+- **Changed:** one winding Main Road from the gate over the market square to the bridge, crooked lanes off it (Crooked Lane, Cliff Lane, Cut Lane, South Court, Moat Lane, Mill Lane) and Lake Street up to Zone 3. No more straight rows.
+- **Changed:** every house has its own size (`Scale` in `VillageConfig.Places`), mostly 1.1 to 1.4 where all were 0.88, so they are about 15 to 55 % bigger. 18 bigger houses instead of 29.
+- **Added:** a town wall on the right, 54 studs high with four round towers of 72, and a ragged hole in it with rubble, spiked barricades and ballistas. Players can walk through; two catapults stand outside. All of it breaks like the houses (kits Rampart, Bastion, Breach, Rubble, Boulder, Catapult, Ballista, Spikes in `ServerStorage.VillageKit`).
+- **Changed:** Zone 2 reaches 64 studs further left (castle, hill, trench and bridge moved) and 48 further right. The other zones are where they were.
+- **Changed:** the zone's HP stays 62000; the town and its wall have about 30 % of it (`VillageConfig.Tough` 2.1 to 1.1): balance later.
+- **Changed:** the last shot of the giant's scene looks over the roofs at the castle (`BeastConfig.CastleFrom`); the taller houses hid it.
+- **Changed:** `docs/tools/town_layout.py` finds places for the houses along the roads by itself and can draw a map.
+- **Fixed:** the credits in the game now list the small things of 0.8.119 too.
+
+## 0.8.119 · 2027-01-01 · Milestone 8b: Zone 2's village is a small town
+- **Changed:** Zone 2 reaches 128 studs further to the left. The castle with its hill, trench and bridge moved there; the town fills the ground between. The other zones, the gate from Zone 1 and the gap to the lake are where they were.
+- **Added:** eight streets instead of one path: Gate Street, Palace Avenue, South Lane, Well Street, Cross Street, North Lane, Lake Street, and Mill Lane and Cottage Lane on the right. A second square with a fountain before the bridge, and a small court with a well.
+- **Changed:** 29 buildings instead of 13, 113 small things instead of 23. All of them break. The zone's HP stays 62000, the town now has about 15400 of it (was 5900) and the castle less: balance later.
+- **Added:** eight new small things in `ServerStorage.VillageKit`: Fountain, Bench, Cart, Snowman, Logs, Sign, Pine, Fence (CREDITS.md).
+- **Added:** `docs/tools/town_layout.py` works out `VillageConfig.Places` and keeps things off the streets, off each other and out of the freed giant's way.
+- **Changed:** Lake Street climbs to the ice wall of Zone 3, which now has its sign.
+- **Fixed:** the ground of the town and castle always counts as Zone 2 (`Area` in ZoneConfig, `ZoneConfig.IsNear`); the castle's far side was nearer to the middle of Zone 3.
+
 ## 0.8.118 · 2027-01-01 · Milestone 8b: one Golden form, the last rarity, with an aura
 - **Changed:** Golden is one last rarity over Mythic with one form per animal (always the highest shape, a bit bigger: `PetLookConfig.GoldenScale`), no longer a coat that any rarity can wear. It melts at 2x the species' highest rarity (`PetConfig.GetPower`). Golden pets of a lower rarity in old saves become that form.
 - **Changed:** merging climbs: 5 of the same pet and rarity make one of the next rarity, 5 of the species' highest make the Golden one (`PetConfig.GetMerged`). The Pets menu says what a merge makes and shows Golden as the rarity.

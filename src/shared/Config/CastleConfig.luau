@@ -21,9 +21,9 @@ CastleConfig.ZoneId = 2
 CastleConfig.Middle = 100
 
 -- From the plan to studs from the field's low corner. The castle stands on its hill (16 studs up) on the left side of the
--- zone, turned a quarter: its gate and bridge face the village (VillageConfig). Its middle is at (224, 376) in the world; the
+-- zone, turned a quarter: its gate and bridge face the village (VillageConfig). Its middle is at (416, 376) in the world; the
 -- hill, trench and bridge are terrain, saved with the place.
-CastleConfig.Place = CFrame.new(368, 16, 136) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(-CastleConfig.Middle, 0, -64)
+CastleConfig.Place = CFrame.new(608, 16, 136) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(-CastleConfig.Middle, 0, -64)
 
 -- The plan below is drawn for a castle 168 studs wide. Grow makes it wider (X: sides) and taller (Y: heights); the depth stays.
 CastleConfig.Grow = Vector2.new(1.19, 1.2)

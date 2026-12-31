@@ -23,13 +23,11 @@ end
 
 -- Loaded players standing in the zone who may melt there.
 function EventHelpers.PlayersInZone(zoneId: number): { Player }
-	local origin = ZoneConfig.Get(zoneId).Origin
 	local list = {}
 	for _, player in Players:GetPlayers() do
 		local root = EventHelpers.RootOf(player)
 		if player.Presence == Enum.PlayerPresence.Connected and DataService.IsReady(player) and root and ZoneAccessService.IsUnlocked(player, zoneId) then
-			local offset = Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z)
-			if offset.Magnitude <= ZoneConfig.GetReach(zoneId) and ZoneConfig.IsAtLevel(zoneId, root.Position.Y) then
+			if ZoneConfig.IsNear(zoneId, root.Position) then
 				table.insert(list, player)
 			end
 		end

@@ -129,8 +129,8 @@ BeastConfig.PassAt = 1.15 -- seconds after the hit: it runs past the camera
 -- The last shot: from the giant over to the castle, over the roofs of the village.
 BeastConfig.CastleAt = 2.6 -- seconds after PassAt
 BeastConfig.CastleSeconds = 2.8
-BeastConfig.CastleFrom = Vector3.new(-6, 24, 252)
-BeastConfig.CastleAim = Vector3.new(224, 62, 366)
+BeastConfig.CastleFrom = Vector3.new(-26, 64, 282)
+BeastConfig.CastleAim = Vector3.new(416, 62, 366)
 -- The second one, in seconds after OtherFreeAt: no wall to break and nobody to fight.
 BeastConfig.Other = {
 	ShakeAt = 7.4, -- it shakes the ice off

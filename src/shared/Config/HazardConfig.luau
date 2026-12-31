@@ -30,7 +30,7 @@ HazardConfig.FieldMargin = 12 -- studs around a zone's field where its hazards a
 
 HazardConfig.IciclesByZone = {
 	[2] = {
-		FromX = 146, -- the castle hill: none fall on the village
+		FromX = 338, -- the castle hill: none fall on the village
 		Interval = 7,
 		NearRange = 14,
 		WarnSeconds = 1.6,
