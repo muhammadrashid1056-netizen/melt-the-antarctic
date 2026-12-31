@@ -4,20 +4,24 @@
 -- where it stands. Where the owner walks meanwhile doesn't matter, until they are farther than Leash: then it comes back.
 -- Only the server decides: it reckons how long the pet needs to get there and what each strike melts. Clients show it: the spot is
 -- the attribute "Work" (Vector3) on the pet's entry in the owner's Pets folder (see PetsWorldController).
+-- One that slides goes right through the ice at times (PetConfig.Slide): PetSlide(ownerUserId, petId, from, to, seconds, dip) to
+-- all clients when it starts; dip: studs it sinks into the ice under it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local PetConfig = require(ReplicatedStorage.Shared.Config.PetConfig)
+local PetLookConfig = require(ReplicatedStorage.Shared.Config.PetLookConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local IceService = require(script.Parent.IceService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
+local Remotes = require(script.Parent.Parent.Remotes)
 
 local PetWork = {}
 
-export type Worker = { Id: number, Power: number, Entry: Instance? }
+export type Worker = { Id: number, Species: string, Rarity: number, Golden: boolean, Power: number, Entry: Instance? }
 
 type Spot = { ZoneId: number, Point: Vector3, Block: BasePart?, Stand: Vector3 }
 
@@ -27,10 +31,16 @@ type Job = {
 	NextHit: number,
 	Until: number, -- then it takes another spot
 	NextSearch: number,
+	SlideUntil: number, -- it is on its way through the ice
+	NextSlide: number, -- not before this
 }
 
 local jobs: { [Player]: { [number]: Job } } = {}
 local random = Random.new()
+local slid: RemoteEvent
+local body = OverlapParams.new() -- the same, for what is around a spot
+body.FilterType = Enum.RaycastFilterType.Exclude
+body.RespectCanCollide = true
 local walls = RaycastParams.new() -- everything solid but the characters
 walls.FilterType = Enum.RaycastFilterType.Exclude
 walls.RespectCanCollide = true
@@ -158,6 +168,103 @@ local function hasIce(spot: Spot): boolean
 	return field ~= nil and field:HasIceNear(spot.Point - BOX, spot.Point + BOX)
 end
 
+local function getHole(worker: Worker): number
+	return PetConfig.Get(worker.Species).Hole * PetLookConfig.GetScale(worker.Rarity, worker.Golden)
+end
+
+type Slide = { From: Vector3, To: Vector3, Lift: number, Dip: number, Ice: number } -- Lift: studs from its feet up to the middle of the hole. Ice: studs of ice in its way
+
+-- Something solid that no pet melts: rock, a frozen animal, a stone wall.
+local function isBarred(at: Vector3, clear: boolean): boolean
+	for _, part in workspace:GetPartBoundsInRadius(at, 1.4, body) do
+		local inClearIce = clear and part.Name ~= "Ice" -- Zone 1's own ice is blocks; what else is there is an animal
+		if part ~= workspace.Terrain and part:GetAttribute("Melts") ~= true and (inClearIce or not MeltConfig.IsIce(at, part.Material)) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The way through the ice in front of a pet, if there is a good one: in at this side and out at the other.
+local function findSlide(spot: Spot, stand: Vector3, radius: number): Slide?
+	local slide = PetConfig.Slide
+	local field = ZoneService.GetField(spot.ZoneId)
+	local way = (spot.Point - stand) * Vector3.new(1, 0, 1)
+	if not field or way.Magnitude < 0.5 then
+		return nil
+	end
+	way = way.Unit
+	local half = Vector3.one
+	local lift, most, groove = radius * 0.8, slide.Most, false
+	local ahead = stand + Vector3.new(0, lift, 0)
+	if not field:HasIceNear(ahead - half, ahead + way * 9 + half) and not field:HasIceNear(ahead - half + way * 9, ahead + half) then
+		-- Ice only under its feet.
+		groove, most, lift = true, slide.Groove, -radius * 0.2
+		stand = Vector3.new(stand.X, field:GetHeight(stand), stand.Z)
+	end
+	local cave = field.Config.Basin ~= nil and field.Config.Basin.Cave == true -- GetGround would be its roof
+	local grounded = field.Config.Basin ~= nil or field.Config.OnLand == true
+	local first: number?, last, stop = nil, 0, most
+	for gone = 0, most, 2 do
+		local at = stand + way * gone + Vector3.new(0, lift, 0)
+		local ground = if cave then field:GetHeight(at) elseif grounded then field:GetGround(at) else nil
+		if (ground and ground > stand.Y + 2.5) or isBarred(at + way, spot.ZoneId == 1) then
+			stop = gone - 2
+			break
+		end
+		local below = Vector3.new(0, if groove then radius * 0.6 else 0, 0)
+		if field:HasIceNear(at - half - below, at + half - below) then
+			first = first or gone
+			last = gone
+		elseif first and gone - last >= slide.After then
+			stop = gone
+			break
+		elseif not first and gone > 10 then
+			return nil
+		end
+	end
+	if not first or last - first < 3 or stop < first + 4 then
+		return nil
+	end
+	local to = stand + way * stop
+	if groove then
+		to = stand + way * math.min(last, stop)
+	elseif stop > last + 1 then
+		-- Out in the open: on the ground there, or else it stays in its tunnel.
+		local floor = workspace:Raycast(to + Vector3.new(0, 3, 0), Vector3.new(0, -8, 0), walls)
+		to = if floor then Vector3.new(to.X, floor.Position.Y, to.Z) else stand + way * math.max(last - 2, first + 2)
+	end
+	return { From = stand, To = to, Lift = lift, Dip = if groove then radius else 0, Ice = last - first + 2 }
+end
+
+local function startSlide(player: Player, worker: Worker, job: Job, spot: Spot, slide: Slide, radius: number)
+	local config = PetConfig.Slide
+	local seconds = PetConfig.GetSlideSeconds((slide.To - slide.From).Magnitude + config.Back)
+	local now = os.clock()
+	job.SlideUntil = now + config.Wind + seconds
+	job.NextSlide = job.SlideUntil + config.Rest
+	job.Stand = slide.To
+	slid:FireAllClients(player.UserId, worker.Id, slide.From, slide.To, seconds, slide.Dip)
+	show(worker, slide.To)
+	local up = Vector3.new(0, slide.Lift, 0)
+	local start = slide.From - (slide.To - slide.From).Unit * config.Back
+	local power = worker.Power * PetConfig.Work.StrikeEvery * config.Power
+	task.spawn(function()
+		local gone = 0
+		local before = start
+		while gone < 1 and player.Parent do
+			local time = os.clock() - now - config.Wind + config.Early
+			local share = PetConfig.GetSlideShare(time / seconds)
+			if share > gone then
+				local place = start:Lerp(slide.To, share)
+				IceService.StrikePath(player, before + up, place + up, radius, power * (share - gone), false, true, radius)
+				gone, before = share, place
+			end
+			task.wait(0.07)
+		end
+	end)
+end
+
 -- One step for a player's pets. Adds what they struck to `events` ({ownerUserId, petId, x, y, z}).
 function PetWork.Step(player: Player, root: BasePart, workers: { Worker }, events: { { any } })
 	local work = PetConfig.Work
@@ -186,9 +293,18 @@ function PetWork.Step(player: Player, root: BasePart, workers: { Worker }, event
 	for _, worker in workers do
 		local job = mine[worker.Id]
 		if not job then
-			local fresh: Job = { Spot = nil, Stand = home - Vector3.new(0, 3, 0), NextHit = 0, Until = 0, NextSearch = now + random:NextNumber(0.5, 2) }
+			local fresh: Job = { Spot = nil, Stand = home - Vector3.new(0, 3, 0), NextHit = 0, Until = 0, NextSearch = now + random:NextNumber(0.5, 2), SlideUntil = 0, NextSlide = 0 }
 			mine[worker.Id] = fresh
 			job = fresh
+		end
+		if job.SlideUntil > 0 then
+			if now < job.SlideUntil then
+				continue
+			end
+			-- Through: it looks for more from where it came out.
+			job.SlideUntil = 0
+			job.Spot = nil
+			job.NextSearch = now + random:NextNumber(work.Pause.Min, work.Pause.Max)
 		end
 		local spot = job.Spot
 		if spot and (spot.Point - home).Magnitude > work.Leash then
@@ -224,11 +340,19 @@ function PetWork.Step(player: Player, root: BasePart, workers: { Worker }, event
 			job.NextHit = math.max(job.NextHit + work.StrikeEvery, now + work.StrikeEvery * 0.5)
 			local damage = worker.Power * work.StrikeEvery
 			local block = spot.Block
+			local radius = getHole(worker)
+			if not block and now >= job.NextSlide and PetLookConfig.Species[worker.Species].Slides and random:NextNumber() < PetConfig.Slide.Chance then
+				local slide = findSlide(spot, job.Stand, radius)
+				if slide and IceService.CanBore(player, spot.ZoneId, slide.Ice, radius) then
+					startSlide(player, worker, job, spot, slide, radius)
+					continue
+				end
+			end
 			local hit
 			if block then
 				hit = IceService.DamageBlock(player, block, damage)
 			else
-				hit = IceService.DamageField(player, spot.ZoneId, spot.Point, MeltConfig.PetBrush, damage)
+				hit = IceService.DamageField(player, spot.ZoneId, spot.Point, { Radius = radius, Power = 1 }, damage)
 			end
 			if not hit then
 				job.Until = 0
@@ -240,6 +364,7 @@ function PetWork.Step(player: Player, root: BasePart, workers: { Worker }, event
 end
 
 function PetWork.Start()
+	slid = Remotes.Event("PetSlide")
 	local function leaveOut()
 		local out: { Instance } = {}
 		for _, player in Players:GetPlayers() do
@@ -248,6 +373,7 @@ function PetWork.Start()
 			end
 		end
 		walls.FilterDescendantsInstances = out
+		body.FilterDescendantsInstances = out
 	end
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(leaveOut)

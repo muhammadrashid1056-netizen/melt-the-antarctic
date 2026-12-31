@@ -12,6 +12,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local ToolConfig = require(ReplicatedStorage.Shared.Config.ToolConfig)
 local ToolWait = require(ReplicatedStorage.Shared.Util.ToolWait)
 local ToolThrow = require(ReplicatedStorage.Shared.Util.ToolThrow)
@@ -43,10 +44,11 @@ end
 -- Breaks the ice on one piece of the way. Returns what is left of the power.
 local function cut(player: Player, from: Vector3, to: Vector3, radius: number, left: number, remaining: number): number
 	local share = math.min((to - from).Magnitude / math.max(remaining, 1) * FRONT, 1)
-	return left - IceService.StrikePath(player, from, to, radius, left * share)
+	return left - IceService.StrikePath(player, from, to, radius, left * share, nil, nil, radius * MeltConfig.Bore.Core)
 end
 
-local function fly(player: Player, flight: Flight, toolId: string, throw: ToolConfig.Throw, path: ToolThrow.Path)
+local function fly(player: Player, flight: Flight, toolId: string, throw: ToolConfig.Throw, path: ToolThrow.Path, form: number)
+	local radius = throw.Radius * (1 + MeltConfig.RadiusPerForm * (form - 1))
 	-- There. Each piece is struck just before the weapon gets to it (IceService.GetLead), so the ice breaks as it touches it.
 	local lead = IceService.GetLead(player, ToolThrow.GetPlace(path, path.Seconds))
 	local swing = IceService.GetToolDamage(player, toolId)
@@ -65,8 +67,8 @@ local function fly(player: Player, flight: Flight, toolId: string, throw: ToolCo
 		local before = gone
 		gone = math.min(gone + STEP, path.Seconds)
 		local at = ToolThrow.GetPlace(path, gone)
-		left = cut(player, place, at, throw.Radius, left, (path.Seconds - before) * ToolThrow.GetVelocity(path, before).Magnitude)
-		IceService.StrikeEventBlocks(player, place, at, throw.Radius, swing * throw.Out, struck)
+		left = cut(player, place, at, radius, left, (path.Seconds - before) * ToolThrow.GetVelocity(path, before).Magnitude)
+		IceService.StrikeEventBlocks(player, place, at, radius, swing * throw.Out, struck)
 		place = at
 	end
 	-- It sticks there.
@@ -100,8 +102,8 @@ local function fly(player: Player, flight: Flight, toolId: string, throw: ToolCo
 		end
 		gone = math.min(gone + STEP, back.Seconds)
 		local at = ToolThrow.GetBackPlace(back, eye, gone)
-		left = cut(player, place, at, throw.Radius, left, (eye - place).Magnitude)
-		IceService.StrikeEventBlocks(player, place, at, throw.Radius, swing * throw.Back, struck)
+		left = cut(player, place, at, radius, left, (eye - place).Magnitude)
+		IceService.StrikeEventBlocks(player, place, at, radius, swing * throw.Back, struck)
 		place = at
 	end
 	if eye and not flight.Gone then
@@ -139,7 +141,7 @@ local function tryThrow(player: Player, target: Vector3): boolean
 	flights[player] = flight
 	player:SetAttribute("ToolOut", toolId)
 	thrown:FireAllClients(player, toolId, path.From, path.Velocity, path.Seconds)
-	task.spawn(fly, player, flight, toolId, throw, path)
+	task.spawn(fly, player, flight, toolId, throw, path, ToolConfig.GetForm(level))
 	return true
 end
 

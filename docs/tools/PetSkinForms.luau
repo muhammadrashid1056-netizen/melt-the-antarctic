@@ -286,8 +286,73 @@ local function fox(form: Baker.Form): { Baker.Patch }
 	return list
 end
 
-function Forms.Pattern(species: string, form: Baker.Form, rarity: number): { Baker.Patch }
-	if species == "BabySabertooth" then
+-- The golden wolf's marks of light: a sun on each shoulder, flames on the hips, a ring round each leg, a line of diamonds down its back.
+local function sun(form: Baker.Form): { Baker.Patch }
+	local list: { Baker.Patch } = {}
+	local lift = 0.014
+	local function line(hit: Baker.Dot?, path: { { number } }, wide: number, closed: boolean?)
+		if hit then
+			table.insert(list, Baker.Line(form, hit, path, wide, "Mark", lift, closed))
+		end
+	end
+	for side = -1, 1, 2 do
+		local shoulder = Baker.Hit(form, V(side * 1.8, 1.98, -0.5), V(-side, 0, 0))
+		local ring = {}
+		for i = 0, 15 do
+			local a = i / 16 * math.pi * 2
+			table.insert(ring, { math.cos(a) * 0.13, math.sin(a) * 0.13 })
+		end
+		line(shoulder, ring, 0.045, true)
+		for i = 0, 9 do
+			local a = i / 10 * math.pi * 2
+			local path = {}
+			for k = 0, 6 do
+				local r = 0.19 + k / 6 * (if i % 2 == 0 then 0.17 else 0.1)
+				local bend = a + k / 6 * 0.28
+				table.insert(path, { math.cos(bend) * r, math.sin(bend) * r })
+			end
+			line(shoulder, path, 0.042)
+		end
+		for k = -1, 1 do
+			local path = {}
+			for i = 0, 12 do
+				local t = i / 12
+				table.insert(path, { (math.sin(t * 2.7) * 0.13 - 0.07) * side, (t - 0.4) * 0.56 })
+			end
+			line(Baker.Hit(form, V(side * 1.8, 2 + k * 0.17, 0.72 + k * 0.05), V(-side, 0, 0)), path, 0.07 - math.abs(k) * 0.014)
+		end
+	end
+	for i = 0, 8 do
+		local hit = Baker.Hit(form, V(-0.02, 4, -0.62 + i * 0.19), -Vector3.yAxis)
+		if hit then
+			local size = 0.075 + 0.045 * math.sin((i + 0.5) / 9 * math.pi)
+			table.insert(list, Baker.Spot(form, hit, size * 0.62, size, 0, "Mark", lift))
+		end
+	end
+	for _, leg in { "FL", "FR", "BL", "BR" } do
+		local at = form.Joints[`{leg}3`]
+		for k = 0, 1 do
+			-- Short strokes that touch, so that they make one ring: a broad one and a fine one below it.
+			for i = 0, 13 do
+				local a = i / 14 * math.pi * 2
+				local way = V(math.cos(a), 0, math.sin(a))
+				local hit = Baker.Hit(form, V(at.X, at.Y + 0.1 + k * 0.1, at.Z) + way * 0.36, -way)
+				if hit then
+					-- Spot measures across the leg only where it faces forwards or back.
+					local level = math.abs(hit.Normal.Z) > 0.9
+					local long, high = 0.06, if k == 1 then 0.024 else 0.012
+					table.insert(list, Baker.Spot(form, hit, if level then long else high, if level then high else long, 0, "Mark", lift))
+				end
+			end
+		end
+	end
+	return list
+end
+
+function Forms.Pattern(species: string, form: Baker.Form, rarity: number, golden: boolean?): { Baker.Patch }
+	if species == "DireWolfPup" and golden then
+		return sun(form)
+	elseif species == "BabySabertooth" then
 		return leopard(form, rarity)
 	elseif species == "ArcticFox" and rarity >= 4 then
 		return fox(form)

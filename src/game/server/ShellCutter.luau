@@ -405,8 +405,12 @@ function ShellCutter.Bore(self: ShellCutter, index: number)
 	start(self)
 end
 
-function ShellCutter.Strike(self: ShellCutter, stroke: MeltConfig.Stroke, hp: number)
+-- `through`: something flew through here; its hole is open at once.
+function ShellCutter.Strike(self: ShellCutter, stroke: MeltConfig.Stroke, hp: number, through: boolean?)
 	local config = CastleConfig.Strike
+	if through then
+		hp = math.max(hp, config.Stages[#config.Stages].Hp)
+	end
 	local spot = stroke.From // SPOT
 	local before = self._spots[spot] or 0
 	local spent = before + hp

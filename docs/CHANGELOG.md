@@ -6,6 +6,57 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.118 · 2027-01-01 · Milestone 8b: one Golden form, the last rarity, with an aura
+- **Changed:** Golden is one last rarity over Mythic with one form per animal (always the highest shape, a bit bigger: `PetLookConfig.GoldenScale`), no longer a coat that any rarity can wear. It melts at 2x the species' highest rarity (`PetConfig.GetPower`). Golden pets of a lower rarity in old saves become that form.
+- **Changed:** merging climbs: 5 of the same pet and rarity make one of the next rarity, 5 of the species' highest make the Golden one (`PetConfig.GetMerged`). The Pets menu says what a merge makes and shows Golden as the rarity.
+- **Changed:** new golden coats for all seven: warm gold with cream and deep gold, their markings glow. New skins baked, the golden skins of the lower rarities removed from the place.
+- **Added:** an aura round every golden pet (`PetLookConfig.Aura`, `buildAura` in PetRigs): warm light, a soft shine, two fine gold ribbons that run round it, small rising motes. In Low Performance mode only the soft shine is left.
+- **Changed:** the golden dire wolf has no spikes and no hard mane (`GoldenSmooth`). A glowing sun on each shoulder, flames on its hips, rings round its legs, a line of diamonds down its back.
+- **Changed:** the Debug buttons go through five rarities, Golden, all of them, none.
+
+## 0.8.117 · 2026-12-31 · Milestone 8b: clean tunnels, and the penguin slides through the ice
+- **Changed:** holes are round and as wide as the weapon, projectile or pet. Cells at the edge only lose the part that lies in the hole, instead of whole 4-stud cells or nothing (`MeltField.Hit`; `MeltConfig.Swell`, `Ragged`, `SinkMost`).
+- **Added:** what flies through ice bores a tunnel all along its way, even where it is too weak for that ice: axe, plasma drill, lava, comet, penguin (`core` in `IceService.StrikePath`). `MeltConfig.Bore` limits how much of that is free per player; when little is left the tunnel gets narrower. The free part pays like other melted ice.
+- **Fixed:** the thrown axe breaks its way back too, in a tunnel of its own if you have moved. Its hole grows with its form. The last wall on the way out of a structure counts as well.
+- **Changed:** Lighter hole 5 to 3.5 studs, Blowtorch 3.5 to 3, thrown axe 4.5 to 5.
+- **Changed:** pets' holes follow their size and rarity (`PetConfig` `Hole` × `PetLookConfig.RarityScale`), from fox and gecko up to the mammoth. `MeltConfig.PetBrush` is gone.
+- **Added:** the penguin slides right through the ice and out on the other side (`PetConfig.Slide`, `PetWork`, new remote `PetSlide`): the server picks the way, every client shows the same slide. Over flat ice it cuts a groove. Rock and frozen animals stop it. This replaces the slide that bounced off.
+- **Added:** when you are far away the penguin comes to you on its belly, faster than other pets run, and glides to a stop.
+
+## 0.8.116 · 2026-12-31 · Milestone 8b: the penguin, the last pet that was a ball
+- **Added:** the penguin has its real look, sculpted whole. Six looks: little blue penguin, gentoo, rockhopper (yellow crest, red eyes), emperor (golden ears, short silver mantle), the emperor of them all (ruby mantle with a lit hem, long golden plumes), Golden.
+- **Added:** four ways to go at the ice, never the same twice in a row (`PetLookConfig.Moves`): slap left and right, three quick pecks, a whirl with both flippers out, a run-up and a belly slide into the ice with a puff of snow. How it looks only: the damage is the same.
+- **Added:** waddles with its head level, slides on its belly when it is in a hurry and glides to a stop (`Slides`, `PetLookConfig.Slide`, `posePenguin` in PetRigs). Flaps, preens, calls, shakes, lies down to rest.
+- **Added:** it aims at the ice that is really left and follows it as it melts.
+- **Changed:** `PetRigs.Strike` returns the time of every hit, not just one.
+- **Added:** Debug button "Penguin: next look (lent)". **Tools:** `docs/tools/PetPenguin.luau`.
+
+## 0.8.115 · 2026-12-31 · Milestone 8b: the gecko takes the seal pup's place, and climbs
+- **Changed:** the seal pup is now a gecko. Its id stays `SealPup`, so saves and eggs are untouched: every seal pup becomes a gecko.
+- **Added:** six looks, sculpted whole: sage, lemon leopard gecko with a fat ringed tail, day gecko (green, red marks), electric blue with an orange belly, stripes and a small crest, the jewel (pearl to emerald, a lit sail, a frill, a tail like a leaf), Golden.
+- **Added:** crawling (`Crawls`, `poseGecko` in PetRigs): feet hold on while the spine winds and the wave runs on through the tail. Rears up and slaps the ice, licks its eye, does push-ups, waves its tail, lies flat to rest.
+- **Added:** it climbs up the ice it melts where the wall is high and even enough (`PetLookConfig.Climb`, `wallAhead` in PetsWorldController), follows it as it melts and comes down.
+- **Added:** Debug button "Gecko: next look (lent)". **Tools:** `docs/tools/PetGecko.luau`.
+
+## 0.8.114 · 2026-12-31 · Milestone 8b: the snow owl flies naturally, white Mythic, bigger owls and mammoths
+- **Changed:** the Mythic snow owl is pure white with fine dark dashes and blue eyes, its feathers turning to ice blue with a line of light along each, threads of light on its wings and a faint trail (after the owner's two pictures).
+- **Changed:** flying reworked. The beat runs along the wing as a wave, the wing draws in at the wrist on the way up, every flight feather bends (bones `VL1`-`VR9`). It beats a few times and glides, leans into its turns, comes down on the way to its spot, flares and lands. All of it follows soft springs (`follow` in PetRigs), and it has momentum (`FlyMomentum`, `FlySwing`, `FlyBrake` in `PetLookConfig.Walk`).
+- **Changed:** softer down on all owls, no neck gap, thicker legs. Owls 40% bigger (0.8 to 1.12), mammoths 13% (0.95 to 1.07).
+- **Added:** a pet that flies stays lower where there is something over it (not checked in the cavern yet).
+
+## 0.8.113 · 2026-12-31 · Milestone 8b: the snow owl, the first pet that flies
+- **Added:** the snow owl has its real look instead of the ball, sculpted whole with layered feathers. Six looks: oat, snow white with black bars, petrol with ear tufts, dawn (white to rose, three plumes), the southern lights (dark, wings and long plumes shine from green to pink), Golden.
+- **Added:** flying (`Flies`, `PetLookConfig.Wing`, `poseBird` in PetRigs): beats its wings, glides when it is fast, hovers at the ice and strikes with its claws, lands to rest and folds its wings feather by feather. Turns its head far round, stretches its wings, shakes.
+- **Added:** Debug button "Snow owl: next look (lent)".
+- **Fixed:** joints of a pet can come from the skin's bones: a model can't keep as many attributes as the owl needs, and lost those of one wing.
+- **Tools:** `docs/tools/PetOwl.luau`; the baker can blend one feather over several bones (`Pull`).
+
+## 0.8.112 · 2026-12-31 · Milestone 8b: the baby mammoth
+- **Added:** the mammoth has its real look instead of the ball: sculpted whole (body, head, trunk, tusks in one skin) on the proportions of the chosen store model, with hanging locks of fur. Six looks: dusty calf, cocoa, dark with straw-coloured fur ends and big tusks, the old one of the forest (moss, rings of light in its tusks), the hearth (fire along its spine, four tusks, embers), Golden.
+- **Added:** a trunk with six joints: swings, feels over the ground, goes up when it trumpets or rears. A heavy animal trots faster instead of galloping (`Gallop`), and nods less (`Nod`).
+- **Added:** Debug button "Baby mammoth: next look (lent)".
+- **Tools:** `docs/tools/PetMammoth.luau`; `Baker.Store` stores a skin and puts it into the model.
+
 ## 0.8.111 · 2026-12-31 · Milestone 8b: pets with one smooth skin (on the owner's request)
 - **Changed:** the wolf, fox and snow leopard have one sculpted body each, from neck to tail tip, that bends with the skeleton: no gaps, steps or creases at the neck, shoulders and hips. Colours melt into each other (darker back, light belly, socks, tail tip). Heads, ears and paws are the same as before. 27 skins (one per look, own meshes in the owner's account); how: `docs/tools/README.md`.
 - **Changed:** soft tails instead of the faceted blocks (wolf; fox up to Epic); flat patterns instead of raised spots; clean Plaster instead of stained Concrete.

@@ -116,7 +116,9 @@ local function sanitize(data: PlayerData)
 		if valid and PetConfig.IsValidRarity(pet.Species, pet.Rarity) and #clean < PetConfig.MaxOwned then
 			seen[id] = true
 			highest = math.max(highest, id)
-			table.insert(clean, { Id = id, Species = pet.Species, Rarity = pet.Rarity, Golden = pet.Golden == true })
+			-- There is one golden form of each species; older saves may have golden ones of a lower rarity.
+			local golden = pet.Golden == true
+			table.insert(clean, { Id = id, Species = pet.Species, Rarity = if golden then PetConfig.Get(pet.Species).MaxRarity else pet.Rarity, Golden = golden })
 		end
 	end
 	data.Pets = clean
@@ -191,9 +193,9 @@ local function onUnequip(player: Player, petId: unknown): (boolean, string?)
 	return true, nil
 end
 
--- Merging: PetConfig.MergeCount (5) pets of the same species AND rarity, none Golden, become one Golden pet
--- of that species and rarity (melts at GoldenMultiplier). Pets that are not equipped are used first; if an
--- equipped pet has to be used, the Golden takes its slot. The merge is saved straight away.
+-- Merging: PetConfig.MergeCount (5) pets of the same species AND rarity, none Golden, become one of the
+-- next rarity; five of the species' highest become its Golden form (PetConfig.GetMerged). Pets that are not equipped are used first; if an
+-- equipped pet has to be used, the new one takes its slot. The merge is saved straight away.
 local function onMerge(player: Player, speciesId: unknown, rarity: unknown): (boolean, string?, number?)
 	if type(speciesId) ~= "string" or type(rarity) ~= "number" or rarity ~= math.floor(rarity) then
 		return false, "Unknown pet"
@@ -229,7 +231,7 @@ local function onMerge(player: Player, speciesId: unknown, rarity: unknown): (bo
 	end)
 
 	local used: { [number]: boolean } = {}
-	local inheritedSlot: number? = nil -- position in EquippedPets the Golden takes over
+	local inheritedSlot: number? = nil -- position in EquippedPets the new one takes over
 	for index = 1, need do
 		local id = matches[index].Id
 		used[id] = true
@@ -245,15 +247,16 @@ local function onMerge(player: Player, speciesId: unknown, rarity: unknown): (bo
 			table.insert(kept, pet)
 		end
 	end
-	local golden: Pet = { Id = data.NextPetId, Species = speciesId, Rarity = rarity, Golden = true }
+	local newRarity, golden = PetConfig.GetMerged(speciesId, rarity)
+	local merged: Pet = { Id = data.NextPetId, Species = speciesId, Rarity = newRarity, Golden = golden }
 	data.NextPetId += 1
-	table.insert(kept, golden)
+	table.insert(kept, merged)
 	data.Pets = kept
 
 	local equipped: { number } = {}
 	for position, id in data.EquippedPets do
 		if position == inheritedSlot then
-			table.insert(equipped, golden.Id)
+			table.insert(equipped, merged.Id)
 		elseif not used[id] then
 			table.insert(equipped, id)
 		end
@@ -262,7 +265,7 @@ local function onMerge(player: Player, speciesId: unknown, rarity: unknown): (bo
 
 	publish(player, data)
 	task.spawn(DataService.SaveNow, player)
-	return true, nil, golden.Id
+	return true, nil, merged.Id
 end
 
 -- Public API ----------------------------------------------------------------
@@ -294,7 +297,7 @@ function PetService.Grant(player: Player, speciesId: string, rarity: number, gol
 	if #data.Pets >= PetConfig.MaxOwned then
 		return nil, "Your pet collection is full"
 	end
-	local pet: Pet = { Id = data.NextPetId, Species = speciesId, Rarity = rarity, Golden = golden == true }
+	local pet: Pet = { Id = data.NextPetId, Species = speciesId, Rarity = if golden then PetConfig.Get(speciesId).MaxRarity else rarity, Golden = golden == true }
 	data.NextPetId += 1
 	table.insert(data.Pets, pet)
 	publish(player, data)
@@ -311,7 +314,7 @@ function PetService.DebugLend(player: Player, species: string): string
 	end
 	local all = #PetConfig.Rarities
 	local before = lent[player] and lent[player][1]
-	local look = if before and before.Species ~= species then 1 else ((nextLook[player] or 0) + 1) % (all + 4)
+	local look = if before and before.Species ~= species then 1 else ((nextLook[player] or 0) + 1) % (all + 3)
 	nextLook[player] = look
 	local pets: { Pet } = {}
 	local function lend(rarity: number, golden: boolean)
@@ -322,15 +325,15 @@ function PetService.DebugLend(player: Player, species: string): string
 	if look >= 1 and look <= all then
 		lend(look, false)
 		said = PetConfig.Rarities[look].Id
-	elseif look == all + 1 or look == all + 2 then
-		local rarity = if look == all + 1 then 3 else all
-		lend(rarity, true)
-		said = `Golden {PetConfig.Rarities[rarity].Id}`
-	elseif look == all + 3 then
+	elseif look == all + 1 then
+		lend(all, true)
+		said = "Golden"
+	elseif look == all + 2 then
 		for rarity = 1, all do
 			lend(rarity, false)
 		end
-		said = "all rarities"
+		lend(all, true)
+		said = "all of them"
 	end
 	lent[player] = pets
 	publish(player, data)
@@ -384,6 +387,9 @@ local function autoMeltTick()
 			for _, pet in PetService.GetEquipped(player) do
 				table.insert(workers, {
 					Id = pet.Id,
+					Species = pet.Species,
+					Rarity = pet.Rarity,
+					Golden = pet.Golden,
 					Power = PetConfig.GetPower(pet.Species, pet.Rarity, pet.Golden),
 					Entry = folder:FindFirstChild(tostring(pet.Id)),
 				})

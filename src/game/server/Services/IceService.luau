@@ -61,6 +61,7 @@ local IceService = {}
 local lastHitAt: { [Player]: number } = {}
 local readyClocks: { [Player]: { [string]: number } } = {} -- last hit per weapon with a cooldown, "" for all others
 local lastShownAt: { [Player]: number } = {}
+local bores: { [Player]: { Saved: number, At: number } } = {} -- seconds of free boring (MeltConfig.Bore) a player had left, and when
 local heats: { [Player]: ToolHeat.State } = {} -- of weapons that overheat
 local meltShown: UnreliableRemoteEvent
 local shotHandler: ((Shot) -> ())? = nil -- ShotService
@@ -433,7 +434,8 @@ local function onMeltPoint(player: Player, target: unknown, inAir: unknown)
 		return
 	end
 	showMelt(player, point, true)
-	if breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, eye, point), damage)) and toolHitHandler then
+	local removed = field:Hit(MeltConfig.GetStroke(brush, eye, point), damage)
+	if breakIce(player, zoneId, field, removed) and toolHitHandler then
 		toolHitHandler(player, point, field)
 	end
 	if tool.Swing then
@@ -536,7 +538,32 @@ function IceService.DamageField(player: Player, zoneId: number, point: Vector3, 
 	if not field or damage <= 0 or damage ~= damage or not DataService.IsReady(player) or not ZoneAccessService.IsUnlocked(player, zoneId) then
 		return false
 	end
-	return breakIce(player, zoneId, field, field:Hit(MeltConfig.GetStroke(brush, point, point), damage * brush.Power))
+	local removed = field:Hit(MeltConfig.GetStroke(brush, point, point), damage * brush.Power)
+	return breakIce(player, zoneId, field, removed)
+end
+
+-- Seconds of free boring this player has left.
+local function getSaved(player: Player): number
+	local now = os.clock()
+	local bore = bores[player]
+	if not bore then
+		bore = { Saved = MeltConfig.Bore.Saved, At = now }
+		bores[player] = bore
+	end
+	bore.Saved = math.min(bore.Saved + now - bore.At, MeltConfig.Bore.Saved)
+	bore.At = now
+	return bore.Saved
+end
+
+-- Whether a player may bore a tunnel this long (studs of ice) without any power of its own.
+function IceService.CanBore(player: Player, zoneId: number, length: number, radius: number): boolean
+	local field = ZoneService.GetField(zoneId)
+	if not field or field.CellsLeft <= 0 then
+		return false
+	end
+	local cells = math.max(length / MeltConfig.Cell, 1) * math.pi * (radius / MeltConfig.Cell + MeltConfig.Swell) ^ 2
+	-- With some left over, or the tunnel would get narrow at the end.
+	return (getSaved(player) - MeltConfig.Bore.Saved * 0.25) * field.HpTotal / MeltConfig.Bore.Seconds >= cells * field.HpLeft / field.CellsLeft
 end
 
 -- HP one hit of this player's tool takes, with everything that makes it stronger (ThrowService).
@@ -547,21 +574,38 @@ end
 
 -- Breaks the ice along a line with up to `damage` HP, in the zones the player may melt. The caller has checked everything else.
 -- `near`: if there is no ice right there, it goes to the nearest that holds what stands there. `quiet`: this
--- sets off nothing else (OnToolHit). Returns the HP that went.
-function IceService.StrikePath(player: Player, from: Vector3, to: Vector3, radius: number, damage: number, near: boolean?, quiet: boolean?): number
-	if damage <= 0 or damage ~= damage or not DataService.IsReady(player) then
+-- sets off nothing else (OnToolHit). `core`: it flies through, and a tunnel of this radius opens all along (MeltConfig.Bore).
+-- Returns the HP that went, without what was free.
+function IceService.StrikePath(player: Player, from: Vector3, to: Vector3, radius: number, damage: number, near: boolean?, quiet: boolean?, core: number?): number
+	if (damage <= 0 and not core) or damage ~= damage or not DataService.IsReady(player) then
 		return 0
 	end
+	-- Either end: on its way out of the ice the last wall counts too.
 	local zoneId, field = fieldAt(to, radius)
+	if not field then
+		zoneId, field = fieldAt(from, radius)
+	end
+	if not field then
+		zoneId, field = fieldAt((from + to) / 2, radius)
+	end
 	if not zoneId or not field or not ZoneAccessService.IsUnlocked(player, zoneId) or ZoneService.IsFinishing(zoneId) then
 		return 0
 	end
-	local removed = field:Hit({ From = from, To = to, FromRadius = radius, ToRadius = radius }, damage, not near)
+	local rate = field.HpTotal / MeltConfig.Bore.Seconds
+	local saved = if core then getSaved(player) else 0
+	if core then
+		-- When little is left the tunnel gets narrower, rather than stopping halfway.
+		core *= MeltConfig.Bore.Narrow + (1 - MeltConfig.Bore.Narrow) * math.min(saved / MeltConfig.Bore.Saved * 2.5, 1)
+	end
+	local removed, free = field:Hit({ From = from, To = to, FromRadius = radius, ToRadius = radius }, math.max(damage, 0), not near, core, if core then saved * rate else nil)
+	if free > 0 then
+		bores[player].Saved -= free / rate
+	end
 	if breakIce(player, zoneId, field, removed) and not quiet and toolHitHandler then
 		toolHitHandler(player, removed.Position, field)
 	end
 	ZoneService.ShowNow(zoneId)
-	return removed.Hp
+	return removed.Hp - free
 end
 
 -- The same for event blocks near a line, each once per `struck` table.
@@ -696,6 +740,7 @@ function IceService.Start()
 		lastHitAt[player] = nil
 		lastShownAt[player] = nil
 		heats[player] = nil
+		bores[player] = nil
 		readyClocks[player] = nil
 		partBlocks[player] = nil
 	end)

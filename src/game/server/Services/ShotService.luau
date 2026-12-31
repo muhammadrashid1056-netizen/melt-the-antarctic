@@ -147,7 +147,7 @@ local function fly(shot: Shot, flight: ToolConfig.Shot)
 		place = ground or place
 		local radius = if bolt.Grown then flight.GrowRadius * wider else shot.Radius
 		-- Never all of it at once: it has to get to the ground. Aimed at a crag: the ice that holds it.
-		left -= IceService.StrikePath(player, before, place, radius, left * (1 - (1 - SHOT_SHARE) ^ pieces), flown <= touchAt and nextAt > touchAt)
+		left -= IceService.StrikePath(player, before, place, radius, left * (1 - (1 - SHOT_SHARE) ^ pieces), flown <= touchAt and nextAt > touchAt, nil, radius * MeltConfig.Bore.Core)
 		IceService.StrikeEventBlocks(player, before, place, radius, shot.Damage, shot.Struck)
 		if ground then
 			hitRound(shot, place, (if bolt.Grown then flight.GrowBlast else flight.Blast) * wider, left)
@@ -178,7 +178,7 @@ local function pour(shot: Shot, flow: ToolConfig.Flow)
 		local a, b = ToolConfig.GetShotPlace(flow, eye, velocity, from), ToolConfig.GetShotPlace(flow, eye, velocity, to)
 		after(shot, from, a, function()
 			-- Not all at once, or thick ice at its start would take everything.
-			left -= IceService.StrikePath(player, a, b, radius, left * 0.6)
+			left -= IceService.StrikePath(player, a, b, radius, left * 0.6, nil, nil, radius * MeltConfig.Bore.Core)
 			IceService.StrikeEventBlocks(player, a, b, radius, shot.Damage, shot.Struck)
 		end)
 		from = to
@@ -327,7 +327,7 @@ local function guide(player: Player, comet: Comet, toolId: string, config: ToolC
 		ToolComet.Step(config, state, ToolComet.Limit(config, eye, comet.Target), dt)
 		bank = math.min(bank + melt * (1 - config.BurstShare) / config.Seconds * dt, melt * 0.25)
 		local ahead = state.Place + state.Velocity * (IceService.GetLead(player, state.Place) + STEP)
-		bank -= IceService.StrikePath(player, state.Place, ahead, brush.Radius, bank, true)
+		bank -= IceService.StrikePath(player, state.Place, ahead, brush.Radius, bank, true, nil, brush.Radius * MeltConfig.Bore.Core)
 		IceService.StrikeEventBlocks(player, state.Place, ahead, brush.Radius, damage * (1 - config.BurstShare), struck)
 		for _, other in Players:GetPlayers() do
 			if other ~= player then

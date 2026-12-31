@@ -63,9 +63,22 @@ type Walker = {
 	Through: boolean, -- found no way round: it goes straight through
 	AimAt: Vector3?,
 	AimUntil: number,
+	Face: Vector3?, -- the ice that is left, for one that follows it as it melts
+	FaceOf: Vector3?, -- and the work this belongs to
 	Drawn: boolean,
+	Swing: number, -- radians per second it turns (only for one that flies)
+	Cling: number, -- 0 on the ground, 1 up on the ice (only for one that crawls)
+	Wall: CFrame?, -- where it clings, following the ice as it melts
+	WallGoal: CFrame?,
+	WallUntil: number, -- the wall was good until then
+	Drift: Vector3, -- studs per second it moves through the air (only for one that flies)
+	Room: number, -- studs over the ground to what is above it (only for one that flies)
 	Late: number, -- seconds not posed yet (far away: every third frame)
+	Dash: Dash?, -- it slides through the ice, or gets ready to
 }
+
+-- Start: where it stood. At: os.clock. Entry: where the ice begins, until it gets there.
+type Dash = { Start: Vector3, From: Vector3, To: Vector3, At: number, Seconds: number, Dip: number, Entry: Vector3? }
 
 local views: { [string]: PetView } = {} -- "<userId>:<petId>"
 local container: Folder
@@ -83,7 +96,7 @@ end
 
 local function buildModel(species: string, rarity: number, golden: boolean): (Model, BasePart)
 	local info = PetConfig.Get(species)
-	local size = 1.35 * PetLookConfig.RarityScale[math.clamp(rarity, 1, #PetLookConfig.RarityScale)]
+	local size = 1.35 * PetLookConfig.GetScale(rarity, golden)
 	local model = Instance.new("Model")
 	model.Name = species
 
@@ -153,7 +166,7 @@ local function between(range: NumberRange): number
 	return range.Min + math.random() * (range.Max - range.Min)
 end
 
-local function newWalker(rig: PetRigs.Rig?, size: number): Walker
+local function newWalker(rig: PetRigs.Rig?, size: number, slides: boolean): Walker
 	return {
 		Rig = rig,
 		Size = size,
@@ -168,7 +181,7 @@ local function newWalker(rig: PetRigs.Rig?, size: number): Walker
 		StayUntil = 0,
 		Catching = false,
 		NoticeAt = 0,
-		Leash = between(PetLookConfig.Roam.Leash),
+		Leash = between(if slides then PetLookConfig.Slide.Leash else PetLookConfig.Roam.Leash),
 		WatchFrom = 0,
 		Going = false,
 		RestSince = os.clock(),
@@ -181,6 +194,11 @@ local function newWalker(rig: PetRigs.Rig?, size: number): Walker
 		AimAt = nil,
 		AimUntil = 0,
 		Drawn = false,
+		Swing = 0,
+		Cling = 0,
+		WallUntil = 0,
+		Drift = Vector3.zero,
+		Room = 1000,
 		Late = 0,
 	}
 end
@@ -207,7 +225,7 @@ local function show(key: string, owner: Player, slot: number, species: string, r
 		Bob = math.random() * 6.28,
 		LungeUntil = 0,
 		NextLook = 0,
-		Walker = newWalker(rig, if rig then rig.Scale else 0.6),
+		Walker = newWalker(rig, if rig then rig.Scale else 0.6, rig ~= nil and PetLookConfig.Species[species].Slides == true),
 		Species = species,
 	}
 end
@@ -293,16 +311,16 @@ local function flash(from: Vector3, to: Vector3)
 	end)
 end
 
--- Thin strokes across the ice, seen from the pet: more and longer ones from a stronger pet.
-local function strokes(from: Vector3, to: Vector3, rarity: number)
+-- Thin strokes across the ice, seen from the pet: more and longer ones from a stronger pet. mark: how large this strike's are.
+local function strokes(from: Vector3, to: Vector3, rarity: number, mark: number)
 	local camera = workspace.CurrentCamera
 	local look = PetLookConfig.Strike
 	if (to - from).Magnitude < 0.5 or (camera and (to - camera.CFrame.Position).Magnitude > look.Range) then
 		return
 	end
 	local face = CFrame.lookAt(to, from) * CFrame.Angles(0, 0, (if math.random() < 0.5 then 1 else -1) * (0.5 + math.random() * 0.3))
-	local count = 3 + math.max(rarity - 3, 0)
-	local size = PetLookConfig.RarityScale[math.clamp(rarity, 1, #PetLookConfig.RarityScale)]
+	local count = if mark < 0.5 then 2 else 3 + math.max(rarity - 3, 0)
+	local size = mark * PetLookConfig.RarityScale[math.clamp(rarity, 1, #PetLookConfig.RarityScale)]
 	for k = 1, count do
 		local i = k - (count + 1) / 2
 		local long = look.Length * size * (1 - 0.2 * math.abs(i))
@@ -435,7 +453,8 @@ local function roamAbout(view: PetView, walker: Walker, root: BasePart, now: num
 		if from <= walker.Leash then
 			walker.NoticeAt = 0
 		elseif walker.NoticeAt == 0 then
-			walker.NoticeAt = now + between(roam.Notice)
+			local looks = PetLookConfig.Species[view.Species]
+			walker.NoticeAt = now + between(if looks and looks.Slides then PetLookConfig.Slide.Notice else roam.Notice)
 		elseif now > walker.NoticeAt then
 			walker.Catching = true
 			walker.Spot = nil
@@ -455,8 +474,9 @@ local function roamAbout(view: PetView, walker: Walker, root: BasePart, now: num
 	if spot and (walker.StayUntil == 0 or now < walker.StayUntil) then
 		return
 	end
-	walker.Spot = pickSpot(view, walker, root, roam.Near, roam.Far, false) or walker.Position
-	walker.Pace = if math.random() < roam.Dash then roam.DashPace else between(roam.Pace)
+	local flies = PetLookConfig.Species[view.Species] ~= nil and PetLookConfig.Species[view.Species].Flies ~= nil
+	walker.Spot = pickSpot(view, walker, root, if flies then roam.FlyNear else roam.Near, roam.Far, false) or walker.Position
+	walker.Pace = if flies then between(roam.FlyPace) elseif math.random() < roam.Dash then roam.DashPace else between(roam.Pace)
 	walker.StayUntil = 0
 	walker.Nearest = math.huge
 	walker.Stuck = 0
@@ -472,18 +492,108 @@ local function arrive(walker: Walker, now: number)
 	walker.WatchFrom = if math.random() < roam.Watch then now + 0.5 + math.random() * 2 else math.huge
 end
 
+-- A wall of ice in front of it, high and even enough to climb: where its middle would be on it, looking up.
+local function wallAhead(walker: Walker, work: Vector3, scale: number): CFrame?
+	local climb = PetLookConfig.Climb
+	local way = (work - walker.Position) * Vector3.new(1, 0, 1)
+	if way.Magnitude < 0.2 then
+		return nil
+	end
+	way = way.Unit
+	local points: { Vector3 } = {}
+	local normal = Vector3.zero
+	local near, far = math.huge, 0
+	for _, height in { 0.6, 1.9, 3.2, 4.6 } do
+		local hit = workspace:Raycast(walker.Position + Vector3.new(0, height * scale, 0), way * climb.Look, solidGround)
+		if not hit or math.abs(hit.Normal.Y) > 0.7 or hit.Normal:Dot(way) > -0.3 then
+			return nil
+		end
+		table.insert(points, hit.Position)
+		normal += hit.Normal
+		near, far = math.min(near, hit.Distance), math.max(far, hit.Distance)
+	end
+	if far - near > climb.Uneven * scale then
+		return nil
+	end
+	local up = (points[4] - points[1]).Unit
+	normal = (normal - up * normal:Dot(up)).Unit
+	local at = points[1] + up * (climb.Height - 0.6) * scale
+	local out = 0
+	for _, point in points do
+		out = math.max(out, (point - at):Dot(normal))
+	end
+	return CFrame.fromMatrix(at + normal * out, up:Cross(normal), normal)
+end
+
+-- On its belly through the ice: backs up, throws itself down and shoots along the way the server opens for it. False when it is there.
+local function dash(view: PetView, walker: Walker, rig: PetRigs.Rig, now: number, dt: number): boolean
+	local way = walker.Dash :: Dash
+	local config = PetConfig.Slide
+	local gone = now - way.At
+	if gone >= config.Wind + way.Seconds then
+		walker.Dash = nil
+		walker.Speed = 0
+		walker.Going = false
+		walker.RestSince = now
+		walker.Height = walker.Position.Y
+		view.NextLook = 0
+		return false
+	end
+	local ahead = ((way.To - way.From) * Vector3.new(1, 0, 1)).Unit
+	local start = way.From - ahead * config.Back
+	local place, hop
+	if gone < config.Wind then
+		local t = gone / config.Wind
+		place, hop = way.Start - ahead * config.Back * t * t * (3 - 2 * t), 0
+	else
+		local t = (gone - config.Wind) / way.Seconds
+		-- It may not have stood quite where the server has it: it comes into line on the way.
+		local off = 1 - math.clamp(t / 0.45, 0, 1)
+		place = start:Lerp(way.To, PetConfig.GetSlideShare(t)) + (way.Start - way.From) * off * off * (3 - 2 * off) - Vector3.new(0, way.Dip * math.min(t * 5, 1), 0)
+		hop = 0.8 * walker.Size * math.sin(math.clamp((gone - config.Wind) / 0.28, 0, 1) * math.pi)
+	end
+	local speed = ((place - walker.Position) * Vector3.new(1, 0, 1)).Magnitude / math.max(dt, 1 / 240)
+	walker.Position = place
+	walker.Speed = speed
+	walker.Yaw = turnTo(walker.Yaw, math.atan2(-ahead.X, -ahead.Z), 1 - math.exp(-14 * dt))
+	walker.Up = walker.Up:Lerp(Vector3.yAxis, 1 - math.exp(-8 * dt))
+	local entry = way.Entry
+	if entry and (entry - place):Dot(ahead) < walker.Size then
+		way.Entry = nil
+		strokes(place - ahead * 3 + Vector3.new(0, 1.2, 0), entry, rig.Rarity, PetLookConfig.Slide.Mark)
+		if rig.Spray then
+			rig.Spray:Emit(PetLookConfig.Slide.Snow)
+		end
+	end
+	local side = CFrame.Angles(0, walker.Yaw, 0).LookVector:Cross(walker.Up).Unit
+	PetRigs.Pose(rig, CFrame.fromMatrix(place + Vector3.new(0, hop, 0), side, walker.Up), view.Species, {
+		Speed = speed,
+		Resting = 0,
+		Turning = 0,
+		Slide = gone > config.Wind - 0.1,
+	}, math.min(dt, 0.1))
+	return true
+end
+
 -- Moves a pet one frame and poses it.
 local function walk(view: PetView, walker: Walker, root: BasePart, cameraAt: Vector3?, now: number, dt: number)
 	local config = PetLookConfig.Walk
 	local work = view.Work
+	local looks = PetLookConfig.Species[view.Species]
+	local flies = walker.Rig ~= nil and looks ~= nil and looks.Flies ~= nil
 	local apart = root.Position - walker.Position
 	local flatApart = (apart * Vector3.new(1, 0, 1)).Magnitude
+	if walker.Dash and walker.Rig and walker.Drawn and dash(view, walker, walker.Rig, now, dt) then
+		return
+	end
 	if walker.Position.Y < -5000 or (not work and (flatApart > config.TooFar or math.abs(apart.Y) > 45)) then
 		-- Just made, just arrived, or you were carried off: it is there at once.
 		local at = pickSpot(view, walker, root, 5, 12, true) or root.Position - Vector3.new(0, 3, 0)
 		walker.Position = at
 		walker.Height = at.Y
 		walker.Speed = 0
+		walker.Drift = Vector3.zero
+		walker.Cling = 0
 		walker.Yaw = math.random() * math.pi * 2
 		walker.Spot = at
 		walker.Going = false
@@ -517,8 +627,15 @@ local function walk(view: PetView, walker: Walker, root: BasePart, cameraAt: Vec
 			walker.Height = feet
 			walker.Normal = Vector3.yAxis
 		end
+		if flies then
+			local over = workspace:Raycast(Vector3.new(at.X, walker.Height + 1.5, at.Z), Vector3.new(0, 14, 0), solidGround)
+			walker.Room = if over then over.Distance + 1.5 else 1000
+		end
 	end
-	local goal = work or walker.Spot or walker.Position
+	if walker.Face and walker.FaceOf ~= work then
+		walker.Face = nil
+	end
+	local goal = (work and walker.Face) or work or walker.Spot or walker.Position
 	local away = (goal - walker.Position) * Vector3.new(1, 0, 1)
 	local distance = away.Magnitude
 
@@ -544,43 +661,79 @@ local function walk(view: PetView, walker: Walker, root: BasePart, cameraAt: Vec
 	end
 
 	if work then
-		walker.Going = distance > config.Reach + config.ReachSize * walker.Size and not walker.Blocked
+		walker.Going = distance > (config.Reach + config.ReachSize * walker.Size) * (if looks and looks.Slides then PetLookConfig.Slide.Reach else 1) and not walker.Blocked
 	else
 		walker.Going = walker.StayUntil == 0 and distance > config.StopDistance
 		if walker.StayUntil == 0 and not walker.Going then
 			arrive(walker, now)
 		end
 	end
+	local slides = walker.Rig ~= nil and looks ~= nil and looks.Slides ~= nil
 	local velocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local top = if work
 		then PetConfig.Work.RunSpeed
+		elseif walker.Catching and slides then math.max(PetLookConfig.Slide.Top, velocity.Magnitude * PetLookConfig.Slide.TopFactor) + math.max(flatApart - config.HurryFrom, 0) * config.Hurry
 		elseif walker.Catching then math.max(config.MinTop, velocity.Magnitude * config.TopFactor) + math.max(flatApart - config.HurryFrom, 0) * config.Hurry
 		else walker.Pace
-	local wanted = if walker.Going then math.clamp(distance * config.Chase, 2, top) else 0
-	walker.Speed += (wanted - walker.Speed) * (1 - math.exp(-config.Accelerate * dt))
+	local crawls = walker.Rig ~= nil and looks ~= nil and looks.Crawls ~= nil
+	if crawls and look and work and not walker.Going and walker.Speed < 1 then
+		local wall = wallAhead(walker, work, (walker.Rig :: PetRigs.Rig).Scale)
+		if wall then
+			walker.WallGoal = wall
+			walker.WallUntil = now + PetLookConfig.Climb.Lose
+		end
+	end
+	-- On the ice it stays where it is; first it comes down, then it goes on.
+	local wanted = if walker.Cling > 0 then 0 elseif walker.Going then math.clamp(distance * (if flies then config.FlyChase elseif slides then PetLookConfig.Slide.Chase else config.Chase), if flies then 1 else 2, top) else 0
+	walker.Speed += (wanted - walker.Speed) * (1 - math.exp(-(if slides and walker.Blocked then PetLookConfig.Slide.Brake elseif not flies then config.Accelerate elseif wanted > walker.Speed then config.FlyAccelerate else config.FlyBrake) * dt))
 	if walker.Speed < 0.15 and wanted == 0 then
 		walker.Speed = 0
 	end
 	local yawBefore = walker.Yaw
+	local drift = Vector3.zero
 	local pace = walker.Speed
 	local aiming = walker.AimAt ~= nil and now < walker.AimUntil
 	if walker.Speed > 0.8 and distance > 0.05 then
 		local way = CFrame.Angles(0, walker.Steer, 0):VectorToWorldSpace(away.Unit)
-		walker.Yaw = turnTo(walker.Yaw, math.atan2(-way.X, -way.Z), 1 - math.exp(-config.Turn * dt))
-		if not walker.Blocked then
+		if flies then
+			-- It swings into a turn and out of it again.
+			local off = (math.atan2(-way.X, -way.Z) - walker.Yaw + math.pi) % (math.pi * 2) - math.pi
+			local swing = math.clamp(off * config.FlyTurn, -config.FlyTurnTop, config.FlyTurnTop)
+			walker.Swing += (swing - walker.Swing) * (1 - math.exp(-config.FlySwing * dt))
+			walker.Yaw += walker.Swing * dt
+		else
+			walker.Yaw = turnTo(walker.Yaw, math.atan2(-way.X, -way.Z), 1 - math.exp(-config.Turn * dt))
+		end
+		if not walker.Blocked or slides then
 			-- It turns first, then goes.
 			pace *= math.clamp(CFrame.Angles(0, walker.Yaw, 0).LookVector:Dot(way), 0.1, 1)
-			walker.Position += way * math.min(pace * dt, distance)
+			if flies and walker.Steer == 0 then
+				-- Ahead, not sideways: that makes a curve. Near its goal it goes straight there.
+				local ahead = CFrame.Angles(0, walker.Yaw, 0).LookVector
+				way = way:Lerp(ahead, math.clamp((distance - 2) / 6, 0, 0.9)).Unit
+			end
+			if flies then
+				drift = way * pace
+			else
+				walker.Position += way * math.min(pace * dt, distance)
+			end
 		end
 		walker.RestSince = now
 	elseif aiming then
+		walker.Swing = 0
 		local to = (walker.AimAt :: Vector3) - walker.Position
 		walker.Yaw = turnTo(walker.Yaw, math.atan2(-to.X, -to.Z), 1 - math.exp(-config.Turn * 0.6 * dt))
 		walker.RestSince = now
 	end
 	local position = walker.Position
-	local height = position.Y + (walker.Height - position.Y) * (1 - math.exp(-14 * dt))
-	walker.Position = Vector3.new(position.X, height, position.Z)
+	if flies then
+		-- It has momentum: it never stops or rises from one frame to the next.
+		drift += Vector3.new(0, (walker.Height - position.Y) * 4, 0)
+		walker.Drift += (drift - walker.Drift) * (1 - math.exp(-config.FlyMomentum * math.min(dt, 0.1)))
+		walker.Position = position + walker.Drift * math.min(dt, 0.1)
+	else
+		walker.Position = Vector3.new(position.X, position.Y + (walker.Height - position.Y) * (1 - math.exp(-14 * dt)), position.Z)
+	end
 	walker.Up = walker.Up:Lerp(walker.Normal, 1 - math.exp(-8 * dt))
 
 	-- Far away it is posed less often.
@@ -591,18 +744,41 @@ local function walk(view: PetView, walker: Walker, root: BasePart, cameraAt: Vec
 	end
 	local late = walker.Late
 	walker.Late = 0
-	local up = Vector3.yAxis:Lerp(walker.Up, 0.75).Unit
+	local up = Vector3.yAxis:Lerp(walker.Up, if flies then 0 else 0.75).Unit
 	local ahead = CFrame.Angles(0, walker.Yaw, 0).LookVector
 	local side = ahead:Cross(up).Unit
 	local ground = CFrame.fromMatrix(walker.Position, side, up)
 	local turning = ((walker.Yaw - yawBefore + math.pi) % (math.pi * 2) - math.pi) / math.max(dt, 1 / 240)
 	local rig = walker.Rig
+	if crawls and walker.WallGoal then
+		local climb = PetLookConfig.Climb
+		local step = math.min(late, 0.1)
+		local stay = work ~= nil and not walker.Going and now < walker.WallUntil
+		local before = walker.Cling
+		walker.Cling = math.clamp(before + (if stay then step else -step) / climb.Seconds, 0, 1)
+		local wall = if before == 0 or not walker.Wall then walker.WallGoal else (walker.Wall :: CFrame):Lerp(walker.WallGoal, 1 - math.exp(-climb.Follow * step))
+		walker.Wall = wall
+		local t = walker.Cling
+		if t > 0 then
+			local high = climb.Height * (rig :: PetRigs.Rig).Scale
+			local corner = wall.Position - wall.LookVector * high
+			local middle = (ground.Position + wall.Position) / 2
+			local span = (wall.Position - ground.Position).Magnitude
+			local eased = t * t * (3 - 2 * t)
+			ground = ground:Lerp(wall, eased) + (corner - middle) * 0.3 * math.sin(eased * math.pi)
+			pace = math.max(pace, if walker.Cling ~= before then span / climb.Seconds * 6 * t * (1 - t) else 0)
+			walker.RestSince = now
+		end
+	end
 	if rig then
 		PetRigs.Pose(rig, ground, view.Species, {
 			Speed = pace,
 			Resting = now - walker.RestSince,
 			Turning = math.clamp(turning, -6, 6),
-			Aim = if aiming then walker.AimAt else nil,
+			Aim = if aiming then walker.AimAt elseif flies and work and not walker.Going then work else nil,
+			Left = if flies and not work then distance else nil,
+			Room = if flies then walker.Room else nil,
+			Slide = slides and walker.Catching and walker.Speed > PetLookConfig.Slide.To,
 			Watch = if not work and now > walker.WatchFrom and now < walker.WatchFrom + 3 then root.Position + Vector3.new(0, 1.5, 0) else nil,
 		}, math.min(late, 0.1))
 	else
@@ -702,12 +878,28 @@ function PetsWorldController.Start()
 					local target = Vector3.new(event[3], event[4], event[5])
 					local walker = view.Walker
 					local rig = walker.Rig
+					local looks = PetLookConfig.Species[view.Species]
+					if rig and looks and looks.Slides and view.Work then
+						-- Its blows are short: it looks for the ice that is really there.
+						local from = Vector3.new(walker.Position.X, walker.Position.Y + 1.6 * rig.Scale, walker.Position.Z)
+						local way = (target - from) * Vector3.new(1, 0, 1)
+						local ice = if way.Magnitude > 0.1 then workspace:Raycast(from, way.Unit * PetLookConfig.Slide.Follow, solidGround) else nil
+						if ice then
+							target = ice.Position
+							walker.Face = target
+							walker.FaceOf = view.Work
+						end
+					end
 					walker.AimAt = target
 					walker.AimUntil = now + 2
 					local flat = (target - walker.Position) * Vector3.new(1, 0, 1)
-					if walker.Drawn and walker.Speed < 3 and flat.Magnitude < 13 then
+					if walker.Drawn and not walker.Dash and walker.Speed < 3 and flat.Magnitude < 13 then
 						if rig then
-							task.delay(PetRigs.Strike(rig, view.Species), strokes, walker.Position + Vector3.new(0, 1.2, 0), target, rig.Rarity)
+							local hits = PetRigs.Strike(rig, view.Species)
+							local move = PetLookConfig.Moves[rig.Move]
+							for _, delay in hits do
+								task.delay(delay, strokes, walker.Position + Vector3.new(0, 1.2, 0), target, rig.Rarity, if move then move.Mark else 1)
+							end
 						else
 							view.LungeUntil = now + LUNGE_SECONDS
 							flash(view.Body.Position, target)
@@ -716,6 +908,20 @@ function PetsWorldController.Start()
 				end
 			end
 		end
+	end)
+
+	local slid = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PetSlide") :: RemoteEvent
+	slid.OnClientEvent:Connect(function(userId: number, petId: number, from: Vector3, to: Vector3, seconds: number, dip: number)
+		local owner = Players:GetPlayerByUserId(userId)
+		local view = if owner then views[keyOf(owner, petId)] else nil
+		local walker = view and view.Walker
+		if not walker or not walker.Drawn or (walker.Position - from).Magnitude > 16 then
+			return
+		end
+		local entry = workspace:Raycast(from + Vector3.new(0, 1.6, 0), (to - from) * Vector3.new(1, 0, 1), solidGround)
+		walker.Dash = { Start = walker.Position, From = from, To = to, At = os.clock(), Seconds = seconds, Dip = dip, Entry = if entry then entry.Position else nil }
+		walker.Face = nil
+		walker.AimAt = nil
 	end)
 
 	RunService.RenderStepped:Connect(function(dt)

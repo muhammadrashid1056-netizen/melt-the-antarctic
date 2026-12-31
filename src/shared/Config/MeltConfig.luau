@@ -81,11 +81,13 @@ MeltConfig.SendsPerSecond = 20 -- worn and broken cells are told to the clients,
 MeltConfig.MaxWornSent = 1400 -- cells per message
 MeltConfig.ChunkCells = 8
 MeltConfig.LeastFill = 0.25 -- share of a cell: a thinner edge of a shape is left out
+MeltConfig.Swell = 0.4 -- cells: smooth ice looks this much fatter than it is, so holes are cut that much wider to look their size
+MeltConfig.Ragged = 0.3 -- cells: a hole is up to this much narrower in places, so that it looks broken and not drilled
 MeltConfig.CrackSteps = 3 -- a cell looks whole, cracked, then badly cracked before it breaks out
-MeltConfig.SinkMost = 0.4 -- a cell sinks in by up to this share while it is worn down ...
+MeltConfig.SinkMost = 0.85 -- a cell sinks in by up to this share while it is worn down: that also makes the edge of a hole round ...
 MeltConfig.SinkSeconds = 0.12 -- ... following the hits this softly
 MeltConfig.VanishSeconds = 0.34 -- a broken cell shrinks away; seconds for a whole one
-MeltConfig.CrackFill = { 1, 0.88, 0.68 } -- clear ice: how full a cell looks at each crack step
+MeltConfig.CrackFill = { 1, 0.84, 0.58 } -- clear ice: how full a cell looks at each crack step
 MeltConfig.BareHeight = 0.3 -- studs above the field's corner: terrain lower than this is ground, not ice
 
 -- Collapsing. Ice may reach this many cells further out, sideways or hanging, than it did in the untouched structure.
@@ -294,8 +296,8 @@ MeltConfig.Fields = {
 
 -- Every tool has its own shape (docs/PLAN_OVERHAUL.md section 3).
 MeltConfig.Brushes = {
-	Lighter = { Radius = 5, Power = 0.4 },
-	Blowtorch = { Radius = 3.5, Length = 9, Power = 0.42 },
+	Lighter = { Radius = 3.5, Power = 0.4 },
+	Blowtorch = { Radius = 3, Length = 10, Power = 0.42 },
 	EmberAxe = { Radius = 9, Power = 1 },
 	SolarLens = { Radius = 8, Power = 1 }, -- the comet's tunnel; its burst is in ToolConfig.Comet
 	Flamethrower = { Radius = 4, EndRadius = 13, Length = 30, Power = 4 },
@@ -306,7 +308,11 @@ MeltConfig.Brushes = {
 	SunfallStaff = { Radius = 44, Radii = { 44, 52, 61, 72 }, Power = 1 }, -- wider at levels 4, 7 and 10; the others add power
 } :: { [string]: Brush }
 MeltConfig.RadiusPerForm = 0.08 -- a hole is this much wider with each stronger form of a weapon (ToolConfig.FormLevels)
-MeltConfig.PetBrush = { Radius = 5, Power = 1 } :: Brush
+
+-- Boring: whatever flies or slides through the ice opens a tunnel all along its way, there and back. Its core is Core of its full
+-- width and opens even if the weapon is too weak for this ice; the rest takes the weapon's own power. So that nobody clears a late
+-- zone with an axe, a player gets only so much of this for free: a whole structure's worth in Seconds, saved up for Saved seconds.
+MeltConfig.Bore = { Core = 0.75, Seconds = 3600, Saved = 90, Narrow = 0.6 } -- Narrow: how wide the core still is when little is left
 
 -- Chunks: what melting drops. Shards add up per player until they fill a chunk, so there are few and big ones.
 MeltConfig.IceChunkShards = 4

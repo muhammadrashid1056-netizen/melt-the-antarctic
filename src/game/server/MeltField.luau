@@ -43,7 +43,7 @@ local function build(config: MeltConfig.Field)
 		Unsettled = false, -- something broke since the last Settle
 		OnWorn = nil :: ((index: number, steps: number) -> ())?, -- a cell cracked by this many of its CrackSteps (all that were left when it goes)
 		OnRow = nil :: ((y: number, z: number) -> ())?, -- a row of cells along X looks different now (only with Field.Clear)
-		OnHit = nil :: ((stroke: MeltConfig.Stroke, hp: number) -> ())?, -- a tool or pet hit, and what it was worth here (ShellCutter)
+		OnHit = nil :: ((stroke: MeltConfig.Stroke, hp: number, through: boolean?) -> ())?, -- a tool or pet hit, what it was worth here, and whether it goes through (ShellCutter)
 		Bears = nil :: ((index: number) -> boolean)?, -- whether a wall still stands where this ice is gone, and carries what is above (CastleShell)
 		OnGone = nil :: ((index: number, fallen: boolean) -> ())?, -- called for every cell that goes (CastleShell)
 		_hidden = buffer.create(cells), -- 1: not drawn, a model shows this ice
@@ -664,6 +664,14 @@ local function take(self: MeltField, index: number, hp: number, fallen: boolean)
 	return gone
 end
 
+type Target = { Index: number, Order: number, Keep: number, CoreKeep: number } -- Keep: how full the cell stays, at the edge of the hole
+
+-- Share of a cell that a round hole leaves standing, from how far its middle is from the middle of the hole (both in cells).
+local function keepOf(aside: number, radius: number): number
+	local keep = math.clamp(aside - radius + 0.5 - MeltConfig.Swell, 0, 1)
+	return if keep < MeltConfig.LeastFill then 0 else keep
+end
+
 local function cellRange(low: number, high: number, count: number): (number, number)
 	return math.max(math.floor(low), 0), math.min(math.floor(high), count - 1)
 end
@@ -678,30 +686,50 @@ local function finish(self: MeltField, tally: { Hp: number, Sum: Vector3 }, othe
 end
 
 -- One tool or pet hit: spends `damage` HP on the cells in the stroke, one after the other, nearest to the start and the
--- middle first. So a weak tool breaks out one chunk at a time, and a strong one the whole shape at once. Every cell has its
--- own small head start, so holes get ragged edges. `only`: nothing outside the stroke (see ShellReach).
-function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: number, only: boolean?): Removed
+-- middle first. So a weak tool breaks out one chunk at a time, and a strong one the whole shape at once. The hole is as round and
+-- as wide as the stroke: cells at its edge only lose the part that lies in it. Every cell has its own small head start, so holes
+-- get ragged edges. `only`: nothing outside the stroke (see ShellReach).
+-- `core`: for what flies through. A tunnel of this radius (studs) opens all along the way, and where `damage` is too weak for that,
+-- up to `free` HP more go into it. Returns how much of that it took as well.
+function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: number, only: boolean?, core: number?, free: number?): (Removed, number)
 	local config = self.Config
 	local from, to = (stroke.From - self.Low) / CELL, (stroke.To - self.Low) / CELL
 	local fromRadius, toRadius = stroke.FromRadius / CELL, stroke.ToRadius / CELL
 	local way = to - from
 	local wayLength = way:Dot(way)
-	local reach = math.max(fromRadius, toRadius)
+	local reach = math.max(fromRadius, toRadius) + 0.5 + MeltConfig.Swell
 	local x0, x1 = cellRange(math.min(from.X, to.X) - reach, math.max(from.X, to.X) + reach, config.CellsX)
 	local y0, y1 = cellRange(math.min(from.Y, to.Y) - reach, math.max(from.Y, to.Y) + reach, config.CellsY)
 	local z0, z1 = cellRange(math.min(from.Z, to.Z) - reach, math.max(from.Z, to.Z) + reach, config.CellsZ)
-	local targets: { { Index: number, Order: number } } = {}
+	local targets: { Target } = {}
+	-- What flies through opens every cell on its line, so the tunnel never closes, however the line lies between the cells.
+	local lined: { [number]: boolean } = {}
+	if core then
+		local steps = math.ceil(way.Magnitude * 4)
+		for step = 0, steps do
+			local spot = from + way * (if steps > 0 then step / steps else 0)
+			local x, y, z = math.floor(spot.X), math.floor(spot.Y), math.floor(spot.Z)
+			if x >= 0 and y >= 0 and z >= 0 and x < config.CellsX and y < config.CellsY and z < config.CellsZ then
+				lined[cellAt(config, x, y, z)] = true
+			end
+		end
+	end
 	for z = z0, z1 do
 		for y = y0, y1 do
 			for x = x0, x1 do
 				local index = cellAt(config, x, y, z)
-				if buffer.readf32(self._left, index * 4) > 0 then
+				local left = buffer.readf32(self._left, index * 4)
+				if left > 0 then
 					local offset = Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from
 					local along = if wayLength > 0 then math.clamp(offset:Dot(way) / wayLength, 0, 1) else 0
-					local aside = (offset - way * along).Magnitude / (fromRadius + (toRadius - fromRadius) * along)
-					local ragged = (index * 7919 % 97) / 97 * 0.35
-					if aside + ragged * 0.6 <= 1 then
-						table.insert(targets, { Index = index, Order = aside + ragged + along * math.sqrt(wayLength) * 0.8 })
+					local aside = (offset - way * along).Magnitude
+					local radius = fromRadius + (toRadius - fromRadius) * along
+					local ragged = (index * 7919 % 97) / 97
+					local start = buffer.readf32(self._start, index * 4)
+					local keep = if lined[index] then 0 else keepOf(aside, radius - ragged * MeltConfig.Ragged) * start
+					if left - keep > start * 0.02 then
+						local coreKeep = if lined[index] then 0 elseif core then keepOf(aside, core / CELL) * start else start
+						table.insert(targets, { Index = index, Order = aside / radius + ragged * 0.35 + along * math.sqrt(wayLength) * 0.8, Keep = keep, CoreKeep = math.max(coreKeep, keep) })
 					end
 				end
 			end
@@ -723,7 +751,7 @@ function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: numbe
 					if buffer.readf32(self._left, index * 4) > 0 then
 						local away = (Vector3.new(x + 0.5, y + 0.5, z + 0.5) - from).Magnitude
 						if away <= far then
-							table.insert(targets, { Index = index, Order = away })
+							table.insert(targets, { Index = index, Order = away, Keep = 0, CoreKeep = 1 })
 						end
 					end
 				end
@@ -736,19 +764,40 @@ function MeltField.Hit(self: MeltField, stroke: MeltConfig.Stroke, damage: numbe
 	end)
 	local tally = newTally()
 	local budget = damage
+	if targets[1] then
+		targets[1].Keep = 0 -- the middle always goes on, also when the rest of the hole has its shape
+	end
+	local gift = free or 0
+	-- Down to `keep`; what is not in the budget comes out of the gift.
+	local function wear(index: number, keep: number, gifted: boolean)
+		local left = buffer.readf32(self._left, index * 4)
+		local wanted = (left - keep) * hpPerFill(self, index)
+		local power = budget + (if gifted then gift else 0)
+		if left <= 0 or wanted <= 0 or power <= 0 then
+			return
+		end
+		local gone = take(self, index, math.min(wanted, power), false)
+		local own = math.min(gone, budget)
+		budget -= own
+		gift -= gone - own
+		tally.Hp += gone
+		tally.Sum += middleOf(self, index) * gone
+	end
+	if core then
+		for _, target in targets do
+			wear(target.Index, target.CoreKeep, true)
+		end
+	end
 	for _, target in targets do
 		if budget <= damage * 0.001 then
 			break
 		end
-		local gone = take(self, target.Index, budget, false)
-		budget -= gone
-		tally.Hp += gone
-		tally.Sum += middleOf(self, target.Index) * gone
+		wear(target.Index, target.Keep, false)
 	end
 	if self.OnHit then
-		self.OnHit(stroke, if only then damage else tally.Hp)
+		self.OnHit(stroke, if only then damage else tally.Hp, core ~= nil and gift > 0)
 	end
-	return finish(self, tally, stroke.From)
+	return finish(self, tally, stroke.From), (free or 0) - gift
 end
 
 -- The lowest layer of which too little still stands to carry what is above it (Field.LeastBase), or nil.

@@ -18,7 +18,9 @@ export type Look = {
 	Tails: Tails?, -- instead of the one tail
 	MarksGlow: boolean?, -- its stripes shine
 	Wisps: Color3?, -- ribbons of light round it
+	Threads: Color3?, -- fine light along its wings, which leave some of it behind in the air
 	Glow: Color3?, -- colour of its light and mist, if not icy blue
+	Embers: Color3?, -- small embers that rise from its back
 }
 
 export type Species = {
@@ -30,11 +32,18 @@ export type Species = {
 	Tails: Tails?, -- the tail of every look that has none of its own
 	TailSwing: number, -- how much running, sitting and wagging move the tail
 	Pounce: number?, -- leaps this high (studs at Size 1) and lands on the ice, instead of rearing up and coming down on it with both front paws
-	Idles: { string }, -- what it does now and then when it has nothing to do: Howl, Shake, Sniff
+	Flies: number?, -- flies this high (studs at Size 1) when it moves or works, and lands to rest
+	Slides: boolean?, -- waddles, and when it is in a hurry slides on its belly; has several ways to go at the ice (PetLookConfig.Moves)
+	Crawls: boolean?, -- low on four bent legs, its spine winding from side to side; climbs up the ice it melts
+	Gallop: number?, -- 1: gallops at full speed; less for a heavy animal, which only trots faster
+	Nod: number?, -- how far the head goes up and down when it howls or sniffs (1: a wolf). A trunk does the rest
+	Idles: { string }, -- what it does now and then when it has nothing to do: Howl, Shake, Sniff; an owl Stretch, Swivel; a gecko Lick, PushUp, Tail; a penguin Flap, Preen, Call
 	WalkStride: number, -- studs per step cycle at Size 1
 	RunStride: number,
 	Looks: { Look }, -- by rarity index
-	Golden: Coat,
+	Golden: Coat, -- the one golden form: the shape of the highest look
+	GoldenSmooth: boolean?, -- in gold it wears neither the ice nor the hard tufts of its high looks
+	Aura: Vector3, -- how far its golden light goes round it: sideways, up and along it, studs at Size 1
 }
 
 local rgb = Color3.fromRGB
@@ -78,6 +87,66 @@ local FOUR_LEGS = {
 	{ "HalfBR1", "Rear", "BR1" },
 }
 
+-- The mammoth's trunk hangs on its head, piece by piece.
+local WITH_TRUNK = table.clone(FOUR_LEGS)
+for i = 1, 6 do
+	table.insert(WITH_TRUNK, { `Trunk{i}`, if i == 1 then "Head" else `Trunk{i - 1}` })
+end
+
+-- An owl: every flight feather (W, from the body out, and V, its soft outer half), tail feather (T) and piece of the long plumes (Q) turns by itself.
+local OWL = { { "Body", "" }, { "Head", "Body" }, { "LegL1", "Body" }, { "LegL2", "LegL1" }, { "LegR1", "Body" }, { "LegR2", "LegR1" } }
+for i = 1, 9 do
+	table.insert(OWL, { `WL{i}`, "Body" })
+	table.insert(OWL, { `WR{i}`, "Body" })
+	table.insert(OWL, { `VL{i}`, `WL{i}` })
+	table.insert(OWL, { `VR{i}`, `WR{i}` })
+end
+for i = 1, 5 do
+	table.insert(OWL, { `T{i}`, "Body" })
+end
+for n = 1, 3 do
+	for k = 1, 5 do
+		table.insert(OWL, { `Q{n}{k}`, if k == 1 then "Body" else `Q{n}{k - 1}` })
+	end
+end
+
+-- A gecko: a winding spine, a tail in seven, legs in three, a tongue, and a frill that only the highest one wears.
+local GECKO = { { "Body", "" }, { "Chest", "Body" }, { "Rear", "Body" }, { "Neck", "Chest" }, { "Head", "Neck" }, { "Jaw", "Head" }, { "Tongue1", "Head" }, { "Tongue2", "Tongue1" }, { "FrillL", "Head" }, { "FrillR", "Head" } }
+for i = 1, 7 do
+	table.insert(GECKO, { `Tail{i}`, if i == 1 then "Rear" else `Tail{i - 1}` })
+end
+for _, id in { "FL", "FR", "BL", "BR" } do
+	table.insert(GECKO, { `{id}1`, if id:sub(1, 1) == "F" then "Chest" else "Rear" })
+	table.insert(GECKO, { `{id}2`, `{id}1` })
+	table.insert(GECKO, { `{id}3`, `{id}2` })
+end
+
+-- A penguin: flippers in three (Fl), feet that stand by themselves, plumes over the eyes, and a mantle of three columns (K) for the highest.
+local PENGUIN = { { "Body", "" }, { "Chest", "Body" }, { "Neck", "Chest" }, { "Head", "Neck" }, { "Jaw", "Head" }, { "Tail", "Body" }, { "FootL", "" }, { "FootR", "" } }
+for _, s in { "L", "R" } do
+	for i = 1, 3 do
+		table.insert(PENGUIN, { `Fl{s}{i}`, if i == 1 then "Chest" else `Fl{s}{i - 1}` })
+		table.insert(PENGUIN, { `Crest{s}{i}`, if i == 1 then "Head" else `Crest{s}{i - 1}` })
+	end
+end
+for c = 1, 3 do
+	for r = 1, 4 do
+		table.insert(PENGUIN, { `K{c}{r}`, if r == 1 then "Chest" else `K{c}{r - 1}` })
+	end
+end
+
+-- The spread wing in the model, from the body out (PetOwl sculpts it, PetRigs folds it). Lean and Feather: degrees below straight out,
+-- of the wing's edge and of the feather on it.
+PetLookConfig.Wing = {
+	Step = { 0.2, 0.25, 0.27, 0.27, 0.25, 0.23, 0.21, 0.19, 0.1 },
+	Lean = { -14, -18, -16, -8, 4, 14, 22, 30, 36 },
+	Feather = { 92, 92, 90, 87, 80, 68, 55, 41, 28 },
+	TailFan = 13, -- degrees between two tail feathers
+	Beat = 8, -- radians per second
+	Lag = 1.15, -- radians of the beat that the end of the wing comes after its root
+	Glide = 0.55, -- share of a fast flight without beating
+}
+
 -- Paints not named in a coat keep the colour they have in the model (nose, pupils).
 local function fur(coat: Color3, light: Color3, leg: Color3, ear: Color3, eye: Color3, back: Color3?, tail: Color3?, tip: Color3?): Coat
 	local over = back or coat
@@ -102,6 +171,54 @@ local function leopard(head: Color3, chest: Color3, rear: Color3, leg: Color3, l
 	}
 end
 
+-- A mammoth. Lock and LockTip: its long fur, from the skin to the ends; Dark: under the belly, in folds.
+local function shaggy(coat: Color3, dark: Color3, lock: Color3, tip: Color3, face: Color3, eye: Color3, tusk: Color3, extra: Coat?): Coat
+	local all: Coat = {
+		Coat = coat, Dark = dark, Lock = lock, LockTip = tip, Face = face, Trunk = coat:Lerp(face, 0.5), Ear = coat:Lerp(dark, 0.3), Leg = coat:Lerp(dark, 0.25), Nail = tusk:Lerp(dark, 0.25), Eye = eye, Lid = coat:Lerp(dark, 0.2),
+		Tusk = tusk, TuskRoot = tusk:Lerp(dark, 0.45), TuskTip = tusk:Lerp(Color3.new(1, 1, 1), 0.35),
+	}
+	for name, color in extra or {} do
+		all[name] = color
+	end
+	return all
+end
+
+-- An owl. Flight, FlightMid, FlightTip: along its wing feathers; Bar and Fleck: across them and on its chest; Rim and Face: round its eyes.
+local function owl(coat: Color3, back: Color3, light: Color3, flight: { Color3 }, bar: Color3, face: Color3, eye: Color3, beak: Color3, extra: Coat?): Coat
+	local all: Coat = {
+		Coat = coat, Back = back, Light = light, Wing = back, Covert = coat, Flight = flight[1], FlightMid = flight[2], FlightTip = flight[3], Bar = bar, Fleck = light:Lerp(bar, 0.6),
+		Face = face, Rim = coat:Lerp(bar, 0.6), Brow = light, TuftTip = bar, Lid = coat:Lerp(bar, 0.25), Eye = eye, Beak = beak, Toe = beak:Lerp(light, 0.4), Claw = rgb(38, 36, 38), Plume = flight[2], PlumeTip = flight[3],
+	}
+	for name, color in extra or {} do
+		all[name] = color
+	end
+	return all
+end
+
+-- A gecko. Back, Coat, Light: from above to below; Band: its bands, rings or stripes; Spot: its marks; Pad: the ends of its toes.
+local function gecko(back: Color3, coat: Color3, light: Color3, band: Color3, spot: Color3, tail: Color3, eye: Color3, extra: Coat?): Coat
+	local all: Coat = {
+		Back = back, Coat = coat, Light = light, Band = band, Spot = spot, Tail = tail, Eye = eye, Head = coat, Leg = back:Lerp(coat, 0.5), Toe = coat, Pad = coat:Lerp(light, 0.7),
+		Lid = back, Mouth = back:Lerp(rgb(20, 20, 20), 0.65), Tongue = rgb(226, 128, 136), Crest = back, CrestTip = light, Mark = light,
+	}
+	for name, color in extra or {} do
+		all[name] = color
+	end
+	return all
+end
+
+-- A penguin. Sheen: the ends of its back feathers; Chest: the upper part of its white front; Line: between back and front; Rim: round its eyes.
+local function penguin(back: Color3, sheen: Color3, light: Color3, head: Color3, beak: Color3, foot: Color3, eye: Color3, extra: Coat?): Coat
+	local all: Coat = {
+		Back = back, Sheen = sheen, Light = light, Chest = light, Head = head, Ear = light, Line = back, FlipperTip = back, Beak = beak, BeakTip = beak:Lerp(rgb(20, 20, 22), 0.6), BeakStripe = beak, Foot = foot, Web = foot:Lerp(back, 0.25), Claw = rgb(44, 42, 44),
+		Eye = eye, Rim = rgb(20, 20, 22), Lid = head, Crest = light, CrestTip = light, Mantle = back, MantleTip = sheen, Mark = light,
+	}
+	for name, color in extra or {} do
+		all[name] = color
+	end
+	return all
+end
+
 local EYE = rgb(90, 205, 245)
 local AMBER = rgb(214, 158, 88)
 
@@ -113,6 +230,27 @@ local BRUSH_TAIL = { 0, -0.04, -0.02, 0, 0.04, 0.08, 0.1, 0.12, 0.12, 0.1 }
 
 -- How big a pet is by rarity, for every species: each step is clearly bigger than the last (on the species' Size).
 PetLookConfig.RarityScale = { 0.86, 0.95, 1.05, 1.17, 1.32 }
+PetLookConfig.GoldenScale = 1.42 -- the last step, over Mythic
+
+function PetLookConfig.GetScale(rarity: number, golden: boolean): number
+	return if golden then PetLookConfig.GoldenScale else PetLookConfig.RarityScale[math.clamp(rarity, 1, #PetLookConfig.RarityScale)]
+end
+
+-- The light round every golden pet. Fine lines, no big flashes; the ribbons and motes are gone in Low Performance.
+PetLookConfig.Aura = {
+	Color = rgb(255, 176, 54),
+	Pale = rgb(255, 212, 116),
+	LightColor = rgb(255, 222, 160),
+	Neon = rgb(190, 140, 84), -- its glowing markings are toned down by this, or they turn plain yellow
+	Light = 0.6, -- brightness and studs of its light on the ground
+	Range = 9,
+	Ribbons = 2, -- run round it on tilted rings
+	Turn = 1.5, -- radians per second
+	Width = 0.07, -- studs at Size 1
+	Tail = 0.95, -- seconds a ribbon is long
+	Motes = 8, -- a second
+	Glow = 0.85, -- transparency of the soft shine round it
+}
 
 -- LOCKED by the owner on 2026-12-31: every animal has these five levels and a golden look, in these sizes (RarityScale).
 --   Common     plain, pale coat, nothing on it
@@ -120,7 +258,7 @@ PetLookConfig.RarityScale = { 0.86, 0.95, 1.05, 1.17, 1.32 }
 --   Epic       the animal at its boldest natural colours, with a mane, ruff or crest of ice
 --   Legendary  a special form: its own coat, glowing eyes, a little cold mist
 --   Mythic     the showpiece: a shape of its own seen from far off (nine tails), mist and a soft light
---   Golden     any level in gold; it keeps that level's shape
+--   Golden     the one last rarity, over Mythic (owner, 2027-01-01): the Mythic shape in gold, its markings alight, an aura round it
 -- Which levels an egg gives (PetConfig ranges, EggOdds) is balancing and comes later.
 PetLookConfig.Species = {
 	DireWolfPup = {
@@ -155,16 +293,20 @@ PetLookConfig.Species = {
 				Light = true,
 			},
 		},
+		-- Smooth, with a pale chest and legs under a deep golden back; suns and flames of light on its shoulders and hips.
+		GoldenSmooth = true,
+		Aura = Vector3.new(1.35, 1.5, 1.9),
 		Golden = {
-			Coat = rgb(176, 146, 94),
-			Light = rgb(238, 224, 190),
-			Leg = rgb(204, 176, 122),
-			Ear = rgb(120, 94, 60),
-			Eye = rgb(255, 196, 96),
-			Back = rgb(118, 90, 54),
-			Tail = rgb(140, 110, 68),
-			Tip = rgb(238, 224, 190),
-			Ice = rgb(226, 178, 100),
+			Coat = rgb(242, 182, 90),
+			Light = rgb(255, 250, 236),
+			Leg = rgb(255, 228, 176),
+			Ear = rgb(176, 124, 44),
+			Eye = rgb(255, 214, 130),
+			Back = rgb(208, 138, 46),
+			Tail = rgb(230, 162, 68),
+			Tip = rgb(255, 250, 236),
+			Mark = rgb(255, 236, 184),
+			Ice = rgb(255, 236, 184),
 		},
 	},
 	-- Orange and white, with dark socks and ears and a tail as big as itself: nothing like the wolf. The two highest are fox spirits:
@@ -204,16 +346,19 @@ PetLookConfig.Species = {
 				Tails = { Count = 9, Fan = 1.45, Length = 1.5, Width = 0.88, Colors = { rgb(238, 242, 247), rgb(190, 222, 238), rgb(26, 124, 176) } },
 			},
 		},
+		-- White gold, its nine tails turning to deep gold.
+		Aura = Vector3.new(1.1, 1.2, 1.6),
 		Golden = {
-			Coat = rgb(230, 194, 96),
-			Light = rgb(252, 244, 214),
-			Leg = rgb(150, 116, 56),
-			Ear = rgb(150, 116, 56),
-			Back = rgb(212, 170, 70),
-			Tail = rgb(230, 194, 96),
-			Tip = rgb(252, 244, 214),
-			Mark = rgb(150, 104, 40),
-			Eye = rgb(255, 206, 116),
+			Coat = rgb(252, 234, 190),
+			Light = rgb(255, 252, 242),
+			Leg = rgb(198, 144, 54),
+			Ear = rgb(206, 152, 60),
+			Back = rgb(238, 204, 130),
+			Tail = rgb(255, 244, 214),
+			TailMid = rgb(246, 212, 134),
+			Tip = rgb(204, 144, 44),
+			Mark = rgb(255, 214, 120),
+			Eye = rgb(255, 214, 130),
 			Ice = rgb(236, 198, 116),
 		},
 	},
@@ -267,27 +412,247 @@ PetLookConfig.Species = {
 				Wisps = rgb(120, 228, 255),
 			},
 		},
+		Aura = Vector3.new(1.25, 1.2, 1.8),
 		Golden = {
-			Skull = rgb(240, 206, 116),
-			Head = rgb(224, 178, 92),
-			Face = rgb(234, 198, 104),
-			Ear = rgb(222, 180, 82),
-			Coat = rgb(226, 186, 88),
-			Waist = rgb(222, 180, 82),
-			Back = rgb(204, 156, 62),
-			Rear = rgb(218, 174, 76),
-			Light = rgb(254, 246, 218),
-			Leg = rgb(240, 214, 142),
-			Spot = rgb(140, 94, 32),
-			Mark = rgb(255, 238, 178),
-			Bolt = rgb(255, 238, 178),
-			Tail = rgb(226, 186, 88),
-			Band = rgb(140, 94, 32),
-			Tip = rgb(150, 104, 38),
-			Eye = rgb(255, 206, 116),
+			Skull = rgb(252, 210, 118),
+			Head = rgb(234, 180, 93),
+			Face = rgb(252, 210, 118),
+			Ear = rgb(214, 164, 74),
+			Coat = rgb(230, 186, 100),
+			Waist = rgb(226, 180, 92),
+			Back = rgb(196, 142, 54),
+			Rear = rgb(220, 172, 82),
+			Light = rgb(255, 250, 236),
+			Leg = rgb(248, 228, 176),
+			Spot = rgb(150, 102, 34),
+			Mark = rgb(255, 236, 184),
+			Bolt = rgb(255, 236, 184),
+			Tail = rgb(222, 174, 86),
+			Band = rgb(150, 102, 34),
+			Tip = rgb(255, 250, 236),
+			Eye = rgb(255, 214, 130),
 		},
 	},
+	-- Warm and dark, nothing icy: what grows with the rarity is its fur and its tusks. The Legendary is the old one of the forest, with moss on
+	-- its back; the Mythic carries a fire along its spine and has four tusks. The colours are baked into its skins (docs/tools/README.md).
+	BabyMammoth = {
+		Size = 1.07,
+		Bones = WITH_TRUNK,
+		SitTilt = 0.42,
+		SitDrop = 0.3,
+		TailUp = 0,
+		TailSwing = 0.35,
+		Gallop = 0.5,
+		Nod = 0.35,
+		WalkStride = 2.3,
+		RunStride = 6,
+		Idles = { "Howl", "Shake", "Sniff" },
+		Looks = {
+			-- A dusty calf, its tusks just coming.
+			{ Coat = shaggy(rgb(158, 136, 114), rgb(104, 88, 74), rgb(146, 122, 98), rgb(184, 162, 136), rgb(176, 156, 134), AMBER, rgb(236, 224, 200)) },
+			-- Cocoa.
+			{ Coat = shaggy(rgb(114, 91, 71), rgb(66, 52, 42), rgb(98, 77, 58), rgb(160, 131, 98), rgb(144, 119, 96), AMBER, rgb(238, 226, 200)) },
+			-- Nearly black brown, the ends of its long fur like dry grass.
+			{ Coat = shaggy(rgb(66, 55, 46), rgb(35, 29, 25), rgb(55, 45, 37), rgb(180, 150, 104), rgb(102, 86, 71), rgb(255, 190, 90), rgb(242, 230, 204)) },
+			-- The old one: bark brown under moss, rings of amber light in its tusks.
+			{
+				Coat = shaggy(rgb(86, 76, 58), rgb(42, 40, 30), rgb(70, 66, 44), rgb(126, 128, 72), rgb(128, 114, 88), rgb(236, 158, 74), rgb(222, 208, 174), { Moss = rgb(66, 88, 40), MossTip = rgb(148, 174, 80), Mark = rgb(226, 172, 112) }),
+				EyesGlow = true,
+				MarksGlow = true,
+				Mist = 0.35,
+				Glow = rgb(214, 216, 150),
+			},
+			-- The hearth: coal black, fire along its spine and in the ends of its fur and tusks.
+			{
+				Coat = shaggy(rgb(52, 51, 54), rgb(26, 25, 28), rgb(42, 41, 44), rgb(84, 74, 68), rgb(78, 74, 74), rgb(240, 150, 66), rgb(206, 186, 160), { TuskTip = rgb(84, 48, 34), Smoulder = rgb(168, 88, 48), Ember = rgb(176, 84, 50), Flame = rgb(255, 188, 124), Mark = rgb(255, 160, 60) }),
+				EyesGlow = true,
+				MarksGlow = true,
+				Mist = 0.6,
+				Light = true,
+				Glow = rgb(255, 168, 92),
+				Embers = rgb(255, 160, 70),
+			},
+		},
+		Aura = Vector3.new(1.7, 1.7, 2),
+		Golden = shaggy(rgb(234, 168, 76), rgb(164, 106, 38), rgb(216, 146, 52), rgb(255, 234, 178), rgb(255, 220, 156), rgb(255, 214, 130), rgb(255, 250, 238), {
+			Moss = rgb(214, 168, 74), MossTip = rgb(255, 236, 176), Smoulder = rgb(255, 232, 170), Ember = rgb(236, 178, 84), Flame = rgb(255, 240, 200), Mark = rgb(255, 226, 150),
+		}),
+	},
+	-- The one that flies. From a pale owl of the shore to the real snowy owl, a petrol blue one with ear tufts, and two of the sky: dawn, its
+	-- feathers from white to rose, and the spirit of the snow (after the owner's pictures): pure white with fine dark flecks, its wings turning to blue light.
+	SnowOwl = {
+		Size = 1.12,
+		Bones = OWL,
+		SitTilt = 0,
+		SitDrop = 0,
+		TailUp = 0,
+		TailSwing = 1,
+		Flies = 2.2,
+		WalkStride = 1,
+		RunStride = 1,
+		Idles = { "Shake", "Swivel", "Stretch" },
+		Looks = {
+			-- Oat and sand.
+			{ Coat = owl(rgb(214, 204, 188), rgb(196, 184, 166), rgb(232, 226, 214), { rgb(206, 194, 176), rgb(214, 204, 188), rgb(226, 218, 204) }, rgb(158, 142, 122), rgb(238, 232, 222), AMBER, rgb(120, 108, 96)) },
+			-- Snow white, barred with black.
+			{ Coat = owl(rgb(240, 241, 240), rgb(232, 234, 234), rgb(248, 248, 246), { rgb(238, 240, 240), rgb(242, 243, 242), rgb(248, 248, 246) }, rgb(52, 50, 52), rgb(250, 250, 248), rgb(255, 206, 60), rgb(48, 46, 48), { Rim = rgb(206, 208, 208), Lid = rgb(214, 216, 216) }) },
+			-- Petrol, its chest pale and barred, with ear tufts.
+			{ Coat = owl(rgb(38, 96, 100), rgb(26, 74, 80), rgb(216, 228, 220), { rgb(24, 70, 76), rgb(44, 108, 110), rgb(150, 192, 182) }, rgb(14, 40, 46), rgb(196, 214, 204), rgb(255, 176, 60), rgb(46, 50, 52), { Fleck = rgb(48, 104, 106), TuftTip = rgb(150, 192, 182) }) },
+			-- Dawn.
+			{
+				Coat = owl(rgb(246, 226, 220), rgb(240, 206, 200), rgb(254, 246, 240), { rgb(250, 232, 224), rgb(244, 178, 168), rgb(222, 104, 112) }, rgb(222, 128, 124), rgb(255, 250, 246), rgb(255, 160, 120), rgb(150, 84, 78), {
+					TuftTip = rgb(222, 104, 112), Fleck = rgb(246, 200, 190), Covert = rgb(248, 206, 194), Plume = rgb(248, 206, 194), PlumeTip = rgb(222, 104, 112),
+				}),
+				EyesGlow = true,
+				Mist = 0.4,
+				Glow = rgb(255, 196, 176),
+			},
+			-- The spirit of the snow.
+			{
+				Coat = owl(rgb(246, 248, 252), rgb(240, 244, 250), rgb(252, 253, 255), { rgb(246, 249, 253), rgb(184, 216, 242), rgb(58, 142, 220) }, rgb(84, 94, 114), rgb(255, 255, 255), rgb(52, 150, 216), rgb(44, 46, 54), {
+					Wing = rgb(248, 250, 253), Covert = rgb(222, 236, 249), Fleck = rgb(104, 114, 134), Brow = rgb(236, 242, 250), TuftTip = rgb(150, 178, 210), Rim = rgb(214, 222, 234), Lid = rgb(232, 238, 246), Toe = rgb(196, 204, 216),
+					Plume = rgb(244, 248, 253), PlumeTip = rgb(64, 150, 226), Shaft = rgb(110, 196, 255),
+				}),
+				MarksGlow = true,
+				Mist = 0.8,
+				Light = true,
+				Glow = rgb(150, 212, 255),
+				Threads = rgb(84, 184, 255),
+			},
+		},
+		-- White gold, its wings turning to deep gold with lines of light in them.
+		Aura = Vector3.new(1, 1.2, 1),
+		Golden = owl(rgb(250, 228, 176), rgb(226, 182, 96), rgb(255, 251, 240), { rgb(252, 234, 188), rgb(228, 180, 86), rgb(190, 132, 40) }, rgb(150, 102, 34), rgb(255, 252, 242), rgb(255, 190, 70), rgb(120, 84, 34), {
+			Wing = rgb(248, 226, 172), Covert = rgb(238, 200, 118), Fleck = rgb(190, 136, 50), Brow = rgb(255, 250, 236), TuftTip = rgb(198, 142, 50), Rim = rgb(236, 200, 124), Lid = rgb(244, 216, 154), Plume = rgb(252, 234, 188), PlumeTip = rgb(200, 142, 46), Shaft = rgb(255, 232, 170),
+		}),
+	},
+	-- The gecko (its id is still the one of the seal pup it was, for saves): green, yellow and turquoise, as no other. From a sage one of the
+	-- stones to the leopard gecko, the day gecko and the electric blue one, all real; the Mythic is a jewel of pearl and emerald with a sail,
+	-- a frill and a tail like a leaf.
+	SealPup = {
+		Size = 1.12,
+		Bones = GECKO,
+		SitTilt = 0,
+		SitDrop = 0.24,
+		TailUp = 0,
+		TailSwing = 1,
+		Crawls = true,
+		WalkStride = 1.35,
+		RunStride = 2.7,
+		Idles = { "Lick", "PushUp", "Tail" },
+		Looks = {
+			-- Sage and stone.
+			{ Coat = gecko(rgb(146, 164, 112), rgb(172, 186, 136), rgb(226, 226, 200), rgb(92, 108, 74), rgb(212, 218, 180), rgb(150, 164, 118), rgb(222, 180, 92)) },
+			-- Lemon with dark spots and a ringed, fat tail.
+			{ Coat = gecko(rgb(236, 196, 72), rgb(242, 212, 108), rgb(250, 244, 224), rgb(74, 62, 52), rgb(60, 50, 44), rgb(244, 236, 214), rgb(196, 206, 190), { Leg = rgb(240, 214, 130), Toe = rgb(246, 230, 180), Lid = rgb(236, 204, 96) }) },
+			-- Leaf green with red marks, its tail turning blue.
+			{ Coat = gecko(rgb(66, 152, 88), rgb(102, 180, 108), rgb(230, 240, 204), rgb(30, 84, 56), rgb(204, 62, 50), rgb(52, 146, 156), rgb(255, 196, 74), { Leg = rgb(74, 154, 96), Toe = rgb(60, 136, 100) }) },
+			-- Electric blue over sunset orange, black stripes, lights down its sides and a small crest.
+			{
+				Coat = gecko(rgb(24, 176, 200), rgb(38, 190, 208), rgb(244, 148, 62), rgb(16, 34, 46), rgb(16, 34, 46), rgb(24, 160, 190), rgb(255, 176, 70), {
+					Leg = rgb(26, 168, 190), Toe = rgb(20, 116, 140), Pad = rgb(244, 160, 80), Mark = rgb(150, 236, 226), Crest = rgb(20, 120, 146), CrestTip = rgb(250, 166, 82),
+				}),
+				MarksGlow = true,
+				Mist = 0.3,
+				Glow = rgb(130, 232, 222),
+			},
+			-- The jewel: pearl that turns to emerald, its sails lit from within.
+			{
+				Coat = gecko(rgb(172, 226, 196), rgb(222, 242, 228), rgb(250, 252, 246), rgb(40, 140, 96), rgb(40, 140, 96), rgb(26, 138, 92), rgb(255, 204, 84), {
+					Head = rgb(236, 248, 240), Leg = rgb(150, 214, 180), Toe = rgb(30, 142, 96), Pad = rgb(190, 236, 206), Lid = rgb(208, 238, 220), Mouth = rgb(42, 84, 66),
+					Crest = rgb(24, 134, 90), CrestTip = rgb(164, 234, 170), Mark = rgb(150, 236, 130),
+				}),
+				MarksGlow = true,
+				Mist = 0.7,
+				Light = true,
+				Glow = rgb(160, 244, 176),
+			},
+		},
+		Aura = Vector3.new(1.1, 0.9, 1.7),
+		Golden = gecko(rgb(204, 150, 58), rgb(236, 196, 112), rgb(255, 251, 238), rgb(158, 108, 36), rgb(150, 102, 34), rgb(210, 156, 62), rgb(255, 206, 110), {
+			Head = rgb(250, 226, 166), Leg = rgb(230, 186, 98), Toe = rgb(196, 142, 50), Pad = rgb(255, 244, 214), Lid = rgb(236, 198, 118), Mouth = rgb(130, 88, 32), Crest = rgb(196, 138, 44), CrestTip = rgb(255, 244, 206), Mark = rgb(255, 232, 170),
+		}),
+	},
+	-- The one that slides. All real penguins but the last: the little blue one, a gentoo, a rockhopper with its yellow crest, and the emperor
+	-- with his golden ears and a short silver mantle; the Mythic is the emperor of them all, in a ruby mantle with its hem alight.
+	Penguin = {
+		Size = 1.2,
+		Bones = PENGUIN,
+		SitTilt = 0,
+		SitDrop = 0,
+		TailUp = 0,
+		TailSwing = 1,
+		Slides = true,
+		WalkStride = 1.15,
+		RunStride = 1.9,
+		Idles = { "Flap", "Preen", "Call", "Shake" },
+		Looks = {
+			-- The little blue one.
+			{ Coat = penguin(rgb(104, 134, 152), rgb(150, 178, 192), rgb(242, 243, 240), rgb(104, 134, 152), rgb(70, 76, 82), rgb(222, 178, 168), rgb(118, 142, 150)) },
+			-- A gentoo: black and white, a white band over its head, orange beak and feet.
+			{ Coat = penguin(rgb(74, 78, 83), rgb(122, 129, 136), rgb(250, 249, 245), rgb(64, 67, 71), rgb(232, 120, 52), rgb(236, 142, 74), rgb(150, 108, 74), { Rim = rgb(240, 238, 232) }) },
+			-- A rockhopper: its yellow crest wild, its eyes red.
+			{ Coat = penguin(rgb(78, 84, 88), rgb(130, 138, 144), rgb(250, 248, 242), rgb(62, 65, 69), rgb(206, 84, 48), rgb(226, 150, 138), rgb(220, 64, 44), { Crest = rgb(246, 196, 58), CrestTip = rgb(255, 230, 130) }) },
+			-- The emperor.
+			{
+				Coat = penguin(rgb(104, 116, 124), rgb(164, 176, 182), rgb(253, 249, 240), rgb(60, 64, 69), rgb(40, 40, 44), rgb(58, 58, 62), rgb(226, 170, 84), {
+					Chest = rgb(255, 226, 160), Ear = rgb(255, 168, 58), Line = rgb(36, 38, 42), FlipperTip = rgb(74, 84, 92), BeakStripe = rgb(240, 144, 74), Mantle = rgb(122, 134, 142), MantleTip = rgb(216, 222, 224),
+				}),
+				Mist = 0.35,
+				Glow = rgb(255, 214, 150),
+			},
+			-- The emperor of them all.
+			{
+				Coat = penguin(rgb(134, 52, 58), rgb(184, 72, 70), rgb(254, 251, 245), rgb(66, 58, 61), rgb(44, 38, 42), rgb(66, 48, 52), rgb(255, 196, 90), {
+					Chest = rgb(255, 230, 172), Ear = rgb(255, 178, 66), Line = rgb(46, 28, 34), FlipperTip = rgb(204, 92, 78), BeakStripe = rgb(244, 156, 84), Mantle = rgb(142, 52, 58), MantleTip = rgb(228, 134, 108),
+					Crest = rgb(236, 170, 66), CrestTip = rgb(255, 226, 150), Mark = rgb(206, 118, 88),
+				}),
+				MarksGlow = true,
+				Mist = 0.7,
+				Light = true,
+				Glow = rgb(255, 196, 140),
+			},
+		},
+		Aura = Vector3.new(0.95, 1.25, 0.95),
+		Golden = penguin(rgb(212, 162, 74), rgb(250, 222, 156), rgb(255, 252, 242), rgb(204, 150, 58), rgb(120, 84, 34), rgb(190, 142, 58), rgb(255, 214, 130), {
+			Chest = rgb(255, 238, 190), Ear = rgb(255, 214, 120), Line = rgb(150, 102, 34), FlipperTip = rgb(250, 222, 156), Crest = rgb(250, 212, 118), CrestTip = rgb(255, 248, 218), Mantle = rgb(190, 136, 48), MantleTip = rgb(255, 236, 184), Mark = rgb(255, 232, 170),
+		}),
+	},
 } :: { [string]: Species }
+
+-- How a penguin goes at the ice: seconds, and after how many of them it hits. Share: how often it picks each; Mark: how large the strokes on
+-- the ice are. It also slides right through the ice, which the server decides (PetConfig.Slide).
+PetLookConfig.Moves = {
+	Slap = { Seconds = 1, Hits = { 0.38, 0.7 }, Share = 3, Mark = 0.9 }, -- one flipper, then the other
+	Peck = { Seconds = 1, Hits = { 0.28, 0.48, 0.68 }, Share = 3, Mark = 0.4 }, -- three quick ones
+	Spin = { Seconds = 1.05, Hits = { 0.42, 0.62 }, Share = 1.5, Mark = 1 }, -- a whirl with both flippers out
+} :: { [string]: { Seconds: number, Hits: { number }, Share: number, Mark: number } }
+PetLookConfig.Slide = {
+	From = 6.8, -- studs per second from which it goes on its belly
+	To = 3.5, -- and slower than this it stands up
+	Reach = 0.85, -- of the distance from which others strike: its flippers are short
+	Follow = 10, -- studs ahead in which it looks for what is left of the ice, and goes after it
+	Step = 2.4, -- most that it steps in to a blow, times its scale
+	Brake = 6, -- how quickly it stops with ice right ahead: it glides up to it
+	-- When you have gone too far it comes on its belly, faster than the others run.
+	Leash = NumberRange.new(22, 30), -- studs from you
+	Notice = NumberRange.new(0.2, 0.7), -- seconds until it sees that
+	Top = 19, -- studs per second at least ...
+	TopFactor = 1.15, -- ... and this many times your speed
+	Snow = 14, -- puffs that fly up where it goes into the ice
+	Mark = 1.3, -- how large the strokes are there
+	Chase = 1.7, -- glides to a stop: studs per second for each stud that is left
+}
+
+-- Climbing up the ice, for one that crawls.
+PetLookConfig.Climb = {
+	Height = 3, -- studs (at Size 1) from the ground to the middle of its body on the wall
+	Uneven = 0.55, -- studs that the wall may come and go, at Size 1
+	Look = 7, -- studs that it looks for a wall
+	Seconds = 0.9, -- from the ground onto the wall
+	Follow = 5, -- how quickly it follows a wall that melts away
+	Lose = 0.5, -- seconds without a good wall until it comes down
+}
 
 -- Getting about, for every pet.
 PetLookConfig.Walk = {
@@ -300,6 +665,14 @@ PetLookConfig.Walk = {
 	Hurry = 0.25,
 	Accelerate = 5,
 	Turn = 7,
+	-- One that flies goes in wide curves, gathers speed and brakes slowly.
+	FlyTurn = 2.6,
+	FlyTurnTop = 2.8, -- radians per second
+	FlySwing = 8, -- how quickly it swings into a turn
+	FlyAccelerate = 1.8,
+	FlyBrake = 5,
+	FlyMomentum = 9, -- higher: it follows its speed sooner
+	FlyChase = 1.2,
 	RunFrom = 7, -- studs per second: from a walk ...
 	RunFull = 17, -- ... to a full run
 	SitAfter = 7, -- seconds of rest
@@ -313,6 +686,8 @@ PetLookConfig.Walk = {
 -- With no ice to melt a pet does as it likes: it walks to a spot that takes its fancy, stays a while, goes on. It never keeps a place
 -- beside you: only when you have gone too far does it notice, after a moment, and come running to somewhere near you.
 PetLookConfig.Roam = {
+	FlyPace = NumberRange.new(8, 13), -- studs per second, for one that flies
+	FlyNear = 10, -- it goes for farther spots
 	Near = 6, -- studs from you: where it picks its spots
 	Far = 26,
 	Step = 6, -- at least so far from where it stands
@@ -347,6 +722,8 @@ PetLookConfig.Strike = {
 	Seconds = 0.78, -- crouch, rear up, slam down, settle
 	Lands = 0.52, -- share of it after which the paws hit the ice
 	PounceSeconds = 0.62,
+	FlySeconds = 1.05, -- draw back, forward with the claws, away again
+	FlyLands = 0.55,
 	PounceLands = 0.62, -- share of the leap after which it hits the ice
 	Color = rgb(255, 196, 128),
 	Length = 1.5,

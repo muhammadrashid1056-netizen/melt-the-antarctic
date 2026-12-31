@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2026-12-31**, version **0.8.111**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2027-01-01**, version **0.8.118**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -43,7 +43,7 @@ There are also **Thermite grenades** (key G).
 
 ## Everything else that works
 - **Upgrades:** Mining Yield, Melt Power, Backpack Size, Pickup Range, Move Speed, Deposit Slots, and two for the Storm Ring.
-- **Pets:** seven species, five rarities, golden ones (merge 5 of the same), 3 to 8 slots. Equipped pets find ice near you and melt it on their own.
+- **Pets:** seven species, five rarities and Golden as the last one, 3 to 8 slots. Merging 5 of the same makes one of the next rarity. Equipped pets find ice near you and melt it on their own.
 - **Eggs:** one kind per zone, found while melting, plus a premium egg. The odds are always shown.
 - **Vehicles:** Bicycle, ATV, Snowplow, Steamroller.
 - **Events:** creature thaw, Yeti abduction, fall through the ice, elf supply drop, Golden Glacier, Penguin Thief, Blizzard, Aurora Night.
@@ -60,7 +60,7 @@ There are also **Thermite grenades** (key G).
 **Done:** core melting, progression, lobby and parties, pets as a system, vehicles, events, monetization framework, all five zones, all weapons.
 
 **In progress (milestone 8b, the big overhaul of map and melting):**
-- **Pets as real animals:** the dire wolf, arctic fox and snow leopard (it replaced the sabertooth) are done. The mammoth, owl and penguin still show as simple balls. The seal pup too, and it is planned to become a gecko.
+- **Pets as real animals:** the dire wolf, arctic fox, snow leopard (it replaced the sabertooth), mammoth, snow owl, gecko (it replaced the seal pup) and penguin are done: all seven.
 - **The Pets menu and egg hatch** don't show the new animals yet.
 - **Vehicles, hazards and events** still have to be adapted to the new zones.
 - **The glacier's finale** (I5d) isn't built.
@@ -76,6 +76,13 @@ There are also **Thermite grenades** (key G).
 ### Latest changes
 | Version | What |
 |---|---|
+| 0.8.118 | One Golden form per pet as the last rarity, with an aura; merging climbs a rarity at a time |
+| 0.8.117 | Round tunnels sized to the weapon or pet; the axe bores both ways; the penguin slides through ice and to you |
+| 0.8.116 | Penguin: six looks, slides on its belly, four ways to hit the ice |
+| 0.8.115 | Gecko instead of the seal pup: six looks, climbs up the ice |
+| 0.8.114 | Snow owl: natural flying, pure white Mythic; bigger owls and mammoths |
+| 0.8.113 | Snow owl: flies, folds its wings, six looks |
+| 0.8.112 | Baby mammoth: shaggy coat, moving trunk, six looks |
 | 0.8.111 | Wolf, fox and leopard have one smooth skin, no visible joints |
 | 0.8.110 | The sabertooth became a snow leopard, six looks |
 | 0.8.109 | Baby sabertooth: six looks, the Mythic with aurora stripes and a mane |
@@ -158,7 +165,7 @@ These are on the server, and let you react without changing the existing code:
 | ask how much of a zone is gone | `ZoneService.GetField(zoneId):GetMelted()` |
 | freeze a zone again | `ZoneService.Reset(zoneId)` |
 | give money | `CurrencyService` (the only place Meltwater changes) |
-| give a pet | `PetService.Grant(player, speciesId, rarity, golden)` |
+| give a pet | `PetService.Grant(player, speciesId, rarity, golden)` (golden: always its one golden form) |
 | add an event | a new file in `Services/Events/`; copy an existing one such as `SupplyDrop.luau` |
 | save something new | add a field with a default to `DataConfig.Template`; old saves get it by themselves |
 | add your own test buttons | `DebugService` (server) and `DebugController` (the panel) |

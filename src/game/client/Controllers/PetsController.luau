@@ -72,7 +72,9 @@ local function mergeCall(species: string, rarity: number)
 		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("MergePets") :: RemoteFunction
 		local ok, why = remote:InvokeServer(species, rarity)
 		if ok then
-			NotificationController.Show("Merged into a Golden pet! It melts at 2x.")
+			local newRarity, golden = PetConfig.GetMerged(species, rarity)
+			local info = PetConfig.GetRarity(newRarity)
+			NotificationController.Show(`Merged: {if golden then "Golden" elseif info then info.Id else ""} {PetConfig.Get(species).DisplayName}!`)
 		elseif type(why) == "string" then
 			NotificationController.Show(why)
 		end
@@ -148,7 +150,7 @@ function PetsController.Start()
 	}, panel)
 	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	local empty = make("TextLabel", {
-		Text = "No pets yet. Thaw eggs at a Thaw Station to get pets. Merge 5 of the same pet into a Golden one.",
+		Text = "No pets yet. Thaw eggs at a Thaw Station to get pets. Merge 5 of the same pet into a rarer one, up to Golden.",
 		Size = UDim2.new(1, 0, 0, 60),
 		BackgroundTransparency = 1,
 		TextColor3 = Color3.fromRGB(170, 180, 195),
@@ -202,6 +204,8 @@ function PetsController.Start()
 		for index, group in mergeable do
 			local species = PetConfig.Get(group.Species)
 			local rarity = PetConfig.GetRarity(group.Rarity)
+			local newRarity, golden = PetConfig.GetMerged(group.Species, group.Rarity)
+			local nextRarity = PetConfig.GetRarity(newRarity)
 			local row = make("Frame", { Size = UDim2.new(1, -8, 0, 56), BackgroundColor3 = Color3.fromRGB(70, 60, 30), LayoutOrder = index - 1000 }, list)
 			make("UICorner", { CornerRadius = UDim.new(0, 8) }, row)
 			make("TextLabel", {
@@ -216,7 +220,7 @@ function PetsController.Start()
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, row)
 			make("TextLabel", {
-				Text = `You have {group.Count}. Makes 1 Golden that melts at {PetConfig.GoldenMultiplier}x`,
+				Text = `You have {group.Count}. Makes 1 {if golden then "Golden" elseif nextRarity then nextRarity.Id else "?"}, melts {string.format("%.1f", PetConfig.GetPower(group.Species, newRarity, golden))} HP/s`,
 				Position = UDim2.fromOffset(12, 28),
 				Size = UDim2.new(1, -120, 0, 22),
 				BackgroundTransparency = 1,
@@ -257,7 +261,7 @@ function PetsController.Start()
 			make("UICorner", { CornerRadius = UDim.new(0, 8) }, row)
 			make("Frame", {
 				Size = UDim2.fromOffset(8, 56),
-				BackgroundColor3 = if rarity then rarity.Color else GREY,
+				BackgroundColor3 = if pet.Golden then PetConfig.GoldenColor elseif rarity then rarity.Color else GREY,
 				BorderSizePixel = 0,
 			}, row)
 			make("TextLabel", {
@@ -265,7 +269,7 @@ function PetsController.Start()
 				Position = UDim2.fromOffset(16, 4),
 				Size = UDim2.new(1, -120, 0, 24),
 				BackgroundTransparency = 1,
-				TextColor3 = if pet.Golden then Color3.fromRGB(255, 210, 80) else Color3.new(1, 1, 1),
+				TextColor3 = if pet.Golden then PetConfig.GoldenColor else Color3.new(1, 1, 1),
 				Font = Enum.Font.GothamBold,
 				TextSize = 16,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -273,11 +277,11 @@ function PetsController.Start()
 			}, row)
 			local power = PetConfig.GetPower(pet.Species, pet.Rarity, pet.Golden)
 			make("TextLabel", {
-				Text = `{if rarity then rarity.Id else "?"}  ·  melts {string.format("%.1f", power)} HP/s`,
+				Text = `{if pet.Golden then "Golden" elseif rarity then rarity.Id else "?"}  ·  melts {string.format("%.1f", power)} HP/s`,
 				Position = UDim2.fromOffset(16, 28),
 				Size = UDim2.new(1, -120, 0, 22),
 				BackgroundTransparency = 1,
-				TextColor3 = if rarity then rarity.Color else Color3.new(1, 1, 1),
+				TextColor3 = if pet.Golden then PetConfig.GoldenColor elseif rarity then rarity.Color else Color3.new(1, 1, 1),
 				Font = Enum.Font.Gotham,
 				TextSize = 14,
 				TextXAlignment = Enum.TextXAlignment.Left,

@@ -273,8 +273,8 @@ function CastleShell.new(field: MeltField.MeltField, zoneFolder: Instance)
 		end
 		return false
 	end
-	field.OnHit = function(stroke: MeltConfig.Stroke, hp: number)
-		cutter:Strike(stroke, hp)
+	field.OnHit = function(stroke: MeltConfig.Stroke, hp: number, through: boolean?)
+		cutter:Strike(stroke, hp, through)
 	end
 	local opened = Remotes.Unreliable("ShellOpened")
 	cutter.OnHole = function(at: Vector3, size: number)

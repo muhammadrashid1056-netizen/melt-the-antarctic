@@ -174,7 +174,7 @@ ToolConfig.Tools = {
 		Forms = { "THROW it and call it back", "molten crystal, longer throws", "a white-hot star crystal" },
 		LevelShare = 0.3,
 		Swing = { Windup = 0.36 },
-		Throw = { FromLevel = 4, Reach = 40, ReachPerForm = 8, Speed = 62, Gravity = 66, BackSpeed = 110, Radius = 4.5, Out = 1.6, Back = 1, HangSeconds = 4, Cooldown = 3 },
+		Throw = { FromLevel = 4, Reach = 40, ReachPerForm = 8, Speed = 62, Gravity = 66, BackSpeed = 110, Radius = 5, Out = 1.6, Back = 1, HangSeconds = 4, Cooldown = 3 },
 	},
 	-- The id is that of the Solar Lens it replaced, so that saves stay valid. 1/6 a second: 4 s of flight and 2 s of wait.
 	-- 330 / 6 = 55 HP/s at level 1.

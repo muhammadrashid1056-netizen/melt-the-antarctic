@@ -168,8 +168,10 @@ local function onto(form: Form, p: Vector3, lift: number): (Vector3, Vector3)
 	return p + n * lift, n
 end
 
-export type Patch = { Points: { Vector3 }, Normals: { Vector3 }, Faces: { { number } }, Paint: string }
+export type Patch = { Points: { Vector3 }, Normals: { Vector3 }, Faces: { { number } }, Paint: string, Colors: { Color3 }?, Bone: string?, Root: Vector3?, Solid: boolean?, Pull: { { [string]: number } }? }
 
+-- Pull: each point's own bones and weights. Colors: one for each point instead of Paint. Bone: hangs on this bone alone. Root: moves with this spot of the skin. Solid: each face looks
+-- away from the middle of its lock, not the way of its (softened) normals.
 -- A flat spot on the skin: an uneven oval, wide by long, turned by angle.
 function Baker.Spot(form: Form, hit: Dot, wide: number, long: number, angle: number, paint: string, lift: number): Patch
 	local u = hit.Normal:Cross(if math.abs(hit.Normal.Z) > 0.9 then Vector3.yAxis else Vector3.zAxis).Unit
@@ -255,13 +257,23 @@ function Baker.Mesh(form: Form, skin: boolean, patches: { Patch }, paintAt: (p: 
 		end
 		return all
 	end
-	local function add(points: { Vector3 }, normals: { Vector3 }, faces: { { number } }, colorAt: (number) -> Color3)
+	local function add(points: { Vector3 }, normals: { Vector3 }, faces: { { number } }, colorAt: (number) -> Color3, patch: Patch?)
 		local ids = mesh:BatchAdd(Enum.MeshAttribute.Vertex, points) :: { number }
 		local list = table.create(#faces)
 		for i, f in faces do
 			-- The front faces the way of the normals.
 			local a, b, c = points[f[1]], points[f[2]], points[f[3]]
-			local flip = (b - a):Cross(c - a):Dot(normals[f[1]] + normals[f[2]] + normals[f[3]]) < 0
+			local out = normals[f[1]] + normals[f[2]] + normals[f[3]]
+			if patch and patch.Solid then
+				-- Two rings of four points: away from their middle.
+				local ring = (math.min(f[1], f[2], f[3]) - 1) // 4 * 4
+				local mid = Vector3.zero
+				for k = 1, 8 do
+					mid += points[ring + k] / 8
+				end
+				out = (a + b + c) / 3 - mid
+			end
+			local flip = (b - a):Cross(c - a):Dot(out) < 0
 			list[i] = if flip then { ids[f[1]], ids[f[3]], ids[f[2]] } else { ids[f[1]], ids[f[2]], ids[f[3]] }
 		end
 		mesh:BatchAdd(Enum.MeshAttribute.Face, list)
@@ -274,7 +286,8 @@ function Baker.Mesh(form: Form, skin: boolean, patches: { Patch }, paintAt: (p: 
 				mesh:SetColor(c, color)
 			end
 			local pull: { { any } } = {}
-			for bone, w in shares(points[i], form.Blend * 1.25, "Bone") do
+			local at = if patch and patch.Root then patch.Root else points[i]
+			for bone, w in if patch and patch.Pull then patch.Pull[i] elseif patch and patch.Bone then { [patch.Bone] = 1 } else shares(at, form.Blend * 1.25, "Bone") do
 				table.insert(pull, { bone, w })
 			end
 			table.sort(pull, function(x, y)
@@ -301,11 +314,73 @@ function Baker.Mesh(form: Form, skin: boolean, patches: { Patch }, paintAt: (p: 
 		end)
 	end
 	for _, patch in patches do
-		add(patch.Points, patch.Normals, patch.Faces, function()
-			return coat[patch.Paint]
-		end)
+		add(patch.Points, patch.Normals, patch.Faces, function(i)
+			return if patch.Colors then patch.Colors[i] else coat[patch.Paint]
+		end, patch)
 	end
 	return mesh
+end
+
+-- Stores a mesh in the owner's account and puts it into the pet's model as a part with bones, instead of the one with the same name.
+-- One at a time, and never in play: every mesh that is open takes a lot of memory.
+function Baker.Store(mesh: EditableMesh, model: Model, name: string, joints: { [string]: Vector3 }, golden: boolean, from: number, to: number, glows: boolean): string
+	local center = mesh:GetCenter()
+	local content: Content? = nil
+	for _ = 1, 4 do
+		local ok, result = pcall(function()
+			return (AssetService :: any):CreatePlatformContentAsync(mesh, Enum.AssetType.Mesh, { Name = `PetSkin {model.Name} {name}`, Description = "Pet body" })
+		end)
+		if ok then
+			content = result
+			break
+		elseif type(result) == "table" and result.RetryAfter then
+			task.wait(result.RetryAfter + 1)
+		else
+			mesh:Destroy()
+			error(if type(result) == "table" then `{result.Code} {result.Reason} {result.Message}` else tostring(result))
+		end
+	end
+	mesh:Destroy()
+	assert(content, "not stored: too many requests")
+	local part: MeshPart? = nil
+	for _ = 1, 8 do
+		local ok, result = pcall(function()
+			return AssetService:CreateMeshPartAsync(content :: Content, { CollisionFidelity = Enum.CollisionFidelity.Box, RenderFidelity = Enum.RenderFidelity.Automatic })
+		end)
+		if ok then
+			part = result
+			break
+		end
+		task.wait(3)
+	end
+	assert(part, `stored as {(content :: Content).Uri}, but it doesn't load yet`)
+	part.Name = name
+	part.Color = Color3.new(1, 1, 1)
+	part.Material = Enum.Material.Plaster
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CFrame = CFrame.new(center)
+	part:SetAttribute("Skin", if golden then "Golden" else "Look")
+	part:SetAttribute("From", from)
+	part:SetAttribute("To", to)
+	part:SetAttribute("Stored", true)
+	if glows then
+		part:SetAttribute("Glows", true)
+	end
+	for joint, at in joints do
+		local bone = Instance.new("Bone")
+		bone.Name = joint
+		bone.CFrame = CFrame.new(at - center)
+		bone.Parent = part
+	end
+	local old = model:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	part.Parent = model
+	return `{name} {(content :: Content).Uri}`
 end
 
 return Baker
