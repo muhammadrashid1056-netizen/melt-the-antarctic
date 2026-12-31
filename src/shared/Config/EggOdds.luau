@@ -54,8 +54,10 @@ EggOdds.Eggs = {
 		Price = 4000,
 		FindChance = 0.01,
 		Outcomes = {
-			{ Species = "ArcticFox", Rarity = 2, Weight = 40 },
+			{ Species = "ArcticFox", Rarity = 2, Weight = 37.5 },
 			{ Species = "ArcticFox", Rarity = 3, Weight = 25 },
+			{ Species = "ArcticFox", Rarity = 4, Weight = 2 }, -- three tails
+			{ Species = "ArcticFox", Rarity = 5, Weight = 0.5 }, -- nine tails: 1 in 200
 			{ Species = "DireWolfPup", Rarity = 3, Weight = 25 },
 			{ Species = "DireWolfPup", Rarity = 4, Weight = 10 },
 		},

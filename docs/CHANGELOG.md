@@ -6,6 +6,47 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.111 · 2026-12-31 · Milestone 8b: pets with one smooth skin (on the owner's request)
+- **Changed:** the wolf, fox and snow leopard have one sculpted body each, from neck to tail tip, that bends with the skeleton: no gaps, steps or creases at the neck, shoulders and hips. Colours melt into each other (darker back, light belly, socks, tail tip). Heads, ears and paws are the same as before. 27 skins (one per look, own meshes in the owner's account); how: `docs/tools/README.md`.
+- **Changed:** soft tails instead of the faceted blocks (wolf; fox up to Epic); flat patterns instead of raised spots; clean Plaster instead of stained Concrete.
+- **Changed:** Legendary snow leopard: one pearl white from head to hips. The head model has a tan tint of its own, now cancelled out.
+- **Removed:** the ice on the wolf's and fox's tails, small fur tufts at elbows and thighs.
+- **Fixed:** one paw pad of the leopard hung on the wrong foot.
+
+## 0.8.110 · 2026-12-31 · Milestone 8b: the big cat is a snow leopard (on the owner's request, after their pictures)
+- **Changed:** the baby sabertooth became the snow leopard (the id `BabySabertooth` stays, for saves and eggs): mouth closed, long thick ringed tail. Common dusty with freckles; Rare ivory with dark rosettes; Epic ice blue and black with burning blue eyes and small sparks; Legendary blue to white with glowing rings and spirals, a tail that turns lilac; Mythic sapphire with glowing spots and ribbons of light; Golden. The sabertooth is kept: `docs/parked/sabertooth_looks.md` and `ServerStorage.OldPetModels.BabySabertooth_1`.
+- **Added:** Debug button "Snow leopard: next look (lent)".
+- **Added:** ribbons of light (`Wisps`), sparks (paint `Bolt`), a curl per species for long tails (`Tails.Curl`), tail pieces of more than one part.
+
+## 0.8.109 · 2026-12-31 · Milestone 8b: the baby sabertooth (on the owner's request)
+- **Locked:** the five rarity levels plus Golden, and their sizes, for every animal (`PetLookConfig`). Which levels eggs give is balancing and comes later.
+- **Added:** the baby sabertooth is a real animal (`ReplicatedStorage.PetModels.BabySabertooth`, from the free model 9180834316 by ZillasouR, its scripts and decals removed, made shorter with a bigger head and paws). Common oat; Rare tan with brown stripes and a few crystals; Epic gold with black stripes and a collar of ice; Legendary white tiger with ice fangs and a short mane; Mythic dark, with glowing aurora stripes, long ice fangs, a great layered mane and a flowing tail; Golden.
+- **Added:** glowing marks (`MarksGlow`), a mist and light colour per look (`Glow`), a mane in three parts that moves with the neck.
+
+## 0.8.108 · 2026-12-31 · Milestone 8b: the two fox spirits in the Forest Egg (on the owner's request)
+- **Changed:** the Forest Egg can hatch a Legendary fox (2%, three tails) and a Mythic fox (0.5%, nine tails). The Rare fox goes from 40% to 37.5%; the rest stays. The Premium egg is unchanged.
+
+## 0.8.107 · 2026-12-31 · Milestone 8b: the nine-tailed fox (on the owner's request, after two pictures)
+- **Changed:** the Mythic fox is a nine-tailed fox: pearl white, deep red markings, nine long tails that turn blue towards curled tips. The Legendary fox has three tails, white to orange, and orange-red markings. A Golden fox has the tails of its rarity, in gold. Neither has the ice on back, ruff and tail any more.
+- **Added:** `Look.Tails` in `PetLookConfig` (count, fan, length, width, colours). Each tail is a chain of ten soft pieces (`Plume1` to `Plume10` in the model); `PetRigs` runs a wave through each, spreads the fan at rest and closes it at a run, and keeps the tails above the ground.
+- **Note:** pieces cut out of a mesh turn into boxes in play, so tails and markings are made of plain parts only.
+
+## 0.8.106 · 2026-12-31 · Milestone 8b: orange foxes, calmer pets (on the owner's request)
+- **Changed:** the Arctic Fox no longer looks like a small wolf: bigger ears, white mask and chest, dark socks, a tail as big as its body (`ReplicatedStorage.PetModels.ArcticFox`). Looks: Common sand, Rare apricot, Epic bright orange, Legendary snow white with an orange back, Mythic night coat with three orange tails and icy tips, Golden. Ice grows on the tail from Rare on.
+- **Changed:** pets come back at a trot when you go too far: about 9 studs per second, a bit slower than you while you run, faster only from 60 studs on (`PetLookConfig.Walk` MinTop, TopFactor, HurryFrom, Hurry).
+
+## 0.8.105 · 2026-12-31 · Milestone 8b: pets with a life of their own (on the owner's request)
+- **Fixed:** pets shivered for a few seconds after running or when sitting down (breathing and wagging jumped whenever their pace changed; they run on smoothly now).
+- **Fixed:** when a pet shakes, the shake runs from the head to the tail and the paws stay put. Legs also turn to the side at the hip, so they no longer move stiffly with the chest.
+- **Changed:** pets no longer keep a place beside you or in front of your camera. With no ice to melt they roam within about 26 studs, rest, sit, look at you or visit each other, and come running only when you are 34 to 46 studs away (`PetLookConfig.Roam`, `PetsWorldController`). The ball pets do the same and hop on the ground instead of floating.
+- **Fixed (calculation only):** `docs/balance/weapons.py` counted both giants of Zone 1; one is enough. Solo, about 75 to 95 minutes for all zones.
+
+## 0.8.104 · 2026-12-31 · Milestone 8b: better wolves, clear rarity steps (on the owner's request)
+- **Changed:** the Dire Wolf is rebuilt from its own parts: broad chest, thick neck, bigger head and paws, stronger legs, dark saddle, slanted brows, fur tufts. About a fifth bigger (Common 8 %, Mythic a third). The old models are in `ServerStorage.OldPetModels`.
+- **Changed:** every pet type climbs the same ladder (`PetLookConfig.RarityScale`, `Looks`): each rarity is clearly bigger, with its own coat and more ice. Common none, Rare a few crystals, Epic a mane, Legendary long ice, horns, glowing eyes and a little mist, Mythic ice from head to tail, mist and light. Ball pets take the same sizes. The Legendary fox is steel-blue.
+- **Changed:** new movement in `PetRigs`: each paw stands still on the ground while the body goes over it; walk, trot and gallop, leaning into turns, a tail that follows. Pets rear up and slam both front paws on the ice (`PetLookConfig.Strike`, `Gait`); foxes still pounce. Stronger pets leave more strokes.
+- **Added:** wolves howl, shake and sniff when they have nothing to do; foxes shake and sniff.
+
 ## 0.8.103 · 2026-12-28 · Docs for sharing a copy (on the owner's request)
 - **Added:** `START_HERE.md` (setting up a copy and starting a new mode) and `docs/GAME_OVERVIEW.md` (the game, its state, the code, hooks for a new mode).
 - **Changed:** README, ROADMAP (five zones, what is left of 8b) and the status in NOW are up to date. No game code changed.

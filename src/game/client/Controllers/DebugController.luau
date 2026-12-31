@@ -35,6 +35,7 @@ local SECTIONS = {
 		{ "Find the Storm Ring (lent)", "LoseRing", nil },
 		{ "Arctic fox: next look (lent)", "PetLook", "ArcticFox" },
 		{ "Dire wolf: next look (lent)", "PetLook", "DireWolfPup" },
+		{ "Snow leopard: next look (lent)", "PetLook", "BabySabertooth" },
 		{ "Fill backpack", "FillBackpack", nil },
 		{ "Almost melt this zone", "AlmostMelt", nil },
 		{ "Cut the ice's base away", "CutBase", nil },

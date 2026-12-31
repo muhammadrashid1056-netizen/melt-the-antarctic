@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2026-12-28**, version **0.8.103**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2026-12-31**, version **0.8.111**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -60,7 +60,7 @@ There are also **Thermite grenades** (key G).
 **Done:** core melting, progression, lobby and parties, pets as a system, vehicles, events, monetization framework, all five zones, all weapons.
 
 **In progress (milestone 8b, the big overhaul of map and melting):**
-- **Pets as real animals:** the dire wolf and arctic fox are done. The sabertooth, mammoth, owl and penguin still show as simple balls. The seal pup too, and it is planned to become a gecko.
+- **Pets as real animals:** the dire wolf, arctic fox and snow leopard (it replaced the sabertooth) are done. The mammoth, owl and penguin still show as simple balls. The seal pup too, and it is planned to become a gecko.
 - **The Pets menu and egg hatch** don't show the new animals yet.
 - **Vehicles, hazards and events** still have to be adapted to the new zones.
 - **The glacier's finale** (I5d) isn't built.
@@ -76,6 +76,14 @@ There are also **Thermite grenades** (key G).
 ### Latest changes
 | Version | What |
 |---|---|
+| 0.8.111 | Wolf, fox and leopard have one smooth skin, no visible joints |
+| 0.8.110 | The sabertooth became a snow leopard, six looks |
+| 0.8.109 | Baby sabertooth: six looks, the Mythic with aurora stripes and a mane |
+| 0.8.108 | Legendary and Mythic foxes can hatch from the Forest Egg, very rarely |
+| 0.8.107 | Mythic nine-tailed fox and three-tailed Legendary fox, with flowing tails |
+| 0.8.106 | Orange and white foxes of their own shape; pets come back at a calm trot |
+| 0.8.105 | Pets roam on their own when there is no ice to melt |
+| 0.8.104 | Dire wolf rebuilt, clear rarity steps for all pets, new movement |
 | 0.8.102 | Arctic fox: five looks, golden, pounces on the ice |
 | 0.8.101 | Pets find and melt ice on their own |
 | 0.8.100 | Dire wolf: the first pet that is a real animal |

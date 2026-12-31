@@ -83,7 +83,7 @@ PetConfig.Species = {
 		DisplayName = "Arctic Fox",
 		Zone = 2,
 		MinRarity = 2, -- Rare
-		MaxRarity = 3, -- Epic
+		MaxRarity = 5, -- Mythic: the nine-tailed fox
 		BaseDps = 3,
 		Color = Color3.fromRGB(245, 245, 250),
 	},
@@ -107,7 +107,7 @@ PetConfig.Species = {
 	},
 	BabySabertooth = {
 		Id = "BabySabertooth",
-		DisplayName = "Baby Sabertooth",
+		DisplayName = "Snow Leopard", -- the id stays, for saves
 		Zone = 4,
 		MinRarity = 3, -- Epic
 		MaxRarity = 5, -- Mythic

@@ -5,7 +5,8 @@ A player saves for the next weapon of the zone and spends the rest on whatever p
 Pets, quests, finds, Thermite and events come on top. Not a timed play. Run: python docs/balance/weapons.py"""
 FINISH, FINALE = .90, 7
 #        name       hp        shards value   seconds per selling trip, most HP of one Lava Cannon crater
-ZONES = [("Shore", 6000, 3540, 2, 9), ("Castle", 62000, 2590, 36, 9), ("Lake", 850000, 2500, 360, 14),
+# The shore is done once one of its two giants is free: half of the 6000 HP and 3540 shards in MeltConfig.
+ZONES = [("Shore", 3000, 1770, 2, 9), ("Castle", 62000, 2590, 36, 9), ("Lake", 850000, 2500, 360, 14),
          ("Cavern", 6500000, 2500, 3000, 16), ("Mountain", 20000000, 2500, 243000, 20)]
 # name: (zone, price, HP/s at level 1, most share of the zone's HP a second or None)
 NOW = {"Lighter": (0, 0, 1.6, None), "Blowtorch": (0, 130, 7.6, None), "Solar Lens": (1, 8000, 62, None),

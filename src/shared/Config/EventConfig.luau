@@ -83,7 +83,7 @@ EventConfig.CreatureFleeSeconds = 1.2
 EventConfig.CreatureZones = {
 	[1] = { Name = "penguin colony", Species = "Penguin", Friendly = true, Size = 4, Color = Color3.fromRGB(40, 48, 70), Belly = Color3.fromRGB(245, 248, 255) },
 	[2] = { Name = "dire wolves", Species = "DireWolfPup", Friendly = false, Size = 6, Color = Color3.fromRGB(120, 128, 140), Belly = Color3.fromRGB(210, 215, 225) },
-	[3] = { Name = "sabertooths", Species = "BabySabertooth", Friendly = false, Size = 7, Color = Color3.fromRGB(205, 170, 110), Belly = Color3.fromRGB(240, 225, 190) },
+	[3] = { Name = "snow leopards", Species = "BabySabertooth", Friendly = false, Size = 7, Color = Color3.fromRGB(226, 218, 204), Belly = Color3.fromRGB(250, 247, 240) },
 	[5] = { Name = "mammoth herd", Species = "BabyMammoth", Friendly = false, Size = 10, Color = Color3.fromRGB(130, 90, 70), Belly = Color3.fromRGB(175, 135, 110) },
 }
 
