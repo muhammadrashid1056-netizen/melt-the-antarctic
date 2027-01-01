@@ -10,6 +10,7 @@
 -- other leader. <i> marks a stressed word.
 
 local BeastConfig = require(script.Parent.BeastConfig)
+local GiantsConfig = require(script.Parent.GiantsConfig)
 local KettleConfig = require(script.Parent.KettleConfig)
 
 export type Giant = "Borrin" | "Ysolde"
@@ -34,7 +35,7 @@ export type Shot = {
 	Screen: string?, -- text on the screen
 	Card: { Tool: string?, Title: string, Text: string }?, -- an item or name card
 	InPerson: boolean?, -- Juno stands there, although the scene has her on the radio
-	Board: boolean?, -- the server takes the player to the Scene's Deck now
+	Board: boolean?, -- the server takes the player to the Scene's Deck or Spots now
 	Loosen: number?, -- so many seconds before the end the server lets go of the player, who can't walk yet: the jolt is out of sight
 	Free: boolean?, -- the player looks, walks and melts themself; without it the scene has the camera
 	Wait: string?, -- the scene goes on only when its Stage says this has happened (IsReady) ...
@@ -56,7 +57,7 @@ export type Trigger =
 	| { Kind: "Zone", Zone: number }
 	| { Kind: "Thawed", Zone: number }
 	| { Kind: "Percent", Zone: number, Percent: number }
-	| { Kind: "Near", Place: Vector3?, Marker: string?, Radius: number }
+	| { Kind: "Near", Place: Vector3?, Marker: string?, Radius: number, Frozen: boolean? } -- Frozen: only while both giants are in their ice
 export type Scene = {
 	Id: string,
 	Title: string,
@@ -66,6 +67,7 @@ export type Scene = {
 	Playable: boolean?, -- the player walks about: it ends when the client says so, at the latest after Limit
 	Limit: number?,
 	Deck: { Vector3 }?, -- where the players stand in it, in order; they are brought back afterwards
+	Spots: { Vector3 }?, -- where the players stand from then on, in order: the server takes them there at a shot with Board
 	Place: string?, -- "Lobby": not for the Game place
 	Radio: boolean?, -- Juno is on the radio
 	Stage: string?, -- a set of its own moves the camera, not the markers (CutscenePlayer.Stages)
@@ -80,6 +82,8 @@ export type Scene = {
 local StoryConfig = {}
 
 StoryConfig.CheckSeconds = 0.5 -- how often StoryService looks at the triggers
+StoryConfig.GapSeconds = 12 -- the least time to play between a scene and one that starts at a place (Near)
+StoryConfig.SpotsReach = 150 -- studs: players further than this from their spot (Scene.Spots) stay where they are
 StoryConfig.Grace = 12 -- seconds after a scene should be over that the others wait for a player who says nothing
 StoryConfig.WordsPerLine = 15 -- longer lines are shown in pieces
 StoryConfig.LineSeconds = 2.5 -- a line stays this long ...
@@ -102,6 +106,7 @@ StoryConfig.LoadMost = 5 -- the longest it waits: then it starts with what there
 StoryConfig.LoadHint = 2.5 -- after this long the player is told that it loads
 StoryConfig.LoadFrames = 3 -- how long it looks at each view
 StoryConfig.HoldSeconds = 0.8 -- how long the skip button is held
+StoryConfig.LongScreen = 30 -- letters: a longer text on the screen is smaller and stands lower
 StoryConfig.CardSeconds = 5 -- an item card stays at most this long
 StoryConfig.Lens = 60 -- degrees, for a marker without its own
 StoryConfig.Borrowed = Color3.fromRGB(214, 192, 255) -- the Rime's words in somebody else's voice: a faint violet
@@ -219,22 +224,14 @@ StoryConfig.Scenes = {
 		},
 	},
 	C3 = {
-		Id = "C3", Title = "Two Giants", Ready = false, Trigger = { Kind = "Near", Place = giantsMiddle, Radius = 70 }, Length = 30, Radio = true,
+		Id = "C3", Title = "Two Giants", Ready = true, Trigger = { Kind = "Near", Place = giantsMiddle, Radius = 66, Frozen = true }, Length = 11, Radio = true, Stage = "Giants",
+		Spots = GiantsConfig.Spots,
 		Shots = {
-			{ Note = "The camera glides between the giants, tusk and claw an arm's length apart.", Lines = {
-				{ Who = "Juno", Text = "Recruit... those aren't statues. I'm reading heartbeats. Slow ones. They're asleep." },
+			{ Id = "Near", Seconds = 6.6, Board = true, Note = "From your own eyes, without a cut: you walk in between the giants and look up. Claw and tusk, an arm's length apart. Pip runs past you. Slow hearts.", Lines = {
+				{ Who = "Juno", Text = "Recruit... those aren't statues. I'm reading heartbeats. Slow ones. They're asleep.", At = 0.6, Lasts = 5.9 },
 			} },
-			{ Note = "A crack runs across the mammoth's ice.", Lines = {
-				{ Who = "Borrin", Tone = "deep, muffled", Text = "Free me... small warm thing... The Bearclan broke the oath..." },
-			} },
-			{ Note = "A crack across the bear's ice.", Lines = {
-				{ Who = "Ysolde", Tone = "sharp", Text = "Don't listen to the old tusk. Free <i>me.</i> Frosthold must be held..." },
-			} },
-			{ Note = "Between them something pale moves in the ice. Only Pip looks, and honks once, very quietly.", Lines = {
-				{ Who = "Juno", Text = "Huh. The ice between them is thinner than it should be.", Beat = true },
-				{ Who = "Juno", Text = "Your call, recruit. It's cracking either way." },
-			} },
-			{ Note = "Both giants.", Screen = "Free one giant. The first one freed chooses your path." },
+			{ Id = "Choice", Seconds = 4, Note = "Both giants. You stand between them, and the game goes on from this picture.", Screen = "Free one giant. The first one freed chooses your path." },
+			{ Id = "Go", Seconds = 0.5, Free = true, Note = "The camera is yours, without a cut." },
 		},
 	},
 	C4 = {

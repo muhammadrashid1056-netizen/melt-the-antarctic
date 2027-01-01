@@ -31,6 +31,8 @@ type Own = {
 	Chirped: number,
 	Looked: number, -- when the ground under him was last looked at
 	Greeted: boolean,
+	Sees: Vector3?, -- something else than you has his eye, until ...
+	SeesUntil: number, -- ... this moment of his clock
 }
 type Rider = { Rig: PipRig.PipRig, Clock: number }
 
@@ -125,7 +127,7 @@ local function offer(rig: PipRig.PipRig)
 end
 
 local function setOwn(rig: PipRig.PipRig, state: "Ground" | "Up" | "Down", feet: CFrame, from: CFrame, clock: number)
-	own = { Rig = rig, State = state, Feet = feet, From = from, Since = 0, Clock = clock, Chirped = -99, Looked = 0, Greeted = false }
+	own = { Rig = rig, State = state, Feet = feet, From = from, Since = 0, Clock = clock, Chirped = -99, Looked = 0, Greeted = false, Sees = nil, SeesUntil = 0 }
 	offer(rig)
 end
 
@@ -217,10 +219,21 @@ local function stepOwn(pip: Own, dt: number)
 				pip.Feet = pip.Feet.Rotation + ground
 			end
 		end
-		-- He turns to you, and asks to be picked up when you come.
+		-- He turns to you, and asks to be picked up when you come. But first to what he has seen.
+		local sees = if pip.Clock < pip.SeesUntil then pip.Sees else nil
+		if sees then
+			act.Look, act.Face = sees, "Surprised"
+		end
 		local to = Vector3.new(camera.Position.X - pip.Feet.X, 0, camera.Position.Z - pip.Feet.Z)
 		local away = to.Magnitude
-		if away < CONFIG.Greets and away > 1 then
+		if sees then
+			local there = Vector3.new(sees.X - pip.Feet.X, 0, sees.Z - pip.Feet.Z)
+			if there.Magnitude > 0.5 then
+				act.Walk = math.clamp(math.acos(math.clamp(pip.Feet.LookVector:Dot(there.Unit), -1, 1)) * 2, 0, 1)
+				pip.Feet = pip.Feet:Lerp(CFrame.lookAlong(pip.Feet.Position, there.Unit), 1 - math.exp(-5 * dt))
+				act.Feet = pip.Feet
+			end
+		elseif away < CONFIG.Greets and away > 1 then
 			local goal = CFrame.lookAlong(pip.Feet.Position, to.Unit)
 			local off = math.acos(math.clamp(pip.Feet.LookVector:Dot(to.Unit), -1, 1))
 			pip.Feet = pip.Feet:Lerp(goal, 1 - math.exp(-4 * dt))
@@ -304,7 +317,19 @@ local function stepRiders(dt: number)
 	end
 end
 
--- The scene C2 is over: its Pip goes on as yours, from the very pose he is in.
+-- He has seen something: a very quiet honk, and if he stands on the ground he turns there.
+function PipController.Sees(place: Vector3, seconds: number, loudness: number)
+	if player:GetAttribute("HasPip") ~= true or inScene then
+		return
+	end
+	SoundController.Play("PipChirp", nil, loudness)
+	local pip = own
+	if pip and pip.State == "Ground" then
+		pip.Sees, pip.SeesUntil, pip.Chirped = place, pip.Clock + seconds, pip.Clock
+	end
+end
+
+-- A scene (C2, C3) is over: its Pip goes on as yours, from the very pose he is in.
 function PipController.Adopt(rig: PipRig.PipRig, feet: CFrame, clock: number)
 	clearOwn()
 	inScene = false
@@ -312,6 +337,12 @@ function PipController.Adopt(rig: PipRig.PipRig, feet: CFrame, clock: number)
 	setOwn(rig, "Ground", feet, feet, clock)
 	if own then
 		own.Greeted = true
+		if player:GetAttribute("PipRides") == true then
+			-- He was on your shoulder before the scene: up again.
+			own.State = "Up"
+			prompt.Parent = nil
+			chirp(own)
+		end
 	end
 end
 

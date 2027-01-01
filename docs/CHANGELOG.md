@@ -6,6 +6,16 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.141 · 2027-01-01 · Milestone 8c: a short C3, no frozen penguins
+- **Changed:** C3 "Two Giants" takes 11 seconds: you walk in between the giants, Juno hears their hearts, and the choice is yours. The giants no longer speak and their ice no longer cracks in it.
+- **Added:** half way to Zone 1's checkpoint (45%) something pale drifts once through the ice you look at while you melt; Pip honks quietly and looks there.
+- **Removed:** the frozen penguins of Zone 1, their march to the sea, and the tutorial step to free one. New players find their first egg after melting 40 blocks.
+
+## 0.8.140 · 2027-01-01 · Milestone 8c: C3, "Two Giants"
+- **Added:** scene C3. As you come near the giants you walk in between them, without a cut; Juno hears their hearts; a crack runs over the mammoth's ice and Borrin speaks, one over the bear's and Ysolde does; you kneel down to Pip, who has seen something pale in the ice; then the choice is yours.
+- **Added:** at least 12 seconds of play between a scene and one that starts at a place.
+- **Changed:** a long text on the screen in a scene is smaller and stands lower, clear of the picture.
+
 ## 0.8.139 · 2027-01-01 · Milestone 8c: the camera moves like a person's head
 - **Changed:** in every cutscene the camera follows with some weight, goes a touch too far and settles, leans into turns, breathes, and is never quite still (`HeadMotion`, `HeadMotionConfig`). Exactly on the spot when it becomes the player's.
 - **Changed:** C1 and C2: you wake, sit up and stand in two pushes, leaning to the side you push from; your head turns to the giants before your body does; you look at the wreck for a while instead of sweeping past it.

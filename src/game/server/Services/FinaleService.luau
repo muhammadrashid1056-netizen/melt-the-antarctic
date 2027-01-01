@@ -3,12 +3,12 @@
 --   Leftovers  small patches cut off from the rest melt by themselves; the last player who melted there is paid.
 --   Glow hint  a player who melts nothing for a while is shown the nearest large patch (remote MeltHint).
 --   Finale     from FinaleConfig.StartAt on, the rest melts in a wave. Everyone in the zone shares the payout, which lands
---              beside them. Then the zone is thawed for good (until a Refreeze), the penguins leave, each player in the
+--              beside them. Then the zone is thawed for good (until a Refreeze), each player in the
 --              zone may get a penguin as a pet (once per save), and ZoneAccessService opens the next zone.
 --   Giants     in a zone of two pieces (Field.SplitX) one piece is enough. Its animal breaks free, and the zone counts as
 --              thawed when it smashes the wall (BeastConfig times). The other piece can still be melted.
 --
--- Zone folder attributes: PenguinFree (the single penguin's ice is gone; the tutorial uses it), FinaleAt (server time the finale began; clients run the penguins from it), Thawed.
+-- Zone folder attributes: FinaleAt (server time the finale began), Thawed.
 --   Giants: Champion (the animal that came free), WallStood (there was a wall to smash), OtherFreeAt (server time the second came free).
 -- Remotes, server -> client:
 --   SelfMelt(points, ice)  unreliable: steam where the zone melts by itself
@@ -200,20 +200,6 @@ local function clearHints()
 	end
 end
 
--- The single penguin wakes when the ice around it is gone.
-local function checkPenguin(zoneId: number, field: MeltField.MeltField)
-	local folder = ZoneService.GetZoneFolder(zoneId)
-	if not folder or folder:GetAttribute("PenguinFree") then
-		return
-	end
-	for _, penguin in FinaleConfig.Penguins[zoneId] or {} do
-		local at = Vector3.new(penguin.X, 1, penguin.Z)
-		if not penguin.Colony and field:GetShareLeft(at - Vector3.new(4, 0, 4), at + Vector3.new(4, 4, 4)) <= FinaleConfig.PenguinWakeShare then
-			folder:SetAttribute("PenguinFree", true)
-		end
-	end
-end
-
 local function payParty(zoneId: number, field: MeltField.MeltField, state: State, hp: number)
 	if hp <= 0 then
 		return
@@ -308,7 +294,6 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	end
 	local finaleAt = workspace:GetServerTimeNow()
 	folder:SetAttribute("FinaleAt", finaleAt)
-	folder:SetAttribute("PenguinFree", true)
 	if beast then
 		task.delay(BeastConfig.RestAt + BeastConfig.TurnSeconds + 5, function()
 			if folder:GetAttribute("FinaleAt") == finaleAt then
@@ -416,7 +401,6 @@ local function runZone(zoneId: number, field: MeltField.MeltField)
 			nextScan = os.clock() + FinaleConfig.ScanEvery
 			scan(field, state)
 			updateHints(zoneId, field, state)
-			checkPenguin(zoneId, field)
 		end
 	end
 end

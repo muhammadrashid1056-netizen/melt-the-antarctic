@@ -11,9 +11,10 @@
 -- Folder ReplicatedStorage.StoryState, attributes: Scene ("" for none), Giant (the party's, "" until known).
 -- Player attribute StorySoon: true if a scene is about to open the story for them, false if not (CutscenePlayer's curtain).
 -- Remotes:
---   StoryPlay(sceneId, giant, token, first)  server -> each player in the scene; first: they never saw it before
+--   StoryPlay(sceneId, giant, token, first, index)  server -> each player in the scene; first: they never saw it before; index: their
+--                                     place in the party (Scene.Deck, Scene.Spots)
 --   StoryDone(token)                  client -> server: watched to the end, or skipped
---   StoryStep(token, step)            client -> server, in a scene with a Deck: "Board" (take me there), "Walk" (let me go),
+--   StoryStep(token, step)            client -> server, in a scene with a Deck: "Board" (take me there; also with Spots), "Walk" (let me go),
 --                                     "Hold" (the camera is taken: stand still at your spot)
 --   StoryEnd(token)                   server -> clients: everyone is done, play goes on
 
@@ -49,6 +50,7 @@ local running: Running? = nil
 local partyGiant: Giant? = nil
 local expedition = 0 -- counts up, so a scene that began before a Refreeze doesn't count for the new one
 local lastToken = 0
+local endedAt = -math.huge -- os.clock() when the last scene was over
 local endedCallbacks: { (string) -> () } = {}
 local seenCallbacks: { (Player, string) -> () } = {}
 
@@ -179,6 +181,26 @@ local function holdStill(player: Player, scene: Running)
 	end
 end
 
+-- A scene that ends somewhere else than it began: the player stands at their spot there, as high over the ground as they were.
+-- Whoever is far away stays where they are.
+local function standAt(player: Player, character: Model, root: BasePart, scene: Running)
+	local spots = StoryConfig.Scenes[scene.Id].Spots
+	local spot = spots and spots[(scene.Spots[player] - 1) % #spots + 1]
+	if not spot or (root.Position - spot).Magnitude > StoryConfig.SpotsReach then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local function groundAt(place: Vector3): number
+		local hit = workspace:Raycast(Vector3.new(place.X, spot.Y + 10, place.Z), Vector3.new(0, -30, 0), params)
+		return if hit then hit.Position.Y else spot.Y
+	end
+	local height = root.Position.Y - groundAt(root.Position)
+	local at = Vector3.new(spot.X, groundAt(spot) + (if height > 1.5 and height < 8 then height else 3.9), spot.Z)
+	character:PivotTo(CFrame.lookAlong(at, Vector3.zAxis) * root.CFrame:ToObjectSpace(character:GetPivot()))
+end
+
 -- A playable scene has a place of its own. The player says when they go there, walk, and stop (only how they stand depends on it).
 local function stepDeck(player: Player, scene: Running, step: unknown)
 	local deck = StoryConfig.Scenes[scene.Id].Deck
@@ -193,6 +215,8 @@ local function stepDeck(player: Player, scene: Running, step: unknown)
 			scene.Still[player] = nil
 			root.Anchored = false
 			easeIn(player)
+		elseif step == "Board" and scene.Still[player] then
+			standAt(player, character, root, scene)
 		end
 		return
 	end
@@ -270,7 +294,7 @@ local function play(request: Request)
 	end
 	hold(true)
 	stateFolder:SetAttribute("Scene", request.Id)
-	for _, player in audience do
+	for index, player in audience do
 		LoadAheadService.Next(player) -- what comes after the scene, while they watch
 		local story = getStory(player)
 		if not scene.Playable or scene.Deck then
@@ -281,7 +305,7 @@ local function play(request: Request)
 			sea:AddPersistentPlayer(player) -- all of it is there before they are
 		end
 		loadPlaces(player, request.Id, current.Token)
-		playRemote:FireClient(player, request.Id, giant, current.Token, story ~= nil and not story.EverSeen[request.Id])
+		playRemote:FireClient(player, request.Id, giant, current.Token, story ~= nil and not story.EverSeen[request.Id], index)
 	end
 
 	local _, seconds = StoryConfig.GetTimings(request.Id, giant)
@@ -299,6 +323,7 @@ local function play(request: Request)
 	stateFolder:SetAttribute("Scene", "")
 	endRemote:FireAllClients(current.Token)
 	hold(false)
+	endedAt = os.clock()
 	if current.Watched and not current.Test and startedIn == expedition then
 		done[request.Id] = true
 		for _, callback in endedCallbacks do
@@ -360,6 +385,11 @@ local function isMet(sceneId: string, trigger: StoryConfig.Trigger): boolean
 			return ZoneConfig.Nearest(position) == trigger.Zone and ZoneConfig.IsNear(trigger.Zone, position)
 		end)
 	elseif trigger.Kind == "Near" then
+		if os.clock() - endedAt < StoryConfig.GapSeconds then
+			return false -- first some time to play
+		elseif trigger.Frozen and (champion() or ZoneService.IsThawed(BeastConfig.Zone)) then
+			return false
+		end
 		local place = trigger.Place
 		if trigger.Marker then
 			local markers = workspace:FindFirstChild(StoryConfig.MarkerFolder)

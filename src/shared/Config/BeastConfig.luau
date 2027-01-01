@@ -158,6 +158,7 @@ BeastConfig.Shore = Vector3.new(2, 0, 40) -- its front feet are in the water her
 BeastConfig.OutToSea = Vector3.new(-60, 0, -456)
 BeastConfig.SwimSpeed = 16 -- studs per second
 BeastConfig.WaterLevel = -4
+BeastConfig.Lump = Vector3.new(0, 0, 136) -- a low lump of ice between the two (IceShapes)
 BeastConfig.SeaBed = -36 -- in the channel they swim out through (made in the place)
 BeastConfig.SwimDepth = 0.6 -- share of Tall under water when it swims
 

@@ -6,7 +6,7 @@
 -- In Studio a shot that has no marker yet shows its note, so a scene can be read before it is built.
 -- Input Action System: ReplicatedStorage.Inputs.StoryContext, action Skip (E, B on a gamepad, or the button);
 -- StoryAskContext, action Answer (left mouse button, A, or the button), only while a shot asks for something (Shot.Ask).
--- A scene with a Stage (C1, C2) brings its own set and light and moves the camera itself: see Stages, KettleStage and AshoreStage.
+-- A scene with a Stage (C1 to C3) brings its own set and light and moves the camera itself: see Stages, KettleStage, AshoreStage and GiantsStage.
 -- A scene is also time to load what comes next: LoadAheadService does that (the rule is in LoadAheadConfig). So a scene's own things
 -- are there when it begins. In the black before it the camera looks at its views once, and it waits only for what is still missing
 -- (stepLoading). A Stage names its things and views in Warm.
@@ -27,6 +27,7 @@ local CameraController = require(script.Parent.CameraController)
 local SoundController = require(script.Parent.SoundController)
 local ToolPicture = require(script.Parent.ToolPicture)
 local AshoreStage = require(script.Parent.AshoreStage)
+local GiantsStage = require(script.Parent.GiantsStage)
 local HeadMotion = require(script.Parent.HeadMotion)
 local KettleStage = require(script.Parent.KettleStage)
 
@@ -35,13 +36,14 @@ local CutscenePlayer = {}
 -- What a stage shows now. Cover: a colour over the whole picture, 0 (none) to 1.
 export type View = { CFrame: CFrame, Lens: number, Cover: number, CoverColor: Color3 }
 export type Stage = {
-	Open: () -> (), -- builds the set, out of sight
+	Open: (index: number?) -> (), -- builds the set, out of sight; index: which player of the party this is
 	Step: (shot: string, into: number, lasts: number, dt: number, speaker: string?) -> View,
 	Close: () -> (),
 	Warm: (() -> ({ Instance }, { CFrame }))?, -- what to load, and the views to look at behind the black; after Open
 	IsReady: ((what: string) -> boolean)?, -- for Shot.Wait
+	IsSoft: (() -> boolean)?, -- after Open: it goes on from what the player sees, so there is no black before it
 }
-local Stages: { [string]: Stage } = { Kettle = KettleStage, Ashore = AshoreStage }
+local Stages: { [string]: Stage } = { Kettle = KettleStage, Ashore = AshoreStage, Giants = GiantsStage }
 
 local BIND = "StoryCutscene"
 local WHITE = Color3.new(1, 1, 1)
@@ -76,6 +78,7 @@ type Playing = {
 	Answered: boolean, -- Shot.Ask
 	Loading: { Since: number, Views: { CFrame }, Frame: number, Left: number }?,
 	Ready: boolean, -- loaded: the clock runs
+	Soft: boolean, -- it began in the player's own view
 	Head: HeadMotion.HeadMotion, -- for scenes of markers; a Stage has its own
 }
 
@@ -441,8 +444,9 @@ local function showTake(now: Playing, index: number)
 	local shot = take.Shot
 	title.Text = shot.Screen or ""
 	title.Visible = shot.Screen ~= nil
-	titleScale.Scale = if shot.Free then 0.5 else 1 -- a hint while you play, above the crosshair
-	title.Position = UDim2.fromScale(0.5, if shot.Free then 0.2 else 0.42)
+	local long = shot.Screen ~= nil and #shot.Screen > StoryConfig.LongScreen
+	titleScale.Scale = if shot.Free then 0.5 elseif long then 0.62 else 1 -- a hint while you play, above the crosshair
+	title.Position = UDim2.fromScale(0.5, if shot.Free then 0.2 elseif long then 0.72 else 0.42) -- a sentence: lower, clear of the picture
 	ask.Visible = shot.Ask ~= nil
 	askLabel.Text = shot.Ask or ""
 	askContext.Enabled = shot.Ask ~= nil
@@ -724,7 +728,7 @@ local function step(dt: number)
 	end
 	stepWords(now, t)
 	-- A stage ends on its last picture: a cut, not a fade.
-	local shown = math.min(t / fade, if now.Stage then 1 else (now.Length - t) / fade, 1)
+	local shown = math.min(if now.Soft then 1 else t / fade, if now.Stage then 1 else (now.Length - t) / fade, 1)
 	if now.Stage then
 		-- A fault in a set must never keep anyone in the scene.
 		local ok, result = pcall(stepStage, now, now.Stage, t, dt)
@@ -791,7 +795,7 @@ function CutscenePlayer.LowerCurtain()
 	task.delay(StoryConfig.CurtainSeconds, liftCurtain)
 end
 
-local function play(sceneId: string, giant: StoryConfig.Giant, token: number, first: boolean)
+local function play(sceneId: string, giant: StoryConfig.Giant, token: number, first: boolean, index: number?)
 	finish(true) -- of a scene that is still on
 	local black = curtain ~= nil or followed
 	followed = false
@@ -803,8 +807,9 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 	local takes, words, length = plan(sceneId, giant)
 	local stage = if scene.Stage then Stages[scene.Stage] else nil
 	if stage then
-		stage.Open()
+		stage.Open(index)
 	end
+	local soft = not black and stage ~= nil and stage.IsSoft ~= nil and stage.IsSoft()
 	CameraController.SetCutscene(true, function()
 		finish(true)
 	end)
@@ -823,7 +828,7 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 		Takes = takes,
 		Words = words,
 		Length = length,
-		Began = os.clock() - (if black then StoryConfig.FadeSeconds else 0),
+		Began = os.clock() - (if black or soft then StoryConfig.FadeSeconds else 0),
 		SkipFrom = if first then scene.SkipAfter or 0 else 0,
 		Before = own.CFrame,
 		Lens = own.Lens,
@@ -841,7 +846,8 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 		Loose = false,
 		Answered = false,
 		Loading = nil,
-		Ready = false,
+		Ready = soft,
+		Soft = soft,
 		Head = HeadMotion.new(),
 	}
 	ProximityPromptService.Enabled = false

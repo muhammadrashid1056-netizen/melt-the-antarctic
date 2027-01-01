@@ -9,7 +9,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BeastIce = require(ReplicatedStorage.Shared.BeastIce)
 local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
 local CastleConfig = require(ReplicatedStorage.Shared.Config.CastleConfig)
-local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local VillageConfig = require(ReplicatedStorage.Shared.Config.VillageConfig)
 local CastleLayout = require(script.Parent.CastleLayout)
@@ -31,16 +30,11 @@ export type Shape = {
 
 local IceShapes = {}
 
--- Zone 1: the mammoth and the polar bear, each in its coat of ice (BeastIce). Between them a lump with a penguin.
+-- Zone 1: the mammoth and the polar bear, each in its coat of ice (BeastIce). Between them a low lump.
 local LUMP_RADIUS, LUMP_HEIGHT = 7.5, 9
 
 local beastCorner = MeltConfig.Fields[BeastConfig.Zone].Corner
-local lump = Vector3.zero
-for _, penguin in FinaleConfig.Penguins[BeastConfig.Zone] do
-	if not penguin.Colony then
-		lump = Vector3.new(penguin.X, 0, penguin.Z) - beastCorner
-	end
-end
+local lump = BeastConfig.Lump - beastCorner
 
 IceShapes.Beasts = {
 	IsSolid = function(at: Vector3): boolean

@@ -378,7 +378,6 @@ function ZoneService.Reset(zoneId: number)
 	if folder then
 		folder:SetAttribute("Thawed", nil)
 		folder:SetAttribute("FinaleAt", nil)
-		folder:SetAttribute("PenguinFree", nil)
 		folder:SetAttribute("Champion", nil)
 		folder:SetAttribute("WallStood", nil)
 		folder:SetAttribute("OtherFreeAt", nil)

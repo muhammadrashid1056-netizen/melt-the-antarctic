@@ -41,22 +41,18 @@ local function currentStep(data: PlayerData): number
 		return 1
 	end
 	local upgraded = upgradeCount(data) >= 1
-	-- Players from before this step (or who went ahead) are not sent back to it.
-	if not data.Tutorial.PenguinFound and not upgraded and data.Stats.EggsHatched < 1 then
+	if data.Stats.ShardsSold < 1 then
 		return 2
 	end
-	if data.Stats.ShardsSold < 1 then
+	if not upgraded then
 		return 3
 	end
-	if not upgraded then
-		return 4
-	end
 	if data.Stats.EggsHatched < 1 then
-		return 5
+		return 4
 	end
 	-- The last two are goals for the rest of the first zone.
 	if (data.HighestZone or 1) < 2 then
-		return if data.Tutorial.ShipDown then 7 else 6
+		return if data.Tutorial.ShipDown then 6 else 5
 	end
 	return 0
 end
@@ -100,18 +96,15 @@ local function tick(player: Player)
 		return
 	end
 	local shore = ZoneService.GetZoneFolder(1)
-	if not data.Tutorial.PenguinFound and shore and shore:GetAttribute("PenguinFree") then
-		data.Tutorial.PenguinFound = true
-	end
 	local melted = shore and shore:GetAttribute("MeltPercent")
 	if not data.Tutorial.ShipDown and type(melted) == "number" and melted >= TutorialConfig.SidePercent then
 		data.Tutorial.ShipDown = true
 	end
 	-- The first found egg is guaranteed, so every new player gets to hatch a pet in the first minutes.
-	if not data.Tutorial.EggGiven and (data.Tutorial.PenguinFound or data.Stats.BlocksMelted >= TutorialConfig.EggAfterBlocks) and data.Stats.EggsHatched < 1 then
+	if not data.Tutorial.EggGiven and data.Stats.BlocksMelted >= TutorialConfig.EggAfterBlocks and data.Stats.EggsHatched < 1 then
 		data.Tutorial.EggGiven = true
 		if EggService.GiveEgg(player, "FrozenEgg", 1) > 0 then
-			noticeRemote:FireClient(player, if data.Tutorial.PenguinFound then "The penguin was guarding a frozen egg. It's yours!" else "You found a frozen egg in the ice!")
+			noticeRemote:FireClient(player, "You found a frozen egg in the ice!")
 		end
 	end
 	local step = currentStep(data)
@@ -133,7 +126,7 @@ end
 function TutorialService.DebugReset(player: Player)
 	local data = DataService.GetData(player)
 	if data then
-		data.Tutorial = { EggGiven = false, Skipped = false, PenguinFound = false, ShipDown = false }
+		data.Tutorial = { EggGiven = false, Skipped = false, ShipDown = false }
 	end
 	loggedSteps[player] = {}
 end

@@ -2,8 +2,6 @@
 -- How a terrain zone ends (docs/PLAN_OVERHAUL.md, "Comfort rules"): leftovers melt by themselves, a glow shows where
 -- to go, and the last part of the zone melts in a finale that opens the way to the next one. Start values.
 
-export type Penguin = { X: number, Z: number, Turn: number, Colony: boolean }
-
 local FinaleConfig = {}
 
 -- Finale: at this share melted, the rest goes by itself, spreading out from the last player who melted.
@@ -40,21 +38,6 @@ FinaleConfig.Walls = {
 	[5] = { Corner = Vector3.new(-72, 0, 900), Size = Vector3.new(144, 72, 16), Height = 54, OpenSeconds = 6, Sealed = true, Geyser = true },
 } :: { [number]: Wall }
 
--- Penguins frozen in the zone (positions on the ground). The single one, in the lump of ice between the two giants, wakes when
--- the ice around it is gone. The colony came to watch the fight: each stands in its own block of ice and wakes in the
--- finale. Then they all waddle to the sea. Drawn by each client.
-FinaleConfig.Penguins = {
-	[1] = {
-		{ X = 0, Z = 136, Turn = 0.2, Colony = false },
-		{ X = -6, Z = 110, Turn = 2.9, Colony = true },
-		{ X = 1, Z = 107, Turn = 3.3, Colony = true },
-		{ X = 7, Z = 111, Turn = 3.6, Colony = true },
-		{ X = -2, Z = 102, Turn = 3, Colony = true },
-		{ X = 5, Z = 101, Turn = 3.4, Colony = true },
-		{ X = -8, Z = 100, Turn = 2.6, Colony = true },
-	},
-} :: { [number]: { Penguin } }
-FinaleConfig.PenguinWakeShare = 0.34 -- the single penguin is free when this share of the ice around it is left
 
 
 -- Moments (FinaleMomentsController): what players see and feel on the way to the end. Effects only.
@@ -91,12 +74,6 @@ FinaleConfig.MomentShards = 9 -- places along the crest where crystals rain down
 FinaleConfig.CardWait = 5 -- seconds after the thaw
 FinaleConfig.CardSeconds = 9 -- the result card at the end
 FinaleConfig.BannerWait = 3 -- seconds after the thaw before the banners, so they don't cover the end of it
-
-FinaleConfig.PenguinSpeed = 9 -- studs per second
-FinaleConfig.BeachPoint = Vector3.new(-6, 0, 78) -- they pass here, then spread out along the water
-FinaleConfig.SeaZ = 18 -- where they reach the water
-FinaleConfig.SwimToZ = -126 -- where they are gone
-FinaleConfig.WaterLevel = -4
 
 -- The water and lights of the cavern (CavernFallsController).
 -- LowLightRange: in Low Performance mode only lights that reach further than this stay on.

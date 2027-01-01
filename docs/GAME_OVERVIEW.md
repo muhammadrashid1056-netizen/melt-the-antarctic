@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2027-01-01**, version **0.8.139**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2027-01-01**, version **0.8.141**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -15,7 +15,7 @@ A progression simulator for 1 to 8 players, mobile first, suitable for all ages.
 
 | # | Zone | What you melt | Special |
 |---|---|---|---|
-| 1 | Frozen Shore | see-through ice around two frozen giant animals | penguin camp, tutorial |
+| 1 | Frozen Shore | see-through ice around two frozen giant animals | tutorial |
 | 2 | Frozen Forest | an ice castle and the small town before it, piece by piece | dusk sky, siege look |
 | 3 | Ice Lakes | a whole lake, mined downwards | curved ice spikes |
 | 4 | Crystal Cavern | ice pillars and crystals in a dark cave | the Storm Ring is hidden here; a geyser carries you out |
@@ -80,6 +80,8 @@ There are also **Thermite grenades** (key G).
 | 0.8.127 | The opening: shorter before the wave, new sea, wind and wave sounds, shaking in the fog, a new last shot |
 | 0.8.128 | The opening: real rumble and tsunami sounds, no song, a smooth wave, your hand held up against it |
 | 0.8.139 | The cutscene camera moves like a person's head |
+| 0.8.140 | Story scene C3: between the two giants, and the choice |
+| 0.8.141 | C3 in 11 seconds; the pale shape shows while you melt; no frozen penguins in Zone 1 |
 | 0.8.138 | The next zone loads while you watch a scene, join or see a finale; the wreck lies far out; Pip's mouth is solid |
 | 0.8.137 | The Kettle lies broken in two and smoking off the shore; every cutscene loads behind black first; you move Pip off in one sweep |
 | 0.8.136 | C2: the raised hand sinks sooner, a quicker turn to the radio; "Pick up" hangs over Pip |

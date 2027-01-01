@@ -222,17 +222,15 @@ Played once, alone, on a player’s very first join, in a small sealed stage ins
 
 **For the build:** the frozen wave can be Zone 1’s big ice structure around the two giants, so it’s the first thing you melt.
 
-### C3 · “Two Giants” (first time you reach the giants, about 30 s)
+### C3 · “Two Giants” (first time you reach the giants, about 11 s)
 
 1. *The camera glides between the giants. Tusk and claw are an arm’s length apart, frozen in the instant of a blow.*
    - **JUNO:** “Recruit... those aren’t statues. I’m reading heartbeats. Slow ones. They’re asleep.”
-2. *A crack runs across the mammoth’s ice. A deep, muffled voice.*
-   - **BORRIN:** “Free me... small warm thing... The Bearclan broke the oath...”
-3. *A crack across the bear’s ice. A sharp voice.*
-   - **YSOLDE:** “Don’t listen to the old tusk. Free *me.* Frosthold must be held...”
-4. *Between them, deep in the ice, something pale moves, like breath on cold glass. Only Pip turns to look. He honks once, very quietly.*
-   - **JUNO:** “Huh. The ice between them is thinner than it should be.” *Beat.* “Your call, recruit. It’s cracking either way.”
-5. *On screen:* Free one giant. The first one freed chooses your path.
+2. *On screen:* Free one giant. The first one freed chooses your path.
+
+*Cut by the owner on 2027-01-01: the giants' lines and the cracks in their ice.*
+
+**While you melt, half way to the zone's checkpoint (no scene):** *in the ice before you something pale moves, like breath on cold glass. Pip turns to look and honks once, very quietly.*
 
 ### C4 · “The Ember Axe” (Zone 1 ending, when the first giant is freed, about 40 s)
 
@@ -622,7 +620,7 @@ This sets up the Christmas event with Evil Santa (winter 2027).
 | --- | --- | --- | --- |
 | C1 The Kettle | First join, right after C0 (playable, about 2.5 min) | 75 s | 1 |
 | C2 Washed Ashore | Right after the wave | 15 s | 1 |
-| C3 Two Giants | First time near the giants | 30 s | 1 |
+| C3 Two Giants | First time near the giants | 11 s | 1 |
 | C4 The Ember Axe | First giant freed | 40 s | 2 |
 | C5 Frosthold | Entering Zone 2 | 35 s | 2 lines |
 | C6 The Other Side | Zone 2 at 50% | 20 s | 2 |

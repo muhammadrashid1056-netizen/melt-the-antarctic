@@ -100,6 +100,10 @@ SoundConfig.Sfx = {
 	PipStep = { Clips = { { Id = 9119316609, To = 0.3 } }, Volume = 0.12, PitchMin = 1.8, PitchMax = 2.1, MinInterval = 0.1 }, -- small feet in the snow
 	PipPush = { Clips = { { Id = 9119316609, To = 0.7 } }, Volume = 0.35, PitchMin = 1.1, PitchMax = 1.25, MinInterval = 0.3 }, -- the radio slides
 	MammothRoar = { Clips = { { Id = 9114300941 } }, Volume = 1.6, PitchMin = 0.62, PitchMax = 0.68, MinInterval = 1 }, -- the giants of Zone 1
+	-- Between the giants (scene C3)
+	GiantHeart = { Clips = { { Id = 9043365842, To = 14 } }, Volume = 1.5, PitchMin = 0.56, PitchMax = 0.56, MinInterval = 1 }, -- slow and deep
+	ColdBreath = { Clips = { { Id = 4175285709, To = 5 } }, Volume = 0.35, PitchMin = 1.5, PitchMax = 1.5, MinInterval = 1, Fade = { In = 0.8, Out = 1.2 } }, -- something moves in the ice
+	SnowStep = { Clips = { { Id = 9119316609, To = 0.4 } }, Volume = 0.3, PitchMin = 0.72, PitchMax = 0.85, MinInterval = 0.2 }, -- your own steps
 	BearRoar = { Clips = { { Id = 9116302511 }, { Id = 9125629454 } }, Volume = 1.6, PitchMin = 0.6, PitchMax = 0.66, MinInterval = 1 },
 	GiantStep = { Clips = BIG_CRASHES, Volume = 0.5, PitchMin = 0.55, PitchMax = 0.65, MinInterval = 0.14, Range = 240 },
 	Rumble = { Clips = { { Id = 9113220683 } }, Volume = 1.5, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 2 }, -- the whole structure shakes

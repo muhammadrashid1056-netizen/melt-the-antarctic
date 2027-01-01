@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 
 local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
 
+local PaleShapeController = require(script.Parent.PaleShapeController)
+
 local DebugController = {}
 
 local SECTIONS = {
@@ -28,6 +30,7 @@ local SECTIONS = {
 		{ "Story: where are we?", "Story", "Info" },
 		{ "Story: test the next scene", "Story", "Next" },
 		{ "Story: skip the scene", "Story", "Skip" },
+		{ "Pale shape in the ice (look at it)", "ClientPale", nil },
 	} },
 	{ "Helpers", {
 		{ "Toggle Low Performance (this client)", "ClientLowPerf", nil },
@@ -165,6 +168,11 @@ function DebugController.Start()
 					local on = player:GetAttribute("LowPerformance") ~= true
 					player:SetAttribute("LowPerformance", on)
 					status.Text = if on then "Low Performance ON (effects reduced)" else "Low Performance OFF (full effects)"
+					return
+				end
+				if entry[2] == "ClientPale" then
+					PaleShapeController.Show()
+					status.Text = "Look at the giants' ice"
 					return
 				end
 				status.Text = "..."
