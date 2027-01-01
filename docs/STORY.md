@@ -179,26 +179,31 @@ Played once, alone, on a player’s very first join, in a small sealed stage ins
 
 ### C1 · “The Kettle” (playable, about 2.5 minutes)
 
-1. *A ship’s horn. Fade in: the deck of the icebreaker Kettle, sliding through grey sea and floating ice. You’re sitting on a crate, rubbing your chest where the frost touched you in the dream. Opposite you, Captain Juno Hale leans on the railing, looking out at the water, not at you.*
+*Changed on 2027-01-01 by the owner’s wish: everything through your own eyes, only open sea in sight, Juno never faces you, no capsizing. Lines marked (new) are drafts to approve.*
+
+1. *A ship’s horn. You wake against the right railing at the front of the icebreaker Kettle, out on the open sea under a heavy grey sky. Straight across the deck, Captain Juno Hale leans on the other railing, looking out at the water, not at you.*
    - **JUNO:** “You were talking in your sleep.” *Beat.* “Something about the sky.”
-2. *Control passes to you.*
+2. *You stand, and control passes to you.*
    - *On screen:* Explore the deck.
-   - *As you walk, Juno speaks in short lines, triggered by where you go. She never explains much:*
    - **JUNO:** “Satellites caught the ice moving last week. Not drifting. *Moving.*”
-   - **JUNO:** “I’m not going to tell you what’s down there. Mostly because I don’t know.”
-   - **JUNO** (at the bow): “Careful up front. The sea’s been strange all week. Too quiet.”
-   - **JUNO** (when you look toward the horizon): “That blue glow out there has been there a thousand years. Nobody’s ever got close.”
-3. *On the foredeck: a crate stamped SAMPLE 7, holding a block of sea ice.*
-   - **JUNO:** “Pulled that out of the water this morning. Go on, try your lighter on it. Hold it, and mean it.”
-   - *On screen:* **Hold to melt.** *(The first real melt of the story.)*
-4. *The block cracks, and something drops out: a small grey penguin chick in a faded red scarf. He lands face-first on the deck, sits up, stares at you, sneezes, and leans against your boots.*
-   - **JUNO** (turning around for the first time): “...That was *not* in the sample report.” *Beat.* “Well. He’s yours now. I’m calling him Pip.”
-5. **JUNO:** “Rule one of the Thaw Crew, recruit.” *Beat.* “We melt to free things. Not to break them.”
-6. *Fog rolls in from every side, fast, swallowing the bow, the rails, the sky. Pip presses against your legs. Far away: two enormous roars, then a crack like the world splitting.*
-   - **JUNO** (staring over the railing): “...That’s not fog.”
-7. *The camera takes over mid-step. Out of the fog rises a wall of black water taller than the masts, its crest turning white and frozen as it curls over you.*
-   - **JUNO:** “Hold on to something!”
-8. *The wave hits. The Kettle rolls over. Underwater: bubbles, Pip’s red scarf, your lighter’s flame going out. Black.*
+   - **JUNO:** “I’m not going to tell you what’s down there. Mostly because I don’t know.” *Beat.* (new) “So that’s the job. We go ashore, you melt us a way in, and we find out.”
+3. *Up ahead by the railing: a crate (SAMPLE 7) with a cube of sea ice.*
+   - **JUNO:** (new) “See that ice on the crate? Pulled it out of the water this morning.” “Go on, try your lighter on it. Hold it, and mean it.”
+   - *On screen:* **Melt the ice sample.** *(The first real melt of the story.)*
+4. *While you melt, Juno walks up to the bow, still watching the sea.*
+   - **JUNO:** “Rule one of the Thaw Crew, recruit.” *Beat.* “We melt to free things. Not to break them.” *Beat.* “The sea’s been strange all week. Too quiet.”
+5. *Later, with Pip (not built yet): the block cracks, and a small grey penguin chick in a faded red scarf drops out. He lands face-first on the deck, sits up, stares at you, sneezes, and leans against your boots.*
+   - **JUNO:** “...That was *not* in the sample report.” *Beat.* “Well. He’s yours now. I’m calling him Pip.”
+6. *Fog, first almost unnoticed: the far sea is gone, then the sky, then the bow. The wind gets up and howls, the deck trembles, a sea breaks against the hull. Far away, something roars like water.*
+   - **JUNO:** (new) “Hang on. Where’s this fog coming from?” *The sea breaks against the ship.* (new) “Hold on to something!”
+7. *Your head turns to the bow and you step forward, past the crate, looking ahead past Juno. Something huge and dark is behind the fog.*
+   - **JUNO:** “...That’s not fog.”
+8. *The fog thins only a little: in it, a wall of black water taller than the masts, rushing at you and curling over the ship. It knocks you down; at the last moment you hold up your hand.*
+   - **JUNO:** (new, 3 seconds before the blow) “Recruit! Get down! Take cover!”
+9. *Its top comes down on you. Cut to black at the blow.*
+10. *About 8 seconds, a massive thud and two and a half seconds of black, then three short glimpses under water: crates, barrels, rope and a lantern tumble round you, your hand reaches for the light, you sink. Neither Juno nor the ship is seen. Black.*
+
+*Left out for now: “That blue glow out there has been there a thousand years. Nobody’s ever got close.” (No land is in sight.)*
 
 ### C2 · “Washed Ashore” (about 40 s)
 

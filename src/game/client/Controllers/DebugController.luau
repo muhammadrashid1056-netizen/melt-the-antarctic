@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
+
 local DebugController = {}
 
 local SECTIONS = {
@@ -60,10 +62,23 @@ local SECTIONS = {
 	} },
 }
 
+-- A "Watch" button for every scene that is built (Ready in StoryConfig), in the order of the story. New ones appear by themselves.
+local function listScenes(): { { any } }
+	local entries = {}
+	for _, id in StoryConfig.Order do
+		local scene = StoryConfig.Scenes[id]
+		if scene and scene.Ready and scene.Place == nil then
+			table.insert(entries, { `Watch {id}: {scene.Title}`, "Story", id })
+		end
+	end
+	return entries
+end
+
 function DebugController.Start()
 	if not RunService:IsStudio() then
 		return
 	end
+	table.insert(SECTIONS, 3, { "Watch a cutscene", listScenes() })
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("DebugCommand") :: RemoteFunction
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 

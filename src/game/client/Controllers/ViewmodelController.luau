@@ -72,6 +72,7 @@ local calling = false -- and on its way back
 local call = 0 -- 0 to 1: how far the open hand is held up for it
 local reach = 0 -- 0 at rest, 1 stretched out
 local raised = 0 -- 0 hidden below the screen, 1 in place
+local away = false -- SetAway
 local walked = 0
 local aimDepth = 8 -- studs ahead of the camera that the tool points at
 local lastLook: CFrame? = nil
@@ -320,6 +321,11 @@ end
 
 local function approach(value: number, goal: number, speed: number, dt: number): number
 	return value + (goal - value) * (1 - math.exp(-speed * dt))
+end
+
+-- Lowers the arm and tool out of the picture, before a scene takes the camera without a cut.
+function ViewmodelController.SetAway(on: boolean)
+	away = on
 end
 
 function ViewmodelController.Hide()
@@ -722,7 +728,7 @@ function ViewmodelController.Update(dt: number, toolId: string, using: boolean, 
 	local swapping = model ~= nil and shownTool ~= toolId
 	local wanted = form or 1
 	local handling = getHandling(toolId)
-	raised = approach(raised, if swapping then 0 else 1, if swapping then 15 else handling.Raise, dt)
+	raised = approach(raised, if swapping or away then 0 else 1, if swapping then 15 elseif away then 5 else handling.Raise, dt)
 	if not model or (swapping and raised < 0.15) or (not swapping and shownForm ~= wanted) then
 		build(toolId, wanted)
 	end

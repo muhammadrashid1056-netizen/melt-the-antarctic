@@ -9,15 +9,20 @@
 --
 -- Save (data.Story): FreedGiant ("" until known), Seen (this expedition), EverSeen (for replays), Relics (this expedition).
 -- Folder ReplicatedStorage.StoryState, attributes: Scene ("" for none), Giant (the party's, "" until known).
+-- Player attribute StorySoon: true if a scene is about to open the story for them, false if not (CutscenePlayer's curtain).
 -- Remotes:
 --   StoryPlay(sceneId, giant, token, first)  server -> each player in the scene; first: they never saw it before
 --   StoryDone(token)                  client -> server: watched to the end, or skipped
+--   StoryStep(token, step)            client -> server, in a scene with a Deck: "Board" (take me there), "Walk" (let me go),
+--                                     "Hold" (the camera is taken: stand still at your spot)
 --   StoryEnd(token)                   server -> clients: everyone is done, play goes on
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
+local KettleConfig = require(ReplicatedStorage.Shared.Config.KettleConfig)
 local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local Remotes = require(script.Parent.Parent.Remotes)
@@ -25,12 +30,15 @@ local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
 local HazardService = require(script.Parent.HazardService)
+local MovementService = require(script.Parent.MovementService)
 local ToolService = require(script.Parent.ToolService)
 local ZoneService = require(script.Parent.ZoneService)
 
 type Giant = StoryConfig.Giant
 type Request = { Id: string, Giant: Giant?, Test: boolean }
-type Running = { Id: string, Token: number, Test: boolean, Waiting: { [Player]: boolean }, Still: { [Player]: BasePart }, Watched: boolean, Began: number }
+local LOOSE_SECONDS = 5 -- the longest a player stands loose but can't walk (Shot.Loosen)
+
+type Running = { Id: string, Token: number, Test: boolean, Waiting: { [Player]: boolean }, Still: { [Player]: BasePart }, Home: { [Player]: { Character: Model, At: CFrame } }, Spots: { [Player]: number }, Watched: boolean, Began: number }
 
 local StoryService = {}
 
@@ -96,11 +104,44 @@ local function followGiant()
 	end
 end
 
+-- From standing to full speed over StoryConfig.FirstSteps, so a key that is already held doesn't throw the player forward.
+local function easeIn(player: Player)
+	task.spawn(function()
+		local began = os.clock()
+		while player.Parent do
+			local part = (os.clock() - began) / StoryConfig.FirstSteps
+			MovementService.ClearSlow(player)
+			if part >= 1 then
+				return
+			end
+			MovementService.Slow(player, part * part * (3 - 2 * part), StoryConfig.FirstSteps)
+			RunService.Heartbeat:Wait()
+		end
+	end)
+end
+
 local function letGo(player: Player, scene: Running)
 	local root = scene.Still[player]
+	if root then
+		MovementService.ClearSlow(player)
+	end
 	scene.Still[player] = nil
 	if root and root.Parent then
 		root.Anchored = false
+	end
+	-- Back from the deck of the scene.
+	local home = scene.Home[player]
+	scene.Home[player] = nil
+	if home and home.Character.Parent and player.Character == home.Character then
+		home.Character:PivotTo(home.At)
+		local body = home.Character.PrimaryPart
+		if body then
+			body.AssemblyLinearVelocity = Vector3.zero
+		end
+	end
+	local sea = workspace:FindFirstChild(KettleConfig.Place)
+	if sea and sea:IsA("Model") then
+		sea:RemovePersistentPlayer(player)
 	end
 end
 
@@ -133,8 +174,43 @@ local function holdStill(player: Player, scene: Running)
 	end
 end
 
+-- A playable scene has a place of its own. The player says when they go there, walk, and stop (only how they stand depends on it).
+local function stepDeck(player: Player, scene: Running, step: unknown)
+	local deck = StoryConfig.Scenes[scene.Id].Deck
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not deck or not scene.Waiting[player] or not character or not root or not root:IsA("BasePart") then
+		return
+	end
+	if step == "Loosen" then
+		if scene.Home[player] and scene.Still[player] then
+			MovementService.Slow(player, 0, LOOSE_SECONDS) -- on their own feet, but not walking yet
+			root.Anchored = false
+		end
+	elseif step == "Walk" then
+		if scene.Home[player] and scene.Still[player] then
+			scene.Still[player] = nil
+			root.Anchored = false
+			easeIn(player)
+		end
+	elseif step == "Board" or step == "Hold" and scene.Home[player] then
+		if not scene.Home[player] then
+			scene.Home[player] = { Character = character, At = character:GetPivot() }
+		end
+		root.Anchored = true
+		scene.Still[player] = root
+		local spot = deck[(scene.Spots[player] - 1) % #deck + 1]
+		character:PivotTo(CFrame.lookAlong(spot, -Vector3.xAxis))
+	end
+end
+
 -- The camera goes where the player isn't: loads what is there in time.
 local function loadPlaces(player: Player, sceneId: string)
+	for _, place in StoryConfig.Scenes[sceneId].Load or {} do
+		task.spawn(function()
+			pcall(player.RequestStreamAroundAsync, player, place, StoryConfig.Grace)
+		end)
+	end
 	local from = positionOf(player)
 	local markers = workspace:FindFirstChild(StoryConfig.MarkerFolder)
 	if not from or not markers then
@@ -165,17 +241,22 @@ local function play(request: Request)
 	local giant = request.Giant or StoryService.GetGiant()
 	local startedIn = expedition
 	lastToken += 1
-	local current: Running = { Id = request.Id, Token = lastToken, Test = request.Test, Waiting = {}, Still = {}, Watched = false, Began = os.clock() }
+	local current: Running = { Id = request.Id, Token = lastToken, Test = request.Test, Waiting = {}, Still = {}, Home = {}, Spots = {}, Watched = false, Began = os.clock() }
 	running = current
-	for _, player in audience do
+	for index, player in audience do
 		current.Waiting[player] = true
+		current.Spots[player] = index
 	end
 	hold(true)
 	stateFolder:SetAttribute("Scene", request.Id)
 	for _, player in audience do
 		local story = getStory(player)
-		if not scene.Playable then
+		if not scene.Playable or scene.Deck then
 			holdStill(player, current)
+		end
+		local sea = if scene.Deck then workspace:FindFirstChild(KettleConfig.Place) else nil
+		if sea and sea:IsA("Model") then
+			sea:AddPersistentPlayer(player) -- all of it is there before they are
 		end
 		loadPlaces(player, request.Id)
 		playRemote:FireClient(player, request.Id, giant, current.Token, story ~= nil and not story.EverSeen[request.Id])
@@ -183,7 +264,8 @@ local function play(request: Request)
 
 	local _, seconds = StoryConfig.GetTimings(request.Id, giant)
 	local deadline = os.clock() + (if scene.Playable then scene.Limit or seconds else seconds) + StoryConfig.Grace
-	while next(current.Waiting) and os.clock() < deadline do
+	-- (StoryTime: a scene that is held still in Studio, see CutscenePlayer.)
+	while next(current.Waiting) and (os.clock() < deadline or RunService:IsStudio() and workspace:GetAttribute("StoryTime") ~= nil) do
 		task.wait(0.1)
 	end
 	-- Whoever never answered has it behind them too: the scene must not come back for ever.
@@ -408,6 +490,12 @@ function StoryService.Start()
 		end
 	end)
 
+	Remotes.Event("StoryStep").OnServerEvent:Connect(function(player: Player, token: unknown, step: unknown)
+		if running and token == running.Token then
+			stepDeck(player, running, step)
+		end
+	end)
+
 	DataService.OnPlayerReady(function(player, data)
 		local saved = StoryConfig.CleanGiant(data.Story.FreedGiant)
 		data.Story.FreedGiant = saved or ""
@@ -415,6 +503,14 @@ function StoryService.Start()
 		if saved and not partyGiant and not champion() then
 			setPartyGiant(saved)
 		end
+		-- Does the story open for them now? Their screen stays black until it does.
+		local soon = false
+		for id, scene in StoryConfig.Scenes do
+			if scene.Ready and scene.Place == nil and scene.Trigger.Kind == "Join" and not done[id] and not running and not data.Story.Seen[id] then
+				soon = true
+			end
+		end
+		player:SetAttribute("StorySoon", soon)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		if running then

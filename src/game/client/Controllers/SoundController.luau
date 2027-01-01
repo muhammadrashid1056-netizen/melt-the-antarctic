@@ -5,7 +5,7 @@
 --   Music: two players that cross-fade as you move between zones.
 --   Volumes: SoundConfig volume x the player's setting (Player.SettingsData Music and Sfx).
 --   Sounds without clips in SoundConfig are skipped. The loops of the tools are ToolSound.
--- Public: SoundController.Play(name, position?, loudness?), SetReach(emitter, range), GetSfxVolume().
+-- Public: SoundController.Play(name, position?, loudness?), Bed(name, loudness, seconds, pitch?), Stop(name, seconds), SetReach(emitter, range), GetSfxVolume().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +24,7 @@ local DEFAULT_VOICES = 3
 type Voice = { Audio: AudioPlayer, From: number, To: number?, Flat: Wire, Place: Attachment? }
 
 local root: Folder
-local output: AudioDeviceOutput
+local output: AudioLimiter -- on the way to the speakers
 local settings: Instance?
 local pools: { [string]: { Voice } } = {}
 local lastVoice: { [string]: Voice } = {}
@@ -71,11 +71,23 @@ end
 
 local function buildPool(name: string, info: SoundConfig.Sfx)
 	local pool: { Voice } = {}
-	for number = 1, if #info.Clips == 0 then 0 else math.max(#info.Clips, info.Voices or DEFAULT_VOICES) do
+	for number = 1, if #info.Clips == 0 then 0 else math.max(#info.Clips, info.Voices or if info.Loop then 1 else DEFAULT_VOICES) do
 		local clip = info.Clips[(number - 1) % #info.Clips + 1]
-		local audio, flat = newPlayer(`rbxassetid://{clip.Id}`, false)
+		local audio, flat = newPlayer(`rbxassetid://{clip.Id}`, info.Loop == true)
+		local tone = info.Tone
+		if tone and info.Loop then
+			local shaper = Instance.new("AudioEqualizer")
+			shaper.LowGain, shaper.MidGain, shaper.HighGain = tone.Low, tone.Mid, tone.High
+			shaper.MidRange = NumberRange.new(tone.From, tone.To)
+			shaper.Parent = root
+			flat.TargetInstance = shaper
+			wire(shaper, output)
+		end
 		if clip.From or clip.To then
 			audio.PlaybackRegion = NumberRange.new(clip.From or 0, clip.To or 60)
+			if info.Loop then
+				audio.LoopRegion = audio.PlaybackRegion
+			end
 		end
 		local place: Attachment? = nil
 		if info.Range then
@@ -153,6 +165,39 @@ function SoundController.Play(name: string, position: Vector3?, loudness: number
 	audio:Play()
 	if info.Fade then
 		fadeAlong(voice, info.Fade, volume)
+	end
+end
+
+-- A sound that goes on (SoundConfig Loop): starts it if it is silent, and brings it to `loudness` over `seconds`. Stop ends it.
+-- `pitch`: 1 as in SoundConfig; higher sounds nearer.
+function SoundController.Bed(name: string, loudness: number, seconds: number, pitch: number?)
+	local info, voice = SoundConfig.Sfx[name], (pools[name] or {})[1]
+	if not info or not voice then
+		return
+	end
+	local audio = voice.Audio
+	if not audio.IsPlaying then
+		audio.Volume = 0
+		audio.PlaybackSpeed = info.PitchMin
+		audio.TimePosition = voice.From
+		audio:Play()
+	end
+	TweenService:Create(audio, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Volume = math.min(info.Volume * loudness * setting("Sfx"), 3), PlaybackSpeed = info.PitchMin * (pitch or 1) }):Play()
+end
+
+-- Fades out what is still sounding of a long sound.
+function SoundController.Stop(name: string, seconds: number)
+	for _, voice in pools[name] or {} do
+		local audio = voice.Audio
+		if audio.IsPlaying then
+			local tween = TweenService:Create(audio, TweenInfo.new(seconds), { Volume = 0 })
+			tween.Completed:Once(function(state)
+				if state == Enum.PlaybackState.Completed then
+					audio:Stop()
+				end
+			end)
+			tween:Play()
+		end
 	end
 end
 
@@ -277,8 +322,13 @@ function SoundController.Start()
 	root = Instance.new("Folder")
 	root.Name = "GameAudio"
 	root.Parent = SoundService
-	output = Instance.new("AudioDeviceOutput")
+	local speakers = Instance.new("AudioDeviceOutput")
+	speakers.Parent = root
+	-- Everything goes through it: many loud sounds at once never distort.
+	output = Instance.new("AudioLimiter")
+	output.MaxLevel = -1
 	output.Parent = root
+	wire(output, speakers)
 	for name, info in SoundConfig.Sfx do
 		buildPool(name, info)
 	end

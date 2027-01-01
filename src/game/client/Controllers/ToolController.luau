@@ -82,6 +82,7 @@ local HOT, LOCKED = Color3.fromRGB(255, 176, 66), Color3.fromRGB(226, 84, 60)
 local wasUsing = false
 local wasMelting = false
 
+local lesson: { Folder: Instance, OnHit: (BasePart, Vector3) -> () }? = nil -- SetLesson
 local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Include
 aimParams.IgnoreWater = true
@@ -119,7 +120,7 @@ local function usingMouse(): boolean
 end
 
 -- Block or Point: ice in reach, what melts. Spot: where a shot goes; Air: there is nothing there, so it flies on.
-type Aim = { Block: BasePart?, Point: Vector3?, Spot: Vector3, Air: boolean, FlameEnd: Vector3, Normal: Vector3? }
+type Aim = { Part: Instance?, Block: BasePart?, Point: Vector3?, Spot: Vector3, Air: boolean, FlameEnd: Vector3, Normal: Vector3? }
 
 -- What the crosshair points at. `keep`: the tool is already at work; the ice breaks away under it, so the spot may then be
 -- slightly further off (within what the server allows).
@@ -141,6 +142,7 @@ local function findAim(root: BasePart, tool: ToolConfig.Tool, keep: boolean): Ai
 		return { Spot = reachEnd, Air = true, FlameEnd = reachEnd }
 	end
 	return {
+		Part = result.Instance,
 		Block = block,
 		Point = if not block and MeltConfig.IsIceHit(result) then position else nil,
 		Spot = position,
@@ -180,6 +182,14 @@ local function orbPrompt(charges: boolean): string
 end
 
 local function ask(tool: ToolConfig.Tool, aim: Aim)
+	local practice = lesson
+	if practice then
+		local part = aim.Part
+		if aim.Point and part and part:IsA("BasePart") and part:IsDescendantOf(practice.Folder) then
+			practice.OnHit(part, aim.Point)
+		end
+		return
+	end
 	if ToolConfig.IsShot(tool) then
 		meltPointRemote:FireServer(aim.Spot, aim.Air)
 	elseif aim.Block then
@@ -791,6 +801,17 @@ function ToolController.Start()
 	end)
 
 	RunService:BindToRenderStep("MeltTool", Enum.RenderPriority.Camera.Value + 2, step)
+end
+
+-- Ice of a story scene, on this client only: parts with the attribute Melts in `folder`. While it is set, hits go to `onHit` and
+-- not to the server. nil ends it.
+function ToolController.SetLesson(folder: Instance?, onHit: ((BasePart, Vector3) -> ())?)
+	lesson = if folder and onHit then { Folder = folder, OnHit = onHit } else nil
+	local targets: { Instance } = { workspace:WaitForChild("Zones"), workspace.Terrain }
+	if folder then
+		table.insert(targets, folder)
+	end
+	aimParams.FilterDescendantsInstances = targets
 end
 
 -- For the weapon bar.

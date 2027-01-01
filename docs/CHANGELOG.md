@@ -6,6 +6,68 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.131 · 2027-01-01 · Milestone 8c: the opening, eighth round of the owner's notes
+- **Removed:** the grey fade when the scene takes over from you in the fog. What it hid now happens by itself: your tool goes down first, the wave is on its way behind the fog already, Juno moves into her pose, and the camera goes round the crate with the ice.
+- **Changed:** two and a half seconds of black after the blow, then three glimpses under water, was four (`KettleConfig.Under`; the shot is 7.5 seconds).
+- **Changed:** "...That's not fog." comes 1.5 seconds into its shot. "Recruit! Get down! Take cover!" is Juno's last line now, 3 seconds before the blow; "Hold on to something!" took its old place, as the sea breaks against the ship. Lines in `StoryConfig` can have a time of their own (`At`, `Lasts`).
+
+## 0.8.130 · 2027-01-01 · Milestone 8c: the opening, seventh round of the owner's notes
+- **Changed:** the tsunami comes in one movement over its three shots and only ever gets faster; its top no longer rushes in the last second. It reaches your eyes on the last frame before the cut (`KettleConfig.Wave` Near, Speed, Gains, Curls, Falls; `bringWave` in `KettleStage`).
+- **Changed:** the blow is a massive thud of four layers on the very cut, rolling on into the black (`BlowBoom`, `BlowCrack`, `BlowBlast`, `WaveHit`). The storm holds its breath for a third of a second before it.
+- **Changed:** the scene takes over from exactly where you stand and look and turns your head to the bow in one slow movement, 0.6 seconds longer, with no jump of place or lens. You are knocked down more gently.
+- **Changed:** under water: four shorter glimpses (under a second each, was 1.1 to 1.5), you are thrown and spun about, and everything whirls past closer and faster (`KettleConfig.Under`). Reduced motion keeps it calm.
+
+## 0.8.129 · 2027-01-01 · Milestone 8c: the opening, sixth round of the owner's notes
+- **Changed:** another rumble in the fog (`SeaRumble`), played higher and lifted between 130 and 700 Hz, where laptops and phones are loud. Looped sounds can have a `Tone` (an equalizer) in `SoundConfig`. The wind steps back a little for it.
+- **Changed:** the top of the tsunami is thick: it rolls round a lumpy, torn lip with its own layer of falling foam, and comes down on you exactly at the cut (`KettleConfig.Wave.Shapes`, `WaveSurface`).
+- **Changed:** finer water on the wave: lace of foam, strands drawn upwards, darker hollows, water shed from the lip. The pictures (`WaveSkin`, `FoamSkin`, the bubble) were worked out by a small script of our own and uploaded to the owner's account; the store had none that fit.
+- **Added:** about 8 seconds after the blow (shot `Under`): black with three glimpses under water, loose things from the deck tumbling about you (`KettleConfig.Under`). No snow falls there.
+
+## 0.8.128 · 2027-01-01 · Milestone 8c: the opening, fifth round of the owner's notes
+- **Removed:** the music that began in the fog. The sound "Cold Wind Howling" was a song.
+- **Changed:** a loud, rolling rumble when the sea gets unstable in the fog, in tones that small speakers can play too (`SeaRumble`). The tsunami has its own sound in three layers, its weight, its water and its breaking crest, which get louder and higher as it nears.
+- **Added:** all game sound goes through a limiter, so many loud sounds at once don't distort (`SoundController`).
+- **Changed:** the wave is one smooth sheet of water instead of overlapping pieces, so its creases are gone: broad swells, ripples that climb it, white streaks from a ragged lip (`WaveSurface`, values in `KettleConfig.Wave`).
+- **Added:** at the last moment you hold up your hand against it, in your own skin and sleeve (`KettleConfig.Shield`). The last shot is 0.4 seconds longer for it.
+
+## 0.8.127 · 2027-01-01 · Milestone 8c: the opening, fourth round of the owner's notes
+- **Changed:** less waiting before the wave. Fog to the end of the scene takes 18 seconds, was 30, and Juno goes on 4 seconds after her last line if you leave the ice, was up to 40. The haze starts earlier, so the fog still comes gradually.
+- **Changed:** the sounds of the opening. New: long waves at sea, wind that howls with the fog, a sea that breaks against the hull, and a deep roar of water that grows until the wave is there. They go on without gaps (`SoundConfig` field `Loop`, `SoundController.Bed`).
+- **Removed:** the two animal roars, the avalanche thump and the squealing hull from the fog.
+- **Added:** the fog is felt: the view trembles and rolls, more and more, and the lanterns gutter (`KettleConfig.Storm`). Milder in the last shots; none with reduced motion.
+- **Changed:** the last shot is through your eyes: you look up for the top of the wave, it knocks you on your back, and it closes over you behind Juno. Darker, with a pale strip of sky over the lip.
+- **Fixed:** the foot of the wave ran through the ship. The deck stays dry until the cut to black.
+
+## 0.8.126 · 2027-01-01 · Milestone 8c: the opening, third round of the owner's notes
+- **Fixed:** the jerk when you start walking after waking up. You stood inside an invisible wall and were pushed out of it. You are now set on your feet before the scene lets go, the view slides into your own, and a key that is already held brings you up to speed in 0.7 seconds (`StoryConfig.Drift...`, `FirstSteps`, shot field `Loosen`).
+- **Changed:** the wave comes twice as fast: 10 seconds from "That's not fog" to black, was 21.
+- **Removed:** the ice and frost on the crest of the wave. It is dark water to the top.
+- **Changed:** the Kettle is another ship, a tug with a round cabin, with worn paint, a plank deck, a wooden rail, lanterns with flickering light and lit portholes. Lamps and funnel are in `KettleConfig`.
+- **Fixed:** you could climb onto Juno; now you stop beside her. Her hair no longer shows through her cap. On a phone her lines no longer run under the Melt button.
+- **Added:** debug menu, "Watch a cutscene": a button for every finished scene. New ones appear by themselves once they are `Ready` in `StoryConfig`.
+
+## 0.8.125 · 2027-01-01 · Milestone 8c: the opening, second round of the owner's notes
+- **Changed:** the Kettle is 1.4 times bigger. You wake against the right rail at the front, Juno stands straight across at the left rail (21 studs away), and SAMPLE 7 is up front too.
+- **Changed:** waking goes over into playing without a cut: the scene ends exactly in the player's own view.
+- **Fixed:** the view swung to the left when control was handed over (locking the mouse made it jump). It is held still for a quarter of a second (`StoryConfig.HoldLookSeconds`).
+- **Changed:** the sample is a cube of the game's own clear ice (`ClearIceMesh`) that melts where the flame points.
+- **Changed:** a grey overcast sky without the red horizon. The fog comes in over about 35 seconds, first on the far sea, and stays for the wave, which is taller, darker and looms out of it. Also in Low Performance mode.
+- **Changed:** scenes with a stage end with a hard cut on their last picture, here the blow of the wave. Before, they faded out while it was still coming.
+
+## 0.8.124 · 2027-01-01 · Milestone 8c: the opening is played, all of it through your own eyes
+- **Changed:** you wake on a cargo hatch, sit up and stand, opposite Juno at the rail. She never turns to you. Then you walk about the front of the ship while she explains the mission.
+- **Added:** SAMPLE 7, a block of ice on a crate by the other rail: the first melt with the Lighter. Meanwhile Juno walks up to the bow. Without melting the story goes on after 40 seconds.
+- **Changed:** fog takes the deck, Juno calls you to take cover, and the camera stands on the foredeck: the wave looms in the fog, rises and hits. Cut to black, then the beach. No more shots from outside, no capsizing, no water from below.
+- **Changed:** the Kettle is another ship with an open deck and a real bow. She lies 6,000 studs out at sea (`Workspace.KettleSea`), so no land is in sight. Darker light: a stormy dawn, and a wave of dark water.
+- **Added:** scenes can hand the player the camera and the tool (`Free`), wait for something (`Wait`), and take the party to a place of their own and back (`Deck`, remote `StoryStep`). `ToolController.SetLesson`: practice ice on the player's own screen, worth nothing.
+
+## 0.8.123 · 2027-01-01 · Milestone 8c: the opening aboard the Kettle (C1, first version)
+- **Added:** the opening scene, 76 seconds: a filler flash-forward in violet (the giants, a spear of light, lightning), black, then the icebreaker Kettle at dawn with Captain Juno at the rail, the fog, the freezing tsunami, the ship rolling over, and the dark water. It starts by itself for a player who hasn't seen it. All models are free ones from the store (`CREDITS.md`).
+- **Added:** `KettleStage` (the set, on the player's own screen only) and `KettleConfig` (places, light, the wave). `CutscenePlayer` can play scenes with a stage of their own; if a stage fails, the scene ends instead of holding the player.
+- **Added:** the screen is black from the first moment in the game until the opening starts, or until it is clear that there is none (`StorySoon`).
+- **Added:** sounds: heartbeat, bow wave, surf, rumble, groaning hull, bubbles. Studio only: the workspace attribute `StoryTime` holds a scene at a second.
+- **Not in yet:** walking about on deck, the SAMPLE 7 crate and Pip (their lines are kept in `StoryConfig`, marked `Later`), and waking on the beach (C2).
+
 ## 0.8.122 · 2027-01-01 · Milestone 8c: the player for the story's scenes (S0b)
 - **Added:** `CutscenePlayer`: camera from marker to marker (`Workspace.StoryMarkers`), black bars, subtitles that type out with the speaker's name and colour, item cards with the weapon's picture, text on the screen, fades. Sized for monitors and phones, also upright.
 - **Added:** hold to skip for 0.8 seconds: E, B on a gamepad, or the button. C1 only after 5 seconds the first time.

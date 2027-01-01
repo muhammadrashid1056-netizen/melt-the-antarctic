@@ -10,6 +10,7 @@
 -- other leader. <i> marks a stressed word.
 
 local BeastConfig = require(script.Parent.BeastConfig)
+local KettleConfig = require(script.Parent.KettleConfig)
 
 export type Giant = "Borrin" | "Ysolde"
 export type Speaker = { Name: string, Color: Color3, Blip: string } -- Blip: the sound of a word (SoundConfig.Sfx)
@@ -19,16 +20,25 @@ export type Line = {
 	As: string?, -- the Rime borrows a voice: "Ally", "Juno" or "You"
 	Tone: string?, -- how it is said
 	Beat: boolean?, -- a short pause after it
+	At: number?, -- seconds into the shot; left out: after the line before it. The shot does not wait for a line with At ...
+	Lasts: number?, -- ... which may stay for so many seconds only
 	When: string?, -- in a playable scene: where the player has to be
 	Only: Giant?,
 }
 export type Shot = {
 	Note: string, -- what we see, in short; STORY.md has it in full
+	Id: string?, -- for a scene with a Stage: which of its pictures
+	Later: boolean?, -- not built yet: left out
 	Seconds: number?, -- at least this long; left out: worked out by GetTimings
 	Lines: { Line }?,
 	Screen: string?, -- text on the screen
 	Card: { Tool: string?, Title: string, Text: string }?, -- an item or name card
 	InPerson: boolean?, -- Juno stands there, although the scene has her on the radio
+	Board: boolean?, -- the server takes the player to the Scene's Deck now
+	Loosen: number?, -- so many seconds before the end the server lets go of the player, who can't walk yet: the jolt is out of sight
+	Free: boolean?, -- the player looks, walks and melts themself; without it the scene has the camera
+	Wait: string?, -- the scene goes on only when its Stage says this has happened (IsReady) ...
+	WaitMost: number?, -- ... or after this many seconds more
 	Only: Giant?,
 }
 -- What starts a scene. It plays once per expedition.
@@ -54,8 +64,11 @@ export type Scene = {
 	Length: number, -- seconds it should take
 	Playable: boolean?, -- the player walks about: it ends when the client says so, at the latest after Limit
 	Limit: number?,
+	Deck: { Vector3 }?, -- where the players stand in it, in order; they are brought back afterwards
 	Place: string?, -- "Lobby": not for the Game place
 	Radio: boolean?, -- Juno is on the radio
+	Stage: string?, -- a set of its own moves the camera, not the markers (CutscenePlayer.Stages)
+	Load: { Vector3 }?, -- places to load before the camera is there
 	SkipAfter: number?, -- seconds before it can be skipped the first time
 	Relic: string?, -- the tool everyone in the scene gets
 	Shots: { Shot }?,
@@ -72,6 +85,12 @@ StoryConfig.LetterSeconds = 0.05 -- ... and this much longer for each letter
 StoryConfig.BeatSeconds = 0.8
 StoryConfig.ShotSeconds = 2.5 -- the shortest shot
 StoryConfig.TypeSeconds = 0.03 -- for each letter that appears
+StoryConfig.CurtainSeconds = 20 -- the longest a player looks at black while joining (CutscenePlayer.LowerCurtain)
+StoryConfig.HoldLookSeconds = 0.25 -- the view stays put this long when a scene gives the camera to the player
+StoryConfig.DriftSeconds = 0.25 -- how slowly the view then comes from where the scene had it to the player's own eyes ...
+StoryConfig.DriftMost = 4 -- ... unless it is further than this
+StoryConfig.DriftLeast = 0.03 -- (a smaller step than this can't be seen)
+StoryConfig.FirstSteps = 0.7 -- and the time from standing to full speed, for a player who already holds a key
 StoryConfig.FadeSeconds = 0.4 -- to black and back, before and after a scene
 StoryConfig.HoldSeconds = 0.8 -- how long the skip button is held
 StoryConfig.CardSeconds = 5 -- an item card stays at most this long
@@ -122,37 +141,50 @@ StoryConfig.Scenes = {
 			{ Note = "Black.", Screen = "Antarctica. Three days earlier." },
 		},
 	},
+	-- The opening, all of it through your own eyes: a short filler flash-forward (C0 comes in its place), waking opposite Juno, a walk
+	-- about the deck with the first melt, fog, the wave. The Kettle lies far out at sea (Workspace.KettleSea); KettleStage does the rest.
+	-- Juno never turns to you. Pip comes out of the ice later (phase S0d).
 	C1 = {
-		Id = "C1", Title = "The Kettle", Ready = false, Trigger = { Kind = "Join" }, Length = 150, Playable = true, Limit = 420, SkipAfter = 5,
+		Id = "C1", Title = "The Kettle", Ready = true, Trigger = { Kind = "Join" }, Length = 103, SkipAfter = 5, Stage = "Kettle",
+		Playable = true, Limit = 220, Deck = KettleConfig.GetSpots(), Load = { Vector3.new(0, 20, 130), KettleConfig.Heart },
 		Shots = {
-			{ Note = "A ship's horn. The deck of the Kettle; you on a crate, Juno at the railing with her back to you.", Lines = {
+			{ Id = "Heart", Seconds = 2.4, Note = "Filler. Black. A heartbeat." },
+			{ Id = "Giants", Seconds = 3.6, Note = "Filler. The two giants under a violet sky." },
+			{ Id = "Spear", Seconds = 3.2, Note = "Filler. A spear of light climbs into the violet sky." },
+			{ Id = "Strike", Seconds = 0.9, Note = "Filler. It strikes, lightning bursts across the sky. Hard cut to black." },
+			{ Id = "Black", Seconds = 4.4, Board = true, Note = "Black.", Screen = "Antarctica. Three days earlier." },
+			{ Id = "Wake", Seconds = 9.5, Loosen = 2.2, Note = "A ship's horn. You wake against the right rail at the front of the ship and stand up. Across the deck Juno leans on the other rail and looks out to sea.", Lines = {
 				{ Who = "Juno", Text = "You were talking in your sleep.", Beat = true },
 				{ Who = "Juno", Text = "Something about the sky." },
 			} },
-			{ Note = "You can walk. Juno talks as you go.", Screen = "Explore the deck.", Lines = {
-				{ Who = "Juno", When = "Walking", Text = "Satellites caught the ice moving last week. Not drifting. <i>Moving.</i>" },
-				{ Who = "Juno", When = "Walking", Text = "I'm not going to tell you what's down there. Mostly because I don't know." },
-				{ Who = "Juno", When = "Bow", Text = "Careful up front. The sea's been strange all week. Too quiet." },
-				{ Who = "Juno", When = "Horizon", Text = "That blue glow out there has been there a thousand years. Nobody's ever got close." },
+			{ Id = "Deck", Free = true, Note = "You can walk. Juno talks, always looking out to sea.", Screen = "Explore the deck.", Lines = {
+				{ Who = "Juno", Text = "Satellites caught the ice moving last week. Not drifting. <i>Moving.</i>" },
+				{ Who = "Juno", Text = "I'm not going to tell you what's down there. Mostly because I don't know.", Beat = true },
+				{ Who = "Juno", Text = "So that's the job. We go ashore, you melt us a way in, and we find out." },
 			} },
-			{ Note = "The foredeck: a crate stamped SAMPLE 7 with a block of sea ice.", Screen = "Hold to melt.", Lines = {
-				{ Who = "Juno", When = "Sample", Text = "Pulled that out of the water this morning. Go on, try your lighter on it. Hold it, and mean it." },
+			{ Id = "Sample", Free = true, Wait = "Melting", WaitMost = 25, Note = "Up ahead by the rail: a crate stamped SAMPLE 7 with a cube of sea ice.", Screen = "Melt the ice sample.", Lines = {
+				{ Who = "Juno", Text = "See that ice on the crate? Pulled it out of the water this morning." },
+				{ Who = "Juno", Text = "Go on, try your lighter on it. Hold it, and mean it." },
 			} },
-			{ Note = "The block cracks. A grey chick in a red scarf lands on his face, sits up, stares, sneezes, leans on your boots.", Lines = {
-				{ Who = "Juno", Tone = "turning around for the first time", Text = "...That was <i>not</i> in the sample report.", Beat = true },
-				{ Who = "Juno", Text = "Well. He's yours now. I'm calling him Pip." },
-			} },
-			{ Note = "Juno and you.", Lines = {
+			{ Id = "Rule", Free = true, Wait = "Melted", WaitMost = 4, Note = "While you melt, Juno walks up to the bow.", Lines = {
 				{ Who = "Juno", Text = "Rule one of the Thaw Crew, recruit.", Beat = true },
 				{ Who = "Juno", Text = "We melt to free things. Not to break them." },
+				{ Who = "Juno", Text = "The sea's been strange all week. Too quiet." },
 			} },
-			{ Note = "Fog from every side. Two enormous roars far away, a crack like the world splitting.", Lines = {
-				{ Who = "Juno", Tone = "staring over the railing", Text = "...That's not fog." },
+			{ Id = "Mist", Seconds = 3.4, Free = true, Note = "Fog. The far sea is gone already, the wind gets up, the deck trembles.", Lines = {
+				{ Who = "Juno", Text = "Hang on. Where's this fog coming from?" },
 			} },
-			{ Note = "The camera takes over. A wall of black water rises, its crest freezing white as it curls over you.", Lines = {
-				{ Who = "Juno", Text = "Hold on to something!" },
+			{ Id = "Fog", Seconds = 4.6, Free = true, Note = "It is all round. The wind howls, a sea breaks against the hull, the ship shakes, and far off something roars like water.", Lines = {
+				{ Who = "Juno", Text = "Hold on to something!", At = 1.4 }, -- as the sea breaks against the ship
 			} },
-			{ Note = "The Kettle rolls over. Bubbles, Pip's scarf, your flame going out. Black." },
+			{ Id = "NotFog", Seconds = 4.4, Note = "Your head turns to the bow and you step forward, in the fog. Juno at the bow. Something huge and dark behind the fog.", Lines = {
+				{ Who = "Juno", Text = "...That's not fog.", At = 1.5 },
+			} },
+			{ Id = "Wall", Seconds = 3.6, Note = "In the fog: a wall of black water, rushing at the ship and curling over you.", Lines = {
+				{ Who = "Juno", Text = "Recruit! Get down! Take cover!", At = 3.2, Lasts = 3 }, -- 3 seconds before the blow (the end of Hit)
+			} },
+			{ Id = "Hit", Seconds = 2.6, Note = "It knocks you down. You look up from the deck as it closes over you, and hold up your hand. Its top comes down on you: cut to black at the blow." },
+			{ Id = "Under", Seconds = 7.5, Note = "A massive blow, two and a half seconds of black. Three short glimpses of the sea from below, black between them: crates, a barrel, rope and a lantern tumble round you, your hand reaches for the light, you sink. Black." },
 		},
 	},
 	C2 = {
@@ -583,7 +615,7 @@ function StoryConfig.GetShots(sceneId: string, giant: Giant): { Shot }
 	end
 	local shots: { Shot } = {}
 	for _, shot in (if scene.Versions then scene.Versions[giant] else scene.Shots) or {} do
-		if not fits(shot.Only) then
+		if shot.Later or not fits(shot.Only) then
 			continue
 		end
 		local copy = table.clone(shot)
@@ -658,7 +690,7 @@ function StoryConfig.GetTimings(sceneId: string, giant: Giant): ({ number }, num
 	for index, shot in shots do
 		local seconds = 0
 		for _, line in shot.Lines or {} do
-			seconds += StoryConfig.GetLineSeconds(line)
+			seconds += if line.At then 0 else StoryConfig.GetLineSeconds(line)
 		end
 		timings[index] = math.max(seconds, shot.Seconds or StoryConfig.ShotSeconds)
 		if seconds == 0 and not shot.Seconds then

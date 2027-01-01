@@ -35,6 +35,6 @@ UiStyleConfig.ButtonStroke = 2
 UiStyleConfig.SnowDrips = 9 -- drips along a panel's top edge (fewer when Low Performance is on)
 
 -- Names of ScreenGuis the skin leaves alone (the Studio-only Debug panel, the crosshair, the weapon bar, the story scenes).
-UiStyleConfig.SkipGuis = { "Debug", "DebugPanel", "View", "WeaponBar", "Story", "StoryBars" } :: { string }
+UiStyleConfig.SkipGuis = { "Debug", "DebugPanel", "View", "WeaponBar", "Story", "StoryBars", "StoryCurtain" } :: { string }
 
 return UiStyleConfig

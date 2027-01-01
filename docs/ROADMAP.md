@@ -17,7 +17,7 @@ Full design: [Game design document](https://claude.ai/artifact/AftBCRTkUXAn7ZVNY
 | 7 | Events | ✅ | 3–4 |
 | 8 | Monetization, retention and polish | ⏸️ (tasks 1 to 14 done, playtest waits for 8b) | 3 |
 | 8b | Map, terrain and melting overhaul | 🟨 | 26 |
-| 8c | Story and cutscenes | 🟨 (S0a, S0b done: `PLAN_STORY.md`) | 24–30 |
+| 8c | Story and cutscenes | 🟨 (S0a, S0b and a playable C1 (without Pip) done: `PLAN_STORY.md`) | 24–30 |
 | 9 | Launch | ⬜ | 1–2 |
 
 ---

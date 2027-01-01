@@ -124,6 +124,11 @@ function HandRig.Update(self: HandRig, grip: CFrame, shoulder: Vector3, elbow: V
 	self._upper.CFrame = limb(corner, wrist + way * far, fore.RightVector) * CFrame.new(0, self._upper.Size.Y / 2 - ELBOW, 0) * CFrame.Angles(math.pi, 0, 0)
 end
 
+-- An empty hand: `hand` is the hand itself, its fingers along -Y.
+function HandRig.Reach(self: HandRig, hand: CFrame, shoulder: Vector3, elbow: Vector3?)
+	self:Update(hand * self._fromGrip:Inverse(), shoulder, elbow)
+end
+
 -- Where the hand meets the arm, its Y towards the elbow, after Update.
 function HandRig.GetWrist(self: HandRig): CFrame
 	return self._wristAt

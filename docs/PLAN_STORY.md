@@ -65,7 +65,7 @@ About 24 to 30 sessions in total.
 
 ## S1 · Act I: Frozen Shore (3 to 4 sessions)
 
-- [ ] **S1a. The Kettle (C1, playable).** A deck stage at sea: the player starts sitting on a crate, Juno at the railing (a simple captain model), lines triggered by where you walk, the SAMPLE 7 crate and the first melt, Pip's thaw (keep this exact shot: C16 repeats it), the fog, and the camera taking over for the freezing tsunami and the capsize. Decide with the owner where the stage lives (its own small area at sea, or a separate place).
+- [ ] **S1a. The Kettle (C1, playable).** (Done without Pip: 0.8.131, `KettleStage`, on `Workspace.KettleSea`. By the owner's wish all first person, Juno never turns round, no capsize.) A deck stage at sea: the player starts sitting on a crate, Juno at the railing (a simple captain model), lines triggered by where you walk, the SAMPLE 7 crate and the first melt, Pip's thaw (keep this exact shot: C16 repeats it), the fog, and the camera taking over for the freezing tsunami and the capsize. Decide with the owner where the stage lives (its own small area at sea, or a separate place).
 - [ ] **S1b. Washed ashore (C2).** Waking on the beach, Pip pecking you, picking up the radio, the turn and reveal, the violet flicker in the sky, the title card.
 - [ ] **S1c. The frozen wave.** Zone 1's big ice structure becomes the curling frozen tsunami around the two giants, using the destruction system. Check with the owner before changing Zone 1's look.
 - [ ] **S1d. The giants (C3, C4).** C3 on first approach, then the choice: the first giant freed wins (this already works). C4 in two versions, with the Ember Axe granted. Save `FreedGiant`. The three-frame blue flash in the eye.

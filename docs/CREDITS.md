@@ -74,7 +74,22 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | wand (the Sunfall Staff) | xherox20 | 18166773887 |
 | The Great Stellated Dodecahedron, The Small Stellated Dodecahedron (the falling star of the Sunfall Staff) | snow87534 | 6919226083, 6919212247 |
 | Wolf model (the Dire Wolf Pup and, reshaped, the Arctic Fox; ice crystals added) | iiWxlfieCxteii | 9348718273 |
+| Tugboat (the Kettle; new materials and colours) | huichaga | 9898133582 |
+| Lantern (lanterns on the Kettle) | KazukoTamson | 16814194034 |
+| Industrial_Light_Wall (the lamp on her cabin) | watamelnKalashnikov | 8217816335 |
+| PBR texture packs (materials `ShipPaint`, `ShipWhite`, `ShipSteel`, `ShipDeck`, `ShipTrim`) | MaliqMLQ, glorykid_v2 | 9795485463, 17356523139 |
+| PBR Wooden Crate Stack (crates on deck) | Arktull | 16541566022, 16541505979 |
+| Rope Coils (ropes on deck) | OKION12345 | 11814511082 |
+| Oil Drums (drums on deck) | daon2000 | 8847961789 |
+| Side braid hair : Brown (Captain Juno) | Bre_blox5 | 95998644631909 |
+| Captain Hat (Captain Juno) | arashiyama | 15295647016 |
+| Tartan Lined Duffle Coat w/ Fur Hood (Camel) (Captain Juno) | Crazay Apparel | 90910442080318 |
+| Oversized Orange Turtleneck Sweater (Captain Juno) | Eternos Digital | 16357316541 |
+| Military Cargo Pants Navy Black Boots (Captain Juno) | ChromicViper Industry | 78403248096721 |
+| Woman body and dynamic head (Captain Juno) | Roblox | bundle 239, 10725626210 |
 | Our own pictures: the dusk sky of Zone 2, the violet flame, the lightning glow, the ice of the castle and the village | us | 98469034204154 and others, in `ZoneLookConfig`, `EffectsConfig` and the materials `PalaceIce`, `PalaceCore`, `CrackedIce` |
-| All sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
+| Low Rumble Hit (sound, the tsunami's blow) | APMOfficial | 1845133529 |
+| All other sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
+| Blizzard: the wind at sea in the opening | Nate_BlazerX | 4175285709 |
 
 Add a row here and in `CreditsConfig` whenever a new asset goes into the map.

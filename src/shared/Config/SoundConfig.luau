@@ -14,6 +14,8 @@ export type Sfx = {
 	MinInterval: number, -- seconds; at most one play per about this time (melting hits many times a second)
 	Range: number?, -- studs: how far away it can be heard, when played at a place
 	Voices: number?, -- how many can sound at once
+	Loop: boolean?, -- goes on until it is stopped (SoundController.Bed)
+	Tone: { Low: number, Mid: number, High: number, From: number, To: number }?, -- only with Loop. Decibels below, between and above two pitches (Hz)
 	Fade: { In: number, Out: number }?, -- seconds; for long sounds: they swell, die away, and are never cut off by the next one
 }
 
@@ -69,6 +71,25 @@ SoundConfig.Sfx = {
 	},
 	Snap = { Clips = ICE_CRACKS, Volume = 0.8, PitchMin = 0.55, PitchMax = 0.7, MinInterval = 0.4, Range = 200 }, -- something big breaks loose
 	Crash = { Clips = BIG_CRASHES, Volume = 1.4, PitchMin = 0.7, PitchMax = 0.9, MinInterval = 0.3, Range = 280 }, -- and hits the ground
+	-- The opening, aboard the Kettle
+	Heartbeat = { Clips = { { Id = 9043365842, To = 14 } }, Volume = 1.3, PitchMin = 0.8, PitchMax = 0.8, MinInterval = 1 },
+	KettleBow = { Clips = { { Id = 9112750614 } }, Volume = 0.55, PitchMin = 0.95, PitchMax = 0.95, MinInterval = 1, Loop = true }, -- the bow in the water, and her engine
+	SeaSwell = { Clips = { { Id = 9126201576, From = 0.5, To = 9 } }, Volume = 1.6, PitchMin = 0.85, PitchMax = 0.85, MinInterval = 1, Loop = true }, -- long waves roll by
+	SeaWind = { Clips = { { Id = 4175285709 } }, Volume = 0.8, PitchMin = 0.9, PitchMax = 0.9, MinInterval = 1, Loop = true },
+	DeepRumble = { Clips = { { Id = 9112775910 } }, Volume = 0.6, PitchMin = 0.9, PitchMax = 0.9, MinInterval = 1, Loop = true }, -- under everything, from the first fog on
+	-- The sea gets unstable. A deep rumble cannot be heard on laptops and phones: this one is played higher, and lifted where those are loud.
+	SeaRumble = { Clips = { { Id = 9117899280, From = 1 } }, Volume = 1.5, PitchMin = 1.2, PitchMax = 1.2, MinInterval = 1, Loop = true, Tone = { Low = -3, Mid = 8, High = -9, From = 130, To = 700 } },
+	WaveDeep = { Clips = { { Id = 9112823563, From = 1 } }, Volume = 1.3, PitchMin = 0.85, PitchMax = 0.85, MinInterval = 1, Loop = true, Tone = { Low = -2, Mid = 6, High = -6, From = 120, To = 600 } }, -- the great wave: its weight
+	WaveRoar = { Clips = { { Id = 9120549896, From = 1 } }, Volume = 2.4, PitchMin = 0.62, PitchMax = 0.62, MinInterval = 1, Loop = true }, -- its water, like a great fall
+	WaveFlood = { Clips = { { Id = 9114492901, From = 2, To = 50 } }, Volume = 1.5, PitchMin = 0.8, PitchMax = 0.8, MinInterval = 1, Loop = true }, -- and its crest, breaking
+	HullWave = { Clips = { { Id = 9120610532, From = 0.15 } }, Volume = 0.85, PitchMin = 0.85, PitchMax = 0.95, MinInterval = 1 }, -- a sea breaks against the ship
+	-- The blow, all at once at the cut: a boom that rolls on into the black, a hard crack, a blast and the water.
+	BlowBoom = { Clips = { { Id = 1845133529, From = 0.1 } }, Volume = 2.4, PitchMin = 1.15, PitchMax = 1.15, MinInterval = 1 },
+	BlowCrack = { Clips = { { Id = 9113216700, From = 0.08 } }, Volume = 2.4, PitchMin = 0.72, PitchMax = 0.72, MinInterval = 1 },
+	BlowBlast = { Clips = { { Id = 9114362135, From = 0.58 } }, Volume = 2, PitchMin = 0.85, PitchMax = 0.85, MinInterval = 1 },
+	WaveHit = { Clips = { { Id = 9120607089, From = 0.36 } }, Volume = 1.3, PitchMin = 0.7, PitchMax = 0.7, MinInterval = 1 },
+	Underwater = { Clips = { { Id = 9112889917, From = 1 } }, Volume = 0.7, PitchMin = 0.9, PitchMax = 0.9, MinInterval = 1, Loop = true }, -- under the sea
+	UnderBurst = { Clips = { { Id = 9125558770 } }, Volume = 0.8, PitchMin = 0.6, PitchMax = 0.75, MinInterval = 0.5 }, -- you thrash about in it
 	MammothRoar = { Clips = { { Id = 9114300941 } }, Volume = 1.6, PitchMin = 0.62, PitchMax = 0.68, MinInterval = 1 }, -- the giants of Zone 1
 	BearRoar = { Clips = { { Id = 9116302511 }, { Id = 9125629454 } }, Volume = 1.6, PitchMin = 0.6, PitchMax = 0.66, MinInterval = 1 },
 	GiantStep = { Clips = BIG_CRASHES, Volume = 0.5, PitchMin = 0.55, PitchMax = 0.65, MinInterval = 0.14, Range = 240 },

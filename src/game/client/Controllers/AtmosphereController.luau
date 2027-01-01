@@ -35,6 +35,7 @@ local LOW_FPS_THRESHOLD = 28
 local currentZone = 0
 local currentEvent: string? = nil -- an event whose look is laid over the zone's
 local eventState: Folder? = nil
+local storyLook: { [string]: any }? = nil -- a scene of the story has the sky: laid over everything
 
 local function isThawed(zoneId: number): boolean
 	local zones = workspace:FindFirstChild("Zones")
@@ -112,6 +113,12 @@ end
 local function applyLook(zoneId: number, instant: boolean, blend: number?)
 	player:SetAttribute("LookZone", zoneId) -- for SnowController; only on this client
 	local look = ZoneLookConfig.Resolve(zoneId, currentEvent, isThawed(zoneId))
+	if storyLook then
+		look = table.clone(look)
+		for key, value in storyLook do
+			(look :: any)[key] = value
+		end
+	end
 	local atmosphere = findOrCreate("Atmosphere", "Atmosphere") :: Atmosphere
 	local bloom = findOrCreate("BloomEffect", "Bloom") :: BloomEffect
 	local correction = findOrCreate("ColorCorrectionEffect", "ColorCorrection") :: ColorCorrectionEffect
@@ -135,11 +142,12 @@ local function applyLook(zoneId: number, instant: boolean, blend: number?)
 		ColorShift_Bottom = look.ColorShiftBottom,
 		ShadowSoftness = look.ShadowSoftness,
 	}):Play()
+	local thin = low and storyLook == nil -- a scene keeps its fog
 	TweenService:Create(atmosphere, tweenInfo, {
 		Color = look.AtmosphereColor,
 		Decay = look.AtmosphereDecay,
-		Density = if low then look.AtmosphereDensity * 0.6 else look.AtmosphereDensity,
-		Haze = if low then look.AtmosphereHaze * 0.5 else look.AtmosphereHaze,
+		Density = if thin then look.AtmosphereDensity * 0.6 else look.AtmosphereDensity,
+		Haze = if thin then look.AtmosphereHaze * 0.5 else look.AtmosphereHaze,
 		Glare = look.AtmosphereGlare,
 		Offset = look.AtmosphereOffset,
 	}):Play()
@@ -163,6 +171,12 @@ local function applyLook(zoneId: number, instant: boolean, blend: number?)
 		sky.StarCount = look.StarCount
 		changeSky(sky, look.Sky, seconds)
 	end
+end
+
+-- The sky of a story scene, laid over the look of Zone 1 (ZoneLookConfig.Look, or some of it). nil gives it back to the zone.
+function AtmosphereController.SetStory(look: { [string]: any }?, seconds: number)
+	storyLook = look
+	applyLook(if look then 1 else math.max(currentZone, 1), seconds <= 0, seconds)
 end
 
 local function applyPerformanceMode()

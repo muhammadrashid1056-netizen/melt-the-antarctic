@@ -66,6 +66,8 @@ local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simul
 local PitClimbSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("PitClimbSimulation"))
 local GeyserSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("GeyserSimulation"))
 
+CutscenePlayer.LowerCurtain() -- black until we know whether the story opens with a scene
+
 -- Effects show everyone's melting and drops, so they start straight away.
 NotificationController.Start()
 NoticeController.Start()

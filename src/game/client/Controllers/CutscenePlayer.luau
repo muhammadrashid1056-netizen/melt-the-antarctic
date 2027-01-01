@@ -5,7 +5,9 @@
 -- Everything follows one clock, so a slow frame never puts words and pictures out of step.
 -- In Studio a shot that has no marker yet shows its note, so a scene can be read before it is built.
 -- Input Action System: ReplicatedStorage.Inputs.StoryContext, action Skip (E, B on a gamepad, or the button).
--- Not in here: a scene you walk about in (Playable: C0, C1, C12). Until those are built they play like any other.
+-- A scene with a Stage (C1) brings its own set and light and moves the camera itself: see Stages, and KettleStage.
+-- In Studio the workspace attribute StoryTime (seconds) holds a scene at that moment, to look at a picture.
+-- Not in here: a scene you walk about in (Playable: C0, C12). Until those are built they play like any other.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -20,11 +22,23 @@ local UiStyleConfig = require(ReplicatedStorage.Shared.Config.UiStyleConfig)
 local CameraController = require(script.Parent.CameraController)
 local SoundController = require(script.Parent.SoundController)
 local ToolPicture = require(script.Parent.ToolPicture)
+local KettleStage = require(script.Parent.KettleStage)
 
 local CutscenePlayer = {}
 
+-- What a stage shows now. Cover: a colour over the whole picture, 0 (none) to 1.
+export type View = { CFrame: CFrame, Lens: number, Cover: number, CoverColor: Color3 }
+export type Stage = {
+	Open: () -> (), -- builds the set, out of sight
+	Step: (shot: string, into: number, lasts: number, dt: number, speaker: string?) -> View,
+	Close: () -> (),
+	IsReady: ((what: string) -> boolean)?, -- for Shot.Wait
+}
+local Stages: { [string]: Stage } = { Kettle = KettleStage }
+
 local BIND = "StoryCutscene"
 local WHITE = Color3.new(1, 1, 1)
+local HANDS = { View = true, ToolButtons = true, TouchGui = true } -- what the player needs on the screen while they walk about in a scene
 
 type Words = { From: number, Until: number, Line: StoryConfig.Line, Text: string, Letters: number, Starts: { number } } -- Starts: letters that begin a word
 type Take = { From: number, Until: number, Shot: StoryConfig.Shot, Start: BasePart?, End: BasePart? }
@@ -45,6 +59,13 @@ type Playing = {
 	Blips: number,
 	Hidden: { ScreenGui },
 	Prompts: boolean,
+	Stage: Stage?,
+	Free: boolean, -- the player has the camera (Shot.Free)
+	HoldLook: CFrame?, -- which way the player looks in the first moment they have the camera: locking the mouse makes it jump
+	HoldUntil: number,
+	Loose: boolean, -- the server has let go of the player, out of sight (Shot.Loosen)
+	Drift: Vector3?, -- studs from the player's eyes to where the scene had them: fades away while they have the camera
+	Waited: number, -- seconds this shot waits already (Shot.Wait)
 }
 
 local player = Players.LocalPlayer
@@ -53,15 +74,19 @@ local holding = false
 local held = 0 -- seconds the skip button is down
 
 local doneRemote: RemoteEvent
+local stepRemote: RemoteEvent
+local finish: (taken: boolean?) -> ()
 local context: InputContext
 local screen: ScreenGui
 local barScreen: ScreenGui
+local curtain: ScreenGui? = nil
 local bars: { Frame } = {}
 local dark: Frame
 local subtitle: Frame
 local nameLabel: TextLabel
 local lineLabel: TextLabel
 local title: TextLabel
+local titleScale: UIScale
 local note: TextLabel
 local card: Frame
 local cardScale: UIScale
@@ -174,6 +199,8 @@ local function buildScreen()
 	title.Position = UDim2.fromScale(0.5, 0.42)
 	title.Size = UDim2.fromScale(0.86, 0)
 	title.TextStrokeTransparency = 1
+	titleScale = Instance.new("UIScale")
+	titleScale.Parent = title
 
 	note = newLabel("Note", screen)
 	note.Font = Enum.Font.Code
@@ -252,7 +279,11 @@ local function layout()
 	cardTitle.TextSize, cardText.TextSize = math.round(text * 1.3), math.round(text * 0.85)
 	cardPicture.Size = UDim2.fromOffset(short * 0.3, short * 0.24)
 	card.Size = UDim2.fromOffset(math.clamp(short * 0.7, 240, 420), 0)
-	subtitle.Size = UDim2.fromOffset(math.min(size.X * (if size.X > size.Y then 0.74 else 0.98), 980), 0)
+	local wide = if size.X > size.Y then 0.74 else 0.98
+	if playing and playing.Free and UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		wide = 0.34 -- between the thumbs
+	end
+	subtitle.Size = UDim2.fromOffset(math.min(size.X * wide, 980), 0)
 	subtitle.Position = UDim2.new(0.5, 0, 1, -bar - 8)
 	skip.Position = UDim2.new(1, -14, 0, bar + 8)
 	note.Position = UDim2.new(0.5, 0, 0, bar + 6)
@@ -288,6 +319,7 @@ local function plan(sceneId: string, giant: StoryConfig.Giant): ({ Take }, { Wor
 		table.insert(takes, { From = at, Until = at + seconds[index], Shot = shot, Start = findMarker(name), End = findMarker(name .. "_End") })
 		local from = at
 		for _, line in shot.Lines or {} do
+			from = if line.At then at + line.At else from
 			for _, piece in StoryConfig.Split(line.Text) do
 				local plain = lettersOf(piece)
 				local starts = {}
@@ -300,7 +332,7 @@ local function plan(sceneId: string, giant: StoryConfig.Giant): ({ Take }, { Wor
 					end
 					blank = code == 32
 				end
-				local lasts = StoryConfig.GetPieceSeconds(piece)
+				local lasts = math.min(StoryConfig.GetPieceSeconds(piece), line.Lasts or math.huge)
 				table.insert(words, { From = from, Until = from + lasts, Line = line, Text = piece, Letters = letters, Starts = starts })
 				from += lasts
 			end
@@ -319,14 +351,55 @@ end
 
 -- Playing ---------------------------------------------------------------------------
 
+local function slideBars(shown: boolean)
+	for index, bar in bars do
+		local away = UDim2.new(0, 0, index - 1, (index * 2 - 3) * bar.Size.Y.Offset)
+		TweenService:Create(bar, TweenInfo.new(StoryConfig.FadeSeconds), { Position = if shown then UDim2.fromScale(0, index - 1) else away }):Play()
+	end
+end
+
+-- The player looks and walks themself, or the scene does it for them.
+local function setFree(now: Playing, free: boolean)
+	if now.Free == free then
+		return
+	end
+	now.Free = free
+	for _, other in now.Hidden do
+		if HANDS[other.Name] and other.Parent then
+			other.Enabled = free
+		end
+	end
+	if free then
+		now.HoldLook = CFrame.lookAlong(Vector3.zero, workspace.CurrentCamera.CFrame.LookVector)
+		now.HoldUntil = os.clock() + StoryConfig.HoldLookSeconds
+		now.Drift = nil
+		CameraController.SetCutscene(false)
+	else
+		CameraController.SetCutscene(true, function()
+			finish(true)
+		end)
+	end
+	CameraController.SetHint(not free)
+	layout()
+	slideBars(not free)
+	stepRemote:FireServer(now.Token, if free then "Walk" else "Hold")
+end
+
 local function showTake(now: Playing, index: number)
 	now.Take = index
+	now.Waited, now.Loose = 0, false
+	if now.Takes[index].Shot.Board then
+		stepRemote:FireServer(now.Token, "Board")
+	end
+	setFree(now, now.Takes[index].Shot.Free == true)
 	now.Came = now.Shown
 	local take = now.Takes[index]
 	local shot = take.Shot
 	title.Text = shot.Screen or ""
 	title.Visible = shot.Screen ~= nil
-	note.Visible = RunService:IsStudio() and take.Start == nil
+	titleScale.Scale = if shot.Free then 0.5 else 1 -- a hint while you play, above the crosshair
+	title.Position = UDim2.fromScale(0.5, if shot.Free then 0.2 else 0.42)
+	note.Visible = RunService:IsStudio() and take.Start == nil and now.Stage == nil
 	note.Text = `{StoryConfig.GetMarker(now.Scene.Id, index)}: {shot.Note}`
 	local item = shot.Card
 	card.Visible = item ~= nil
@@ -407,18 +480,51 @@ local function stepCamera(now: Playing, t: number)
 	camera.FieldOfView = lens
 end
 
+-- Who is saying something at this moment, letter by letter.
+local function speakerAt(now: Playing, t: number): string?
+	local words = now.Words[now.Word]
+	return if words and t < math.min(words.Until, words.From + words.Letters * StoryConfig.TypeSeconds) then words.Line.Who else nil
+end
+
+local function stepStage(now: Playing, stage: Stage, t: number, dt: number): View
+	local take = now.Takes[now.Take]
+	local view = stage.Step(take.Shot.Id or "", t - take.From, take.Until - take.From, dt, speakerAt(now, t))
+	local camera = workspace.CurrentCamera
+	if now.Free then
+		if now.HoldLook and os.clock() < now.HoldUntil then
+			camera.CFrame = now.HoldLook + camera.CFrame.Position
+		end
+		-- From the scene's eyes into the player's own without a step. (The camera script moves it a few frames later.)
+		local drift = if now.Drift then now.Drift * math.exp(-dt / StoryConfig.DriftSeconds) else now.Shown.CFrame.Position - camera.CFrame.Position
+		if now.Drift or drift.Magnitude > StoryConfig.DriftLeast then
+			now.Drift = if drift.Magnitude > StoryConfig.DriftMost then Vector3.zero else drift
+			camera.CFrame += now.Drift :: Vector3
+		end
+		camera.CFrame *= view.CFrame -- the swell: only a little roll
+		return view
+	end
+	now.Shown = { CFrame = view.CFrame, Lens = view.Lens }
+	camera.CFrame, camera.FieldOfView = view.CFrame, view.Lens
+	return view
+end
+
 -- `taken`: another scene has the camera now.
-local function finish(taken: boolean?)
+function finish(taken: boolean?)
 	local now = playing
 	if not now then
 		return
 	end
 	playing = nil
+	CameraController.SetHint(true)
 	holding, held = false, 0
 	context.Enabled = false
 	RunService:UnbindFromRenderStep(BIND)
 	screen.Enabled = false
 	cardPicture:ClearAllChildren()
+	if now.Stage then
+		now.Stage.Close()
+	end
+	dark.BackgroundColor3 = Color3.new(0, 0, 0)
 	doneRemote:FireServer(now.Token)
 	for _, other in now.Hidden do
 		if other.Parent then
@@ -426,22 +532,47 @@ local function finish(taken: boolean?)
 		end
 	end
 	ProximityPromptService.Enabled = now.Prompts
+	dark.BackgroundTransparency = if taken then 1 else 0
+	local function reveal()
+		TweenService:Create(dark, TweenInfo.new(StoryConfig.FadeSeconds), { BackgroundTransparency = 1 }):Play()
+		slideBars(false)
+		task.delay(StoryConfig.FadeSeconds, function()
+			if not playing then
+				barScreen.Enabled = false
+			end
+		end)
+	end
+	local deck = now.Scene.Deck
+	if deck then
+		-- Black until the server has brought you back.
+		task.spawn(function()
+			local until_ = os.clock() + 4
+			while not playing and os.clock() < until_ do
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if root and root:IsA("BasePart") and (root.Position - deck[1]).Magnitude > 1000 then
+					break
+				end
+				task.wait()
+			end
+			if playing then
+				return
+			end
+			task.wait(0.5)
+			if not playing then
+				workspace.CurrentCamera.CFrame = now.Before.Rotation + workspace.CurrentCamera.CFrame.Position
+				reveal()
+			end
+		end)
+	end
 	if not taken then
 		-- Out of the dark, back in the player's own eyes, looking where they looked.
 		workspace.CurrentCamera.CFrame = now.Before
 		CameraController.SetCutscene(false)
 		workspace.CurrentCamera.FieldOfView = now.Lens
 	end
-	dark.BackgroundTransparency = if taken then 1 else 0
-	TweenService:Create(dark, TweenInfo.new(StoryConfig.FadeSeconds), { BackgroundTransparency = 1 }):Play()
-	for index, bar in bars do
-		TweenService:Create(bar, TweenInfo.new(StoryConfig.FadeSeconds), { Position = UDim2.new(0, 0, index - 1, (index * 2 - 3) * bar.AbsoluteSize.Y) }):Play()
+	if not deck then
+		reveal()
 	end
-	task.delay(StoryConfig.FadeSeconds, function()
-		if not playing then
-			barScreen.Enabled = false
-		end
-	end)
 end
 
 local function step(dt: number)
@@ -451,6 +582,13 @@ local function step(dt: number)
 	end
 	local fade = StoryConfig.FadeSeconds
 	local t = os.clock() - now.Began - fade
+	local frozen = if RunService:IsStudio() then workspace:GetAttribute("StoryTime") else nil
+	if type(frozen) == "number" then
+		t = frozen
+		if now.Take > 0 and t < now.Takes[now.Take].From then
+			now.Take, now.Word = 0, 0
+		end
+	end
 	if t < 0 then
 		dark.BackgroundTransparency = -t / fade -- the player's own view goes dark first
 		return
@@ -459,15 +597,45 @@ local function step(dt: number)
 		finish()
 		return
 	end
+	local current = now.Takes[now.Take]
+	local wait = if current then current.Shot.Wait else nil
+	if current and wait and t >= current.Until and type(frozen) ~= "number" then
+		local stage = now.Stage
+		if now.Waited < (current.Shot.WaitMost or 0) and stage and stage.IsReady and not stage.IsReady(wait) then
+			local late = t - current.Until + 0.001
+			now.Waited += late
+			now.Began += late -- the clock stands still
+			t = current.Until - 0.001
+		end
+	end
 	while now.Take == 0 or t >= now.Takes[now.Take].Until and now.Takes[now.Take + 1] do
 		showTake(now, now.Take + 1)
 	end
-	stepCamera(now, t)
-	stepWords(now, t)
-	dark.BackgroundTransparency = math.min(t / fade, (now.Length - t) / fade, 1)
-	screen.Enabled = true
 	local take = now.Takes[now.Take]
-	local into, left = t - take.From, take.Until - t
+	if take.Shot.Loosen and not now.Loose and t >= take.Until - take.Shot.Loosen then
+		now.Loose = true
+		stepRemote:FireServer(now.Token, "Loosen")
+	end
+	stepWords(now, t)
+	-- A stage ends on its last picture: a cut, not a fade.
+	local shown = math.min(t / fade, if now.Stage then 1 else (now.Length - t) / fade, 1)
+	if now.Stage then
+		-- A fault in a set must never keep anyone in the scene.
+		local ok, result = pcall(stepStage, now, now.Stage, t, dt)
+		if not ok then
+			warn(`CutscenePlayer: {now.Scene.Id} stopped: {result}`)
+			finish()
+			return
+		end
+		local view = result :: View
+		dark.BackgroundColor3 = if shown < 1 then Color3.new(0, 0, 0) else view.CoverColor
+		shown = math.min(shown, 1 - view.Cover)
+	else
+		stepCamera(now, t)
+	end
+	dark.BackgroundTransparency = shown
+	screen.Enabled = true
+	local into, left = t - take.From, if take.Shot.Wait then math.huge else take.Until - t
 	title.TextTransparency = 1 - math.clamp(math.min(into / 0.6, left / 0.5), 0, 1)
 	if card.Visible and into > StoryConfig.CardSeconds then
 		card.Visible = false
@@ -481,10 +649,54 @@ local function step(dt: number)
 	end
 end
 
+-- Black from the first moment in the game, so nobody sees the shore before a scene that opens the story. It lifts when the
+-- server says there is none (StorySoon = false), and in any case after CurtainSeconds.
+local function liftCurtain()
+	local old = curtain
+	if not old then
+		return
+	end
+	curtain = nil
+	local black = old:FindFirstChildOfClass("Frame") :: Frame
+	local lift = TweenService:Create(black, TweenInfo.new(StoryConfig.FadeSeconds), { BackgroundTransparency = 1 })
+	lift.Completed:Once(function()
+		old:Destroy()
+	end)
+	lift:Play()
+end
+
+function CutscenePlayer.LowerCurtain()
+	local new = newScreen("StoryCurtain", 59, Enum.ScreenInsets.None)
+	curtain = new
+	local black = Instance.new("Frame")
+	black.Size = UDim2.fromScale(1, 1)
+	black.BackgroundColor3 = Color3.new(0, 0, 0)
+	black.BorderSizePixel = 0
+	black.Parent = new
+	new.Enabled = true
+	local function check()
+		if player:GetAttribute("StorySoon") == false then
+			liftCurtain()
+		end
+	end
+	player:GetAttributeChangedSignal("StorySoon"):Connect(check)
+	check()
+	task.delay(StoryConfig.CurtainSeconds, liftCurtain)
+end
+
 local function play(sceneId: string, giant: StoryConfig.Giant, token: number, first: boolean)
 	finish(true) -- of a scene that is still on
+	local black = curtain ~= nil
+	if curtain then
+		curtain:Destroy()
+		curtain = nil
+	end
 	local scene = StoryConfig.Scenes[sceneId]
 	local takes, words, length = plan(sceneId, giant)
+	local stage = if scene.Stage then Stages[scene.Stage] else nil
+	if stage then
+		stage.Open()
+	end
 	CameraController.SetCutscene(true, function()
 		finish(true)
 	end)
@@ -503,7 +715,7 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 		Takes = takes,
 		Words = words,
 		Length = length,
-		Began = os.clock(),
+		Began = os.clock() - (if black then StoryConfig.FadeSeconds else 0),
 		SkipFrom = if first then scene.SkipAfter or 0 else 0,
 		Before = own.CFrame,
 		Lens = own.Lens,
@@ -514,6 +726,11 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 		Blips = 0,
 		Hidden = hidden,
 		Prompts = ProximityPromptService.Enabled,
+		Stage = stage,
+		Free = false,
+		Waited = 0,
+		HoldUntil = 0,
+		Loose = false,
 	}
 	ProximityPromptService.Enabled = false
 	holding, held = false, 0
@@ -522,7 +739,7 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 	subtitle.Visible, title.Visible, card.Visible, note.Visible, skip.Visible = false, false, false, false, false
 	screen.Enabled = false
 	barScreen.Enabled = true
-	dark.BackgroundTransparency = 1
+	dark.BackgroundTransparency = if black then 0 else 1
 	for index, bar in bars do
 		bar.Position = UDim2.new(0, 0, index - 1, (index * 2 - 3) * bar.Size.Y.Offset)
 		TweenService:Create(bar, TweenInfo.new(StoryConfig.FadeSeconds), { Position = UDim2.fromScale(0, index - 1) }):Play()
@@ -567,6 +784,7 @@ function CutscenePlayer.Start()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(nameSkip)
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	doneRemote = remotes:WaitForChild("StoryDone") :: RemoteEvent
+	stepRemote = remotes:WaitForChild("StoryStep") :: RemoteEvent
 	;(remotes:WaitForChild("StoryEnd") :: RemoteEvent).OnClientEvent:Connect(function(token: number)
 		if playing and playing.Token == token then
 			finish() -- the server gave up waiting

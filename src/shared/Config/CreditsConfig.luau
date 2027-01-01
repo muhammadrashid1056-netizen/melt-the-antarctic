@@ -77,7 +77,22 @@ CreditsConfig.Credits = {
 	{ Asset = "wand", Creator = "xherox20", AssetId = 18166773887 },
 	{ Asset = "The Great and The Small Stellated Dodecahedron", Creator = "snow87534", AssetId = 6919226083 },
 	{ Asset = "Wolf model", Creator = "iiWxlfieCxteii", AssetId = 9348718273 },
-	{ Asset = "All sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
+	{ Asset = "Tugboat", Creator = "huichaga", AssetId = 9898133582 },
+	{ Asset = "Lantern", Creator = "KazukoTamson", AssetId = 16814194034 },
+	{ Asset = "Industrial_Light_Wall", Creator = "watamelnKalashnikov", AssetId = 8217816335 },
+	{ Asset = "PBR textures", Creator = "MaliqMLQ", AssetId = 9795485463 },
+	{ Asset = "PBR materials", Creator = "glorykid_v2", AssetId = 17356523139 },
+	{ Asset = "PBR Wooden Crate Stack", Creator = "Arktull", AssetId = 16541566022 },
+	{ Asset = "Rope Coils", Creator = "OKION12345", AssetId = 11814511082 },
+	{ Asset = "Oil Drums", Creator = "daon2000", AssetId = 8847961789 },
+	{ Asset = "Side braid hair : Brown", Creator = "Bre_blox5", AssetId = 95998644631909 },
+	{ Asset = "Captain Hat", Creator = "arashiyama", AssetId = 15295647016 },
+	{ Asset = "Tartan Lined Duffle Coat w/ Fur Hood (Camel)", Creator = "Crazay Apparel", AssetId = 90910442080318 },
+	{ Asset = "Oversized Orange Turtleneck Sweater", Creator = "Eternos Digital", AssetId = 16357316541 },
+	{ Asset = "Military Cargo Pants Navy Black Boots", Creator = "ChromicViper Industry", AssetId = 78403248096721 },
+	{ Asset = "All other sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
+	{ Asset = "Low Rumble Hit (sound)", Creator = "APMOfficial", AssetId = 1845133529 },
+	{ Asset = "Blizzard (sound)", Creator = "Nate_BlazerX", AssetId = 4175285709 },
 } :: { Credit }
 
 return CreditsConfig

@@ -43,6 +43,7 @@ local shakeFade = 1
 local kick, kickSpeed, kicked = 0, 0, 0 -- radians the view is thrown up by a shot; `kicked`: what the camera has now
 local cutscene = false -- another controller has the camera
 local giveWay: (() -> ())? = nil -- ends the scene that is on, if another one begins
+local hintOff = false
 local lockMouse = false -- the scene is moved with the mouse
 local widen, widenNow = 0, 0 -- degrees added to the field of view
 local turn: { From: number, FromPitch: number, To: number, Pitch: number, Started: number, Seconds: number, Last: Vector3 }? = nil
@@ -134,6 +135,11 @@ function CameraController.GetAimRay(): Ray
 	end
 	local size = camera.ViewportSize
 	return camera:ViewportPointToRay(size.X / 2, size.Y / 2)
+end
+
+-- The line about the menus: off where there are none (a scene you walk about in).
+function CameraController.SetHint(on: boolean)
+	hintOff = not on
 end
 
 -- Every frame, by ToolController.
@@ -580,7 +586,7 @@ function CameraController.Start()
 		local mouse = usingMouse()
 		-- In third person with a mouse the cursor itself is the aim.
 		crosshair.Visible = not free and (firstPerson or not mouse)
-		hint.Visible = firstPerson and mouse and not free
+		hint.Visible = firstPerson and mouse and not free and not hintOff
 		UserInputService.MouseIconEnabled = not (mouse and (firstPerson and not free or cutscene and lockMouse))
 		pulse *= math.exp(-14 * dt)
 		crossShown += (crossSize - crossShown) * (1 - math.exp(-12 * dt))

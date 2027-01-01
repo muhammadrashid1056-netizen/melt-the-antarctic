@@ -84,6 +84,9 @@ local function startSnowfall()
 	while true do
 		local zoneId = player:GetAttribute("LookZone")
 		local rate = if type(zoneId) == "number" then ZoneLookConfig.Snowfall[zoneId] else nil
+		if workspace:GetAttribute("UnderTheSea") then
+			rate = nil -- the opening goes under for a moment (KettleStage)
+		end
 		local zone = zones:FindFirstChild(`Zone{zoneId}`)
 		local wanted = rate ~= nil and not (zone and zone:GetAttribute("Thawed") == true)
 		if wanted then

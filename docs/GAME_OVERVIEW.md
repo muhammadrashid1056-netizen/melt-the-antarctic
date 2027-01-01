@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2027-01-01**, version **0.8.122**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2027-01-01**, version **0.8.131**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -76,6 +76,15 @@ There are also **Thermite grenades** (key G).
 ### Latest changes
 | Version | What |
 |---|---|
+| 0.8.126 | The opening: no jerk after waking, a faster wave without ice, a better looking ship, cutscenes in the debug menu |
+| 0.8.127 | The opening: shorter before the wave, new sea, wind and wave sounds, shaking in the fog, a new last shot |
+| 0.8.128 | The opening: real rumble and tsunami sounds, no song, a smooth wave, your hand held up against it |
+| 0.8.131 | The opening: no grey fade, a longer black before three glimpses under water, Juno's warning just before the blow |
+| 0.8.130 | The opening: a tsunami that only gets faster, a massive thud on the cut, wilder glimpses under water |
+| 0.8.129 | The opening: a rumble small speakers can play, a thick breaking crest that lands on you, glimpses under water |
+| 0.8.125 | The opening again: a bigger ship, all at its front, an ice cube, a grey sky, and a wave that looms out of the fog |
+| 0.8.124 | The opening is played in first person: wake on the Kettle, walk the deck, melt the ice sample, then the fog and the wave |
+| 0.8.123 | The opening scene: a flash-forward, the icebreaker Kettle with Captain Juno, and the freezing tsunami |
 | 0.8.122 | Player for the story scenes: camera, subtitles with voice blips, item cards, hold to skip (test scene only) |
 | 0.8.121 | Story groundwork: all scenes as data and the service that starts them (nothing visible yet) |
 | 0.8.120 | Zone 2's town: a winding main road, taller houses, a town wall with a hole broken through it |
