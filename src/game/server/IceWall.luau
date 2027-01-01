@@ -53,6 +53,8 @@ local function draw(zoneId: number, melted: number)
 				local up = (y - 0.5) * CELL / whole
 				local band = if not wall.Tunnel and height / CELL - y < 0.6
 					then #LOOK.Bands
+					elseif wall.Pale
+					then 7 + math.floor(up * 0.8 + math.noise(x / 3.3, y / 2.3, z / 3.3 + zoneId) + 0.5)
 					else 1 + math.floor(up * (#LOOK.Bands - 2) + math.noise(x / 3.3, y / 2.3, z / 3.3 + zoneId) * 2.4 + 0.5)
 				materials[x][y][z] = if fill > 0 then MeltConfig.GetSlot(LOOK, math.clamp(band, 1, #LOOK.Bands), math.floor((1 - left) * (MeltConfig.CrackSteps - 0.01))) else 0
 			end

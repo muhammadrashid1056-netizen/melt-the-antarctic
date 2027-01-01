@@ -30,19 +30,12 @@ export type Shape = {
 
 local IceShapes = {}
 
--- Zone 1: the mammoth and the polar bear, each in its coat of ice (BeastIce). Between them a low lump.
-local LUMP_RADIUS, LUMP_HEIGHT = 7.5, 9
+-- Zone 1: the mammoth and the polar bear, each in its coat of ice (BeastIce).
 
 local beastCorner = MeltConfig.Fields[BeastConfig.Zone].Corner
-local lump = BeastConfig.Lump - beastCorner
 
 IceShapes.Beasts = {
 	IsSolid = function(at: Vector3): boolean
-		local off = at - lump
-		local far = (off * Vector3.new(1, LUMP_RADIUS / LUMP_HEIGHT, 1)).Magnitude
-		if far < LUMP_RADIUS then
-			return true
-		end
 		local spot = at + beastCorner
 		return BeastIce.GetDistance(spot) < 0 and BeastIce.GetAnimal(spot) > -3
 	end,
@@ -50,9 +43,6 @@ IceShapes.Beasts = {
 		return at.Y / 58 * 0.92 + math.noise(at.X / 11, at.Y / 5, at.Z / 11) * 0.34 + 0.06
 	end,
 	GetTop = function(x: number, z: number): number
-		if math.abs(x - lump.X) < LUMP_RADIUS + 4 and math.abs(z - lump.Z) < LUMP_RADIUS + 4 then
-			return 68
-		end
 		for _, beast in BeastConfig.Beasts do
 			local off = Vector3.new(x, 0, z) + beastCorner - beast.Frozen.Position
 			if off.Magnitude < 62 then

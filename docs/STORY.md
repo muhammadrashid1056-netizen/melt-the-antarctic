@@ -234,32 +234,32 @@ Played once, alone, on a player’s very first join, in a small sealed stage ins
 
 ### C4 · “The Ember Axe” (Zone 1 ending, when the first giant is freed, about 40 s)
 
+*Changed by the owner (2027-01-01): the axe stands frozen between the two giants from the start. The other giant freezes over while you look at it, and the one you freed runs through it: it bursts into ice. Still open: what that means for the other leader in C6, C7 and the ending.*
+
 **If you freed Borrin:**
 
 1. *The mammoth’s ice bursts outward in a ring of steam. Borrin staggers, shakes off a thousand years of frost, raises his trunk and calls out. Snow slides off the cliffs.*
-2. *Behind him, the bear’s ice clouds over, thicker and whiter, until Ysolde is only a shadow.*
-3. *He lowers his great head to you.*
+2. *You look over at the bear: frost creeps up it until it is white all over. Then he runs right through it, and it bursts into ice.*
+3. *He walks back, glad to move again, and lowers his great head to you.*
    - **BORRIN:** “A small warm thing. You broke a thousand years of winter... with a little flame.”
    - **BORRIN:** “I am Borrin, Tuskwarden of Frosthold. My people are still frozen beyond that wall, in the middle of a battle with the Bearclan. They took our home.”
-4. *He kneels. In the ice where he stood: an axe of worn steel, its amber gem glowing like an ember.*
+4. *He stamps his foot. The ice between the two places falls off an axe of worn steel, its amber gem glowing like an ember.*
    - **BORRIN:** “The first Tuskwarden carried this. Take it. Where we’re going, the ice will not ask nicely.”
    - *Card:* **EMBER AXE**, relic of the Tuskwarden
-5. *As he turns away, his eye flashes pale blue for three frames. Pip takes one step back, behind your legs.*
-6. *Borrin drives his tusks into the cliff. It shatters. Beyond it: a dark forest, a village of ice, and a castle on a hill, its bridge pointing straight at you.*
+5. *Borrin drives his tusks into the cliff. It shatters. Beyond it: a dark forest, a village of ice, and a castle on a hill, its bridge pointing straight at you.*
    - **BORRIN:** “Frosthold. Help me take it back.”
 
 **If you freed Ysolde:**
 
 1. *The bear’s ice bursts in a ring of steam. Ysolde lands on all fours, rises on her hind legs and roars.*
-2. *Behind her, the mammoth’s ice clouds over until Borrin is only a shadow.*
-3. *She looks down at you, then grins.*
+2. *You look over at the mammoth: frost creeps up it until it is white all over. Then she runs right through it, and it bursts into ice.*
+3. *She walks back, glad to move again, looks down at you, then grins.*
    - **YSOLDE:** “You’re small. You’re warm. And your timing is terrible.” *Beat.* “Good. I like terrible timing.”
    - **YSOLDE:** “I’m Ysolde of the White Pelt, captain of the Bearclan. The Tuskfolk have been marching on Frosthold for a thousand years. They’re still marching. They’re just frozen.”
-4. *She pulls an axe from the ice, steel worn smooth, its amber gem glowing, and holds it out handle-first.*
+4. *She rears up and comes down on both paws. The ice between the two places falls off an axe, steel worn smooth, its amber gem glowing.*
    - **YSOLDE:** “This axe has guarded Frosthold since before my grandmother’s grandmother. It’s warm. It always was. It wants a warm hand.”
    - *Card:* **EMBER AXE**, relic of the Bearclan
-5. *As she turns away, her eye flashes pale blue for three frames. Pip takes one step back, behind your legs.*
-6. *Ysolde shoulders through the cliff. Beyond it: a dark forest, a village of ice, and a castle on a hill, its bridge pointing straight at you.*
+5. *Ysolde shoulders through the cliff. Beyond it: a dark forest, a village of ice, and a castle on a hill, its bridge pointing straight at you.*
    - **YSOLDE:** “Frosthold. Help me hold it.”
 
 **Radio while playing Zone 1:** “Snow melts faster near the steam. Free tip.” · “Those two have been glaring at each other for a thousand years. Impressive, honestly.” · “Pip keeps staring at the ice between the giants. Probably nothing.”
@@ -621,7 +621,7 @@ This sets up the Christmas event with Evil Santa (winter 2027).
 | C1 The Kettle | First join, right after C0 (playable, about 2.5 min) | 75 s | 1 |
 | C2 Washed Ashore | Right after the wave | 15 s | 1 |
 | C3 Two Giants | First time near the giants | 11 s | 1 |
-| C4 The Ember Axe | First giant freed | 40 s | 2 |
+| C4 The Ember Axe | First giant freed | 35 s | 2 |
 | C5 Frosthold | Entering Zone 2 | 35 s | 2 lines |
 | C6 The Other Side | Zone 2 at 50% | 20 s | 2 |
 | C7 The Star Heart | Zone 2 finale done | 75 s | 2 lines |

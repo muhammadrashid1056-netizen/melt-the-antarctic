@@ -16,13 +16,17 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
+local EmberConfig = require(ReplicatedStorage.Shared.Config.EmberConfig)
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
+local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
 local UiStyleConfig = require(ReplicatedStorage.Shared.Config.UiStyleConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
 local BeastClips = require(script.Parent.BeastClips)
 local BeastRig = require(script.Parent.BeastRig)
 local CameraController = require(script.Parent.CameraController)
+local ClearIceController = require(script.Parent.ClearIceController)
 local IceBreakController = require(script.Parent.IceBreakController)
+local IceShardModel = require(script.Parent.IceShardModel)
 local MeltEffectsController = require(script.Parent.MeltEffectsController)
 local SoundController = require(script.Parent.SoundController)
 
@@ -54,7 +58,25 @@ type Giant = {
 	Wanted: number, -- ... and by its checkpoint
 	JoltAt: number, -- os.clock() of the last checkpoint
 	Rest: any, -- its last State in the ice: it breaks out from there
+	Live: number, -- seconds since it began, also while it waits and talks
+	Hold: number, -- how much it does that, 0 to 1
+	Talk: number, -- how much it is saying something, 0 to 1
+	Told: Told?, -- what it does in the story
+	Bows: number, -- how much it bows to you: less while it walks
+	Turned: number, -- rounds of the legs its run through the wall goes on from, in the story
+	LastLive: number,
+	Gone: boolean?, -- in the story: the other one ran through it
+	Frost: Frost?,
 }
+-- In the story: its way through the other one and back to you, worked out 60 times a second from Told.RunAt on, and then the way
+-- to the wall, by the share of the time it takes.
+type Told = {
+	Path: Path, Studs: { number }, Speed: { number }, Phase: { number },
+	Arrives: number, -- seconds: it stands before you
+	Leave: { From: CFrame, Path: Path, Power: number, Phase: { number } }?,
+}
+-- The coat of frost that grows over the other one.
+type Frost = { Skin: MeshPart, Crystals: { { Part: BasePart, Size: Vector3, At: CFrame, Order: number } } }
 type Look = BeastClips.Extra
 -- Where it is and how: Phase counts rounds of the legs, Gait is nil when it stands. It has a Pose, or a Stance with a Look.
 type State = { At: CFrame, Pose: Pose?, Stance: BeastClips.Stance?, Look: Look?, Phase: number, Gait: BeastConfig.Gait?, Float: number? }
@@ -65,12 +87,14 @@ local giants: { Giant } = {}
 local zoneFolder: Instance
 local wall = FinaleConfig.Walls[BeastConfig.Zone + 1]
 local endCutscene: (() -> ())? = nil
+local speaking = false -- in the story, the one that came free
 local snowPuff: ParticleEmitter
 local splash: ParticleEmitter
 local foam: ParticleEmitter
 
 local FEET = { "FrontLeft", "FrontRight", "BackLeft", "BackRight" }
 local PATH_STEPS = 60
+local FINE, LEAVE_STEPS = 60, 120 -- how finely its ways in the story are worked out
 -- Where the mammoth has its feet.
 local STANDS = { FrontLeft = Vector3.new(-5, 0, -8), FrontRight = Vector3.new(5, 0, -8), BackLeft = Vector3.new(-5, 0, 21), BackRight = Vector3.new(5, 0, 21) }
 local NEUTRAL = BeastConfig.NewPose()
@@ -121,19 +145,13 @@ end
 
 -- Paths -------------------------------------------------------------------------
 
--- A bow from one spot to another.
-local function newPath(from: Vector3, over: Vector3, to: Vector3): Path
-	local fine = {}
+-- Spots at even distances on a line of many.
+local function evenPath(fine: { Vector3 }): Path
 	local length = 0
 	local along = { 0 }
-	for step = 0, PATH_STEPS * 4 do
-		local way = step / (PATH_STEPS * 4)
-		local spot = from:Lerp(over, way):Lerp(over:Lerp(to, way), way)
-		table.insert(fine, spot)
-		if step > 0 then
-			length += (spot - fine[step]).Magnitude
-			table.insert(along, length)
-		end
+	for step = 2, #fine do
+		length += (fine[step] - fine[step - 1]).Magnitude
+		table.insert(along, length)
 	end
 	local spots = {}
 	local at = 1
@@ -145,6 +163,32 @@ local function newPath(from: Vector3, over: Vector3, to: Vector3): Path
 		table.insert(spots, fine[at]:Lerp(fine[at + 1], math.clamp((wanted - along[at]) / math.max(along[at + 1] - along[at], 1e-3), 0, 1)))
 	end
 	return { Length = length, Spots = spots }
+end
+
+-- A bow from one spot to another.
+local function newPath(from: Vector3, over: Vector3, to: Vector3): Path
+	local fine = {}
+	for step = 0, PATH_STEPS * 4 do
+		local way = step / (PATH_STEPS * 4)
+		table.insert(fine, from:Lerp(over, way):Lerp(over:Lerp(to, way), way))
+	end
+	return evenPath(fine)
+end
+
+-- Smoothly through all the spots. It begins along `first` and ends along `last` (both studs long).
+local function newWay(spots: { Vector3 }, first: Vector3, last: Vector3): Path
+	local all = { spots[1] - first }
+	table.move(spots, 1, #spots, 2, all)
+	table.insert(all, spots[#spots] + last)
+	local fine = { spots[1] }
+	for index = 2, #all - 2 do
+		local a, b, c, d = all[index - 1], all[index], all[index + 1], all[index + 2]
+		for step = 1, 30 do
+			local t = step / 30
+			table.insert(fine, (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t * t * t) / 2)
+		end
+	end
+	return evenPath(fine)
 end
 
 local function spotOn(path: Path, studs: number): Vector3
@@ -385,6 +429,17 @@ local function settle(beast: BeastConfig.Beast, at: CFrame): (CFrame, number)
 	return CFrame.lookAt(Vector3.new(back.X, carried(backY), back.Z), Vector3.new(front.X, carried(frontY), front.Z)) * CFrame.new(0, 0, -16), float
 end
 
+-- Seconds it waits and talks (TalkAt), or nil without the story.
+local function getTalk(): number?
+	local talk = zoneFolder:GetAttribute("Talk")
+	return if type(talk) == "number" then talk else nil
+end
+
+-- Where the players are for it.
+local function getYou(): Vector3
+	return if getTalk() then BeastConfig.TalkTo else BeastConfig.You
+end
+
 -- Where something is as seen by an animal that stands as it did in the ice: how far aside, and how far up.
 local function toward(beast: BeastConfig.Beast, spot: Vector3): (number, number)
 	local to = beast.Frozen:PointToObjectSpace(spot) - Vector3.new(0, beast.Tall, -20)
@@ -398,7 +453,7 @@ local function lookAtYou(beast: BeastConfig.Beast, t: number): Look
 		return math.min(ease((when - C.YouAt - 0.2) / 1.7), ease((C.ChargeAt + 0.3 - when) / 0.9))
 	end
 	local you, body = atYou(t), atYou(t - 0.35)
-	local yaw, pitch = toward(beast, C.You)
+	local yaw, pitch = toward(beast, getYou())
 	local other = math.min(ease((t - C.OtherAt + 0.2) / 1.3), ease((C.YouAt + 0.9 - t) / 1.4))
 	-- The head dips on its way round, and is never quite still.
 	local dip = math.sin(math.min(you, 1) * math.pi) * 0.1
@@ -506,7 +561,7 @@ local function charge(giant: Giant, t: number): Way
 	local place = gone * PHASES
 	local index = math.min(math.floor(place), PHASES - 1)
 	local from, to = giant.Phases[index + 1], giant.Phases[index + 2]
-	return { At = (settle(giant.Beast, at)), Studs = hit + studs, Speed = speed, Phase = from + (to - from) * (place - index), Late = late }
+	return { At = (settle(giant.Beast, at)), Studs = hit + studs, Speed = speed, Phase = from + (to - from) * (place - index) + giant.Turned, Late = late }
 end
 
 -- The second one: down to the water at its ease, a stop there, and off.
@@ -660,6 +715,12 @@ local function lungeAt(late: number): number
 	return (2 * way3 - 3 * way2 + 1) * from.Y + (way3 - 2 * way2 + way) * long * slope(index) + (3 * way2 - 2 * way3) * to.Y + (way3 - way2) * long * slope(index + 1)
 end
 
+-- How far its mouth is open by what it says.
+local function speech(giant: Giant): number
+	local now = giant.Live
+	return giant.Talk * math.clamp(0.16 + math.noise(now * 5.2, 31) * 0.34 + math.sin(now * 9) * 0.05, 0.02, 0.4)
+end
+
 -- The bear. Its clips are cut so that each begins as the one before it ends: only from and to a loop they are blended.
 local function getClipped(giant: Giant, t: number, first: boolean): State
 	local C, O = BeastConfig, BeastConfig.Other
@@ -708,8 +769,11 @@ local function getClipped(giant: Giant, t: number, first: boolean): State
 	end
 	-- Gathers itself, and off: also by the way it has gone.
 	local wind = math.clamp((t - windAt) / C.CrouchSeconds, 0, 1)
+	stance = mix(stance, { Clip = "Stand", Time = giant.Live / 3.33, Loop = true }, giant.Hold) -- it waits, and breathes
 	stance = mix(stance, { Clip = "StartRun", Time = ease(wind) * 0.6 * CROUCHED + wind * 0.4 * CROUCHED }, ease((t - windAt) / 0.6))
 	local seen = mixLook(strained, lookAtYou(beast, t), ease(late / 1.2))
+	seen.Pitch -= BeastConfig.Bows * giant.Hold
+	seen.Jaw += speech(giant)
 	if t < C.ChargeAt then
 		return { At = beast.Frozen, Stance = stance, Look = seen, Phase = 0 }
 	end
@@ -755,13 +819,269 @@ local function getClipped(giant: Giant, t: number, first: boolean): State
 	}
 end
 
-local function getState(giant: Giant, t: number, first: boolean): State
-	if giant.Clips then
-		return getClipped(giant, t, first)
+-- The story (scene C4) ------------------------------------------------------------
+
+-- Seconds after FinaleAt it stamps its foot and the ice falls off the axe.
+local function stompAt(giant: Giant): number?
+	local who = StoryConfig.GiantOf(giant.Beast.Name)
+	return if who then StoryConfig.GetStart(EmberConfig.Id, who, "Axe") + EmberConfig.Lump.Stamps else nil
+end
+
+local function strideOf(beast: BeastConfig.Beast, speed: number): number
+	return beast.Walk.Length + (beast.Run.Length - beast.Walk.Length) * pace(speed)
+end
+
+-- All it does until its talk is over, worked out beforehand: the same for every player, at any frame rate.
+local function buildTold(giant: Giant, talk: number): Told
+	local C, T = BeastConfig, BeastConfig.Told
+	local beast = giant.Beast
+	local spots = { beast.Frozen.Position }
+	for _, spot in T.Way do
+		table.insert(spots, Vector3.new(spot.X * -beast.Side, 0, spot.Z))
 	end
-	local state = getPosed(giant, t, first)
+	local path = newWay(spots, beast.Frozen.LookVector * 30, (spots[#spots] - spots[#spots - 1]))
+	local told: Told = { Path = path, Studs = {}, Speed = {}, Phase = {}, Arrives = math.huge, Leave = nil }
+	local first, strollAt = path.Length - T.Strolls, C.TalkAt + talk * T.StrollAt
+	local long = T.SmashAt - T.RunAt
+	local top = T.HitAfter * 2.2 / long -- so it has gone that far when it hits
+	local studs, speed, phase = 0, 0, 0
+	for step = 0, math.ceil((C.TalkAt + talk - T.RunAt) * FINE) + 1 do
+		local live = T.RunAt + step / FINE
+		if live < T.SmashAt then
+			speed = top * ((live - T.RunAt) / long) ^ 1.2
+		else
+			local last = if live < strollAt then first else path.Length
+			speed += ((if live < strollAt then T.Walk else T.Stroll) - speed) * (1 - math.exp(-1 / FINE / T.Calms))
+			speed = math.min(speed, math.sqrt(2 * T.Brakes * math.max(last - studs, 0)))
+			if speed < 0.5 and told.Arrives == math.huge then
+				told.Arrives = live
+			end
+		end
+		studs += speed / FINE
+		phase += speed / FINE / strideOf(beast, speed)
+		table.insert(told.Studs, studs)
+		table.insert(told.Speed, speed)
+		table.insert(told.Phase, phase)
+	end
+	return told
+end
+
+local function readTold(told: Told, live: number): (number, number, number)
+	local count = #told.Studs
+	local place = math.clamp((live - BeastConfig.Told.RunAt) * FINE, 0, count - 1.001)
+	local index = math.floor(place)
+	local way = place - index
+	local function at(list: { number }): number
+		return list[index + 1] + (list[index + 2] - list[index + 1]) * way
+	end
+	return at(told.Studs), at(told.Speed), at(told.Phase)
+end
+
+-- Round past the players and to the wall, from wherever it is when its talk is over.
+local function buildLeave(giant: Giant, told: Told, live: number)
+	local C, T = BeastConfig, BeastConfig.Told
+	local studs, _, phase = readTold(told, live)
+	local from = follow(told.Path, studs)
+	local spots = { from.Position }
+	if told.Path.Length - studs < 8 then
+		for _, spot in T.Leave do
+			table.insert(spots, Vector3.new(spot.X * -giant.Beast.Side, 0, spot.Z))
+		end
+		table.insert(spots, C.Impact)
+	else
+		-- It was not done yet (everybody has skipped the scene): a plain bow.
+		local far = (C.Impact - from.Position).Magnitude
+		local a, b = from.LookVector * far, Vector3.zAxis * far
+		for step = 1, 6 do
+			local t = step / 6
+			table.insert(spots, from.Position * (2 * t ^ 3 - 3 * t ^ 2 + 1) + a * (t ^ 3 - 2 * t ^ 2 + t) + C.Impact * (3 * t ^ 2 - 2 * t ^ 3) + b * (t ^ 3 - t ^ 2))
+		end
+	end
+	local path = newWay(spots, from.LookVector * 20, Vector3.new(0, 0, 20))
+	-- As fast at the wall as it goes on behind it.
+	local long = C.ImpactAt - C.TalkAt
+	local _, speed = slowing(giant, 1)
+	local power = math.clamp(speed * long / path.Length, 1.35, 2.6)
+	local phases = { phase }
+	for step = 1, LEAVE_STEPS do
+		local way = (step - 0.5) / LEAVE_STEPS
+		local now = path.Length * power * way ^ (power - 1) / long
+		phase += now * long / LEAVE_STEPS / strideOf(giant.Beast, now)
+		table.insert(phases, phase)
+	end
+	told.Leave = { From = CFrame.identity, Path = path, Power = power, Phase = phases }
+	giant.Turned = phase - giant.Phases[1]
+end
+
+type Going = { At: CFrame, Speed: number, Phase: number, Bend: number, Leaves: number? }
+
+-- Where it is, `live` seconds after it began. `t`: the same without its talk.
+local function goTold(giant: Giant, told: Told, live: number, t: number): Going
+	local C, T = BeastConfig, BeastConfig.Told
+	local beast = giant.Beast
+	local function bend(path: Path, studs: number): number
+		local now, soon = follow(path, studs).LookVector, follow(path, math.min(studs + 16, path.Length)).LookVector
+		return math.atan2(now.Z * soon.X - now.X * soon.Z, now:Dot(soon))
+	end
+	if live >= C.TalkAt + (getTalk() or 0) then
+		if not told.Leave then
+			buildLeave(giant, told, live)
+			told.Leave.From = giant.At
+		end
+		local leave = told.Leave :: any
+		local way = math.clamp((t - C.TalkAt) / (C.ImpactAt - C.TalkAt), 0, 1)
+		local studs = leave.Path.Length * way ^ leave.Power
+		local place = math.min(way * LEAVE_STEPS, LEAVE_STEPS - 0.001)
+		local index = math.floor(place)
+		local phase = leave.Phase[index + 1] + (leave.Phase[index + 2] - leave.Phase[index + 1]) * (place - index)
+		local on = follow(leave.Path, studs)
+		-- Straight into the wall: behind it, it goes on from there.
+		local at = settle(beast, on:Lerp(CFrame.lookAlong(on.Position, Vector3.zAxis), smooth(1 - (leave.Path.Length - studs) / 40)))
+		return { At = leave.From:Lerp(at, ease((t - C.TalkAt) / 0.8)), Speed = leave.Path.Length * leave.Power * way ^ (leave.Power - 1) / (C.ImpactAt - C.TalkAt), Phase = phase, Bend = bend(leave.Path, studs), Leaves = t - C.TalkAt }
+	end
+	local studs, speed, phase = readTold(told, live)
+	local at = settle(beast, follow(told.Path, studs))
+	return { At = beast.Frozen:Lerp(at, ease((live - T.RunAt) / 1)), Speed = speed, Phase = phase, Bend = bend(told.Path, studs), Leaves = nil }
+end
+
+-- How it holds its head: at you as soon as it has you in front of it, and on its way where that leads.
+local function lookTold(giant: Giant, going: Going, live: number): Look
+	local T = BeastConfig.Told
+	local to = going.At:PointToObjectSpace(getYou()) - Vector3.new(0, giant.Beast.Tall, -20)
+	local yaw = math.atan2(-to.X, -to.Z)
+	local you = ease((live - T.SmashAt - 1) / 1.6) * smooth((2.3 - math.abs(yaw)) / 0.9) * (1 - ease((going.Leaves or 0) / 0.9))
+	local pitch = math.atan2(to.Y, Vector2.new(to.X, to.Z).Magnitude)
+	local bend = math.clamp(going.Bend, -0.9, 0.9) * T.Bends
+	yaw = math.clamp(yaw, -1.1, 1.1)
+	-- Now and then it looks away: at its own legs, at the sky.
+	local stands = 1 - ease(going.Speed / 6)
+	return {
+		Yaw = yaw * you + bend * (1 - you) + math.noise(live * 0.33, 9) * 0.34 * stands,
+		BodyYaw = yaw * you * 0.5 + bend,
+		Pitch = pitch * 0.7 * you + math.noise(live * 0.29, 3) * 0.2 * stands,
+		Jaw = 0.08 * you,
+	}
+end
+
+-- How much it lifts a front foot to try it: first the one, then the other, again and again.
+local function stampOf(told: Told, live: number, side: number): number
+	local S = BeastConfig.Told.Stamps
+	local at = live - told.Arrives - S.After
+	if at < 0 or at > S.Long then
+		return 0
+	end
+	local beat = at / (S.Long / 4)
+	return if math.floor(beat) % 2 == side then math.sin((beat % 1) ^ 1.4 * math.pi) else 0
+end
+
+-- Up slowly, down hard at the moment `stomp`.
+local function stompOf(live: number, stomp: number): number
+	local late = live - stomp
+	return if late > 0 or late < -1.1 then 0 else smooth((late + 1.1) / 0.75) * (1 - math.clamp((late + 0.22) / 0.22, 0, 1) ^ 2)
+end
+
+local function getTold(giant: Giant, live: number, t: number, before: State): State
+	local C, T = BeastConfig, BeastConfig.Told
+	local told = giant.Told :: Told
+	local beast = giant.Beast
+	local going = goTold(giant, told, live, t)
+	local runs, steps = pace(going.Speed)
+	local look = lookTold(giant, going, live)
+	local hit = live - T.SmashAt
+	local out = t - C.ImpactAt
+	-- Head down into the other one, and into the wall.
+	local ram = math.max(if hit < 0 then ease((hit + 0.9) / 0.8) else 1 - ease(hit / 0.55), if out > -0.9 then ease((out + 0.85) / 0.8) else 0)
+	local toss = swell(hit, 0.1, 1.7, 0.6)
+	local shake = swell(live, told.Arrives - 0.3, told.Arrives - 0.3 + T.Shakes, 0.4)
+	local stomp = stompOf(live, stompAt(giant) or math.huge)
+	local joined = ease((live - T.RunAt + 0.15) / 0.6)
+	local gait = if runs > 0.5 then beast.Run else beast.Walk
+	local state: State = { At = going.At, Phase = going.Phase, Gait = if going.Speed > 3 then gait else nil }
+	if giant.Clips then
+		local mix = BeastClips.Mix
+		local stance: BeastClips.Stance = mix({ Clip = "Walk", Time = going.Phase, Loop = true }, { Clip = "Run", Time = going.Phase, Loop = true }, runs)
+		stance = mix({ Clip = "Stand", Time = live / 3.33, Loop = true }, stance, steps)
+		-- Up on its hind legs and down with both paws: for joy, and on the ice.
+		local function pounce(from: number, soft: number)
+			local late = live - from
+			if late > 0 and late < 2.5 then
+				-- (Only the beginning of the clip, and the same way back: the blow itself goes aside.)
+				local time = FROZEN_BLOW * (if late < 1.05 then smooth(late / 1.05) else 1 - math.clamp((late - 1.14) / 0.48, 0, 1) ^ 1.8)
+				stance = mix(stance, { Clip = "Swipe", Time = time }, math.min(ease(late / 0.45), ease((2.5 - late) / 0.8)) * soft)
+			end
+		end
+		pounce(told.Arrives + T.Stamps.After, 0.55)
+		pounce((stompAt(giant) or math.huge) - 1.62, 1)
+		state.Stance = mix(before.Stance :: any, stance, joined)
+		look.Yaw += -0.35 * ram * beast.Side
+		look.Pitch += -0.5 * ram - 0.1 * runs - C.Bows * giant.Hold * (1 - steps)
+		look.Jaw += 0.7 * toss + speech(giant)
+		look.Shake = math.max(shake, toss * 0.5)
+		state.Look = mixLook(before.Look :: Look, look, joined)
+		state.At *= CFrame.identity:Lerp(CFrame.Angles(-0.09 * ram, 0, 0.1 * ram * beast.Side), joined) * CFrame.Angles(0, 0, math.clamp(going.Bend, -0.8, 0.8) * 0.12 * steps)
+		return state
+	end
+	local pose = blend(gaitPose(beast.Walk, going.Phase, false), gaitPose(beast.Run, going.Phase, true), runs)
+	pose = withLook(blend(NEUTRAL, pose, steps), look)
+	pose.BackTurn += (look.BodyYaw or 0) * 0.15 * steps
+	pose.Roll += math.clamp(going.Bend, -0.8, 0.8) * 0.1 * steps -- into the bow
+	-- Tusks low and through it, then up with them.
+	pose.Neck += toss * 0.3 - ram * 0.36
+	pose.Head += toss * 0.22 - ram * 0.26
+	pose.Lift -= ram * 2
+	pose.Trunk += ram * 1.2 + toss * 2.4
+	pose.Jaw += toss * 0.4
+	-- It shakes off the frost till its ears fly.
+	pose.HeadRoll += math.sin(live * 9.5) * 0.3 * shake
+	pose.NeckTurn += math.sin(live * 9.5 - 0.5) * 0.16 * shake
+	pose.BackTurn += math.sin(live * 9.5 - 1.2) * 0.06 * shake
+	pose.Roll += math.sin(live * 9.5 - 1.6) * 0.03 * shake
+	pose.Ears += (0.5 + math.sin(live * 9.5 - 0.8) * 0.5) * shake + toss * 0.5
+	-- It tries its legs, trunk up.
+	local left, right = stampOf(told, live, 0), stampOf(told, live, 1)
+	local joy = swell(live, told.Arrives + T.Stamps.After - 0.3, told.Arrives + T.Stamps.After + T.Stamps.Long + 0.5, 0.6)
+	local high = T.Stamps.High
+	pose.FrontLeft += Vector3.new(0, left * high, -left * 2.5)
+	pose.FrontRight += Vector3.new(0, right * high + stomp * 12, -right * 2.5 - stomp * 6)
+	pose.FrontLeftSole -= left * 0.5
+	pose.FrontRightSole -= right * 0.5 + stomp * 0.6
+	pose.Rear += (left + right) * 0.02 + stomp * 0.13
+	pose.Roll += (left - right) * 0.03 - stomp * 0.04
+	pose.Trunk += joy * 2.3
+	pose.Neck += joy * 0.1 + stomp * 0.14
+	pose.HeadRoll += math.sin(live * 5.2) * 0.09 * joy
+	pose.Ears += (0.3 + math.sin(live * 7) * 0.3) * joy
+	pose.Tail += joy * 0.8
+	pose = land(pose, live - (stompAt(giant) or math.huge))
+	state.Pose = blend(before.Pose :: Pose, pose, joined)
+	return state
+end
+
+local function getState(giant: Giant, t: number, first: boolean): State
+	local told = first and giant.Told ~= nil and giant.Live >= BeastConfig.Told.RunAt - 0.15 and t < BeastConfig.ImpactAt
+	if giant.Clips then
+		local state = getClipped(giant, if told then math.min(t, BeastConfig.TalkAt) else t, first)
+		return if told then getTold(giant, giant.Live, t, state) else state
+	end
+	local state = getPosed(giant, if told then math.min(t, BeastConfig.TalkAt) else t, first)
+	if told then
+		state = getTold(giant, giant.Live, t, state)
+	end
+	if giant.Hold > 0.001 or giant.Talk > 0.001 then
+		local stands = if state.Gait then 0.25 else 1
+		-- It lowers its great head to you, and talks.
+		local pose = table.clone(state.Pose :: Pose)
+		giant.Bows += (stands - giant.Bows) * 0.06
+		local bows = giant.Hold * giant.Bows
+		pose.Neck -= BeastConfig.Bows * 0.6 * bows
+		pose.Head -= BeastConfig.Bows * 0.5 * bows
+		pose.Lift -= 1.6 * bows
+		pose.Jaw += speech(giant)
+		pose.Trunk += 0.3 * giant.Hold
+		state.Pose = pose
+	end
 	local lands = if first then giant.Beast.LandsAt else giant.Beast.OtherLandsAt
-	state.Pose = alive(land(state.Pose :: Pose, t - (lands - 0.12)), t, ease(t / 2) * (if state.Gait then 0.5 else 1))
+	state.Pose = alive(land(state.Pose :: Pose, t - (lands - 0.12)), if first then giant.Live else t, ease(t / 2) * (if state.Gait then 0.5 else 1))
 	return state
 end
 
@@ -958,7 +1278,7 @@ local function playEffects(giant: Giant, t: number, first: boolean, state: State
 			SoundController.Play(beast.Roar)
 			shakeFrom(middle, 0.7, 1.6)
 		end
-		if not giant.Clips and t > C.ChargeAt - 1.4 and t < C.ChargeAt and every(0.16) then
+		if not giant.Clips and not giant.Told and t > C.ChargeAt - 1.4 and t < C.ChargeAt and every(0.16) then
 			puffAt(snowPuff, state.At * Vector3.new(6, 1, -8), 5)
 		end
 		if passed(giant, t, C.ImpactAt) and zoneFolder:GetAttribute("WallStood") == true then
@@ -1248,11 +1568,31 @@ local function freeze(giant: Giant)
 	placeFrozen(giant, 0, 0, 0)
 end
 
+local function thaw(giant: Giant)
+	local frost = giant.Frost
+	giant.Frost = nil
+	giant.Part.Transparency = 0
+	if frost then
+		frost.Skin:Destroy()
+		for _, crystal in frost.Crystals do
+			crystal.Part:Destroy()
+		end
+	end
+end
+
 local function refresh()
 	local finaleAt, otherAt = zoneFolder:GetAttribute("FinaleAt"), zoneFolder:GetAttribute("OtherFreeAt")
 	local champion = zoneFolder:GetAttribute("Champion")
 	for _, giant in giants do
 		local mine = champion == giant.Beast.Name
+		if champion == nil and (giant.Gone or giant.Frost) then
+			-- The shore froze again.
+			thaw(giant)
+			giant.Gone = nil
+			ClearIceController.SetHidden(false)
+			giant.Began = nil
+			freeze(giant)
+		end
 		local began: unknown = if champion == nil then nil elseif mine then finaleAt else otherAt
 		if began == giant.Began then
 			continue
@@ -1263,7 +1603,11 @@ local function refresh()
 			table.clear(giant.Steps)
 			giant.Splashed = nil
 			giant.Model.Parent = workspace
-			if mine and zoneFolder:GetAttribute("WallStood") == true and giant.Last < 1.5 then
+			giant.Hold, giant.Talk, giant.Bows, giant.Turned, giant.LastLive = 0, 0, 0, 0, giant.Last
+			local talk = getTalk()
+			giant.Told = if mine and talk then buildTold(giant, talk) else nil
+			-- With the story, scene C4 shows it through your own eyes (EmberStage).
+			if mine and getTalk() == nil and zoneFolder:GetAttribute("WallStood") == true and giant.Last < 1.5 then
 				task.delay(BeastConfig.CutsceneFrom, startCutscene, giant, began)
 			end
 		else
@@ -1294,11 +1638,185 @@ local function watchIce(giant: Giant, index: number)
 	read(true)
 end
 
+-- The other one, in the story ----------------------------------------------------
+
+local function getTeller(): Giant?
+	for _, giant in giants do
+		if giant.Began and giant.Told then
+			return giant
+		end
+	end
+	return nil
+end
+
+-- Frost creeps up over it, from its feet to its head: crystals first, and a white skin under them.
+local function buildFrost(giant: Giant): Frost
+	local T = BeastConfig.Told.Frost
+	local skin = giant.Part:Clone()
+	skin.Name = "Frost"
+	for _, thing in skin:GetDescendants() do
+		if thing:IsA("SurfaceAppearance") then
+			thing:Destroy()
+		end
+	end
+	skin.TextureID = ""
+	skin.Material, skin.Color, skin.Transparency, skin.CastShadow = Enum.Material.Ice, T.Color, 1, false
+	skin.CanCollide, skin.CanQuery, skin.CanTouch, skin.Anchored = false, false, false, true
+	skin.Parent = giant.Model
+	for _, bone in giant.Part:GetDescendants() do
+		if bone:IsA("Bone") then
+			local same = skin:FindFirstChild(bone.Name, true)
+			if same and same:IsA("Bone") then
+				same.Transform = bone.Transform
+			end
+		end
+	end
+	local placed = BeastConfig.PlaceBody(giant.Beast)
+	local rng = Random.new(5)
+	local low, high = math.huge, -math.huge
+	for _, capsule in placed do
+		low, high = math.min(low, capsule.From.Y, capsule.To.Y), math.max(high, capsule.From.Y, capsule.To.Y)
+	end
+	local crystals = {}
+	for count = 1, if isLow() then T.CrystalsLow else T.Crystals do
+		local capsule = placed[(count - 1) % #placed + 1]
+		local along = (capsule.To - capsule.From).Unit
+		local out = rng:NextUnitVector()
+		out = Vector3.new(out.X, math.abs(out.Y) * 0.7, if out.Z > 0 and rng:NextNumber() < 0.7 then -out.Z else out.Z) -- most on the side of the beach
+		out = (out - along * out:Dot(along)).Unit
+		local spot = capsule.From:Lerp(capsule.To, rng:NextNumber()) + out * capsule.Radius * 0.5
+		local part, size, upright = IceShardModel.newCluster(rng:NextInteger(1, IceShardModel.ClusterKinds))
+		part.Transparency = 0.1
+		part.Name = "FrostCrystal"
+		local tall = rng:NextNumber(T.Height.Min, T.Height.Max) * math.clamp(capsule.Radius / 7, 0.45, 1.1)
+		local side = if math.abs(out.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
+		local turn = CFrame.fromMatrix(Vector3.zero, out:Cross(side).Unit, out) * CFrame.Angles(0, rng:NextNumber(0, 6), 0)
+		table.insert(crystals, { Part = part, Size = size * tall, At = CFrame.new(spot) * turn * CFrame.new(0, tall * 0.36, 0) * upright, Order = (spot.Y - low) / math.max(high - low, 1) })
+	end
+	return { Skin = skin, Crystals = crystals }
+end
+
+-- It bursts into ice, and the first one comes out of it.
+local function burst(giant: Giant, by: Giant)
+	local way = by.At.LookVector
+	local placed = BeastConfig.PlaceBody(giant.Beast)
+	local middle = (giant.Beast.Frozen * CFrame.new(giant.Beast.Heart)).Position + Vector3.new(0, 24, 0)
+	SoundController.Play("Crash", middle)
+	SoundController.Play("Shatter", middle)
+	SoundController.Play("Blast", middle)
+	SoundController.Play("Rumble")
+	shakeFrom(middle, 3, 1)
+	IceBreakController.Blast(middle, Vector3.new(13, 17, 13), way * 46 + Vector3.new(0, 24, -14), 70)
+	for index, capsule in placed do
+		local spot = (capsule.From + capsule.To) / 2
+		if not isLow() or index % 3 == 1 then
+			IceBreakController.Shatter(spot, 3)
+			MeltEffectsController.Burst(spot)
+		end
+	end
+	puffAt(snowPuff, middle - Vector3.new(0, 20, 0), 80)
+end
+
+local function stepOther(giant: Giant, by: Giant, live: number)
+	local T = BeastConfig.Told
+	if live >= T.SmashAt then
+		if giant.Model.Parent and live < T.SmashAt + 1 then
+			burst(giant, by)
+		end
+		thaw(giant)
+		giant.Gone = true
+		giant.Model.Parent = nil
+		ClearIceController.SetHidden(true)
+		return
+	elseif live < T.Frost.From then
+		return
+	end
+	local frost = giant.Frost
+	if not frost then
+		frost = buildFrost(giant)
+		giant.Frost = frost
+		SoundController.Play("Crack", giant.At.Position + Vector3.new(0, 20, 0))
+	end
+	local now = frost :: Frost
+	local way = (live - T.Frost.From) / (T.Frost.To - T.Frost.From)
+	now.Skin.Transparency = 1 - ease((way - 0.1) / 0.9)
+	giant.Part.Transparency = if way >= 1 then 1 else 0
+	for _, crystal in now.Crystals do
+		local grown = ease((way * 1.25 - crystal.Order) / 0.28)
+		if grown > 0 then
+			crystal.Part.Size = crystal.Size * math.max(grown, 0.05)
+			crystal.Part.CFrame = crystal.At
+			crystal.Part.Parent = giant.Model
+		end
+	end
+	local beat = math.floor(live / 0.16)
+	if beat ~= math.floor(giant.LastLive / 0.16) then
+		local high = math.clamp(way, 0, 1) * 44
+		for _ = 1, if isLow() then 1 else 3 do
+			MeltEffectsController.Vent(giant.At * Vector3.new(random:NextNumber(-14, 14), high + random:NextNumber(-4, 4), random:NextNumber(-18, 10)))
+		end
+		if beat % 3 == 0 then
+			SoundController.Play("Snap", giant.At * Vector3.new(0, high, 0))
+		end
+	end
+	giant.LastLive = live
+end
+
+-- What goes with its movements in the story.
+local function playTold(giant: Giant, live: number, state: State)
+	local told, T = giant.Told :: Told, BeastConfig.Told
+	local last = giant.LastLive
+	giant.LastLive = live
+	local function now(moment: number): boolean
+		return last < moment and live >= moment
+	end
+	local middle = state.At * Vector3.new(0, 26, -8)
+	if now(T.RunAt + 0.2) or now(T.SmashAt + 0.5) then
+		SoundController.Play(giant.Beast.Roar)
+	end
+	local shaken = live - told.Arrives + 0.1
+	if shaken > 0 and shaken < T.Shakes - 0.5 and math.floor(live / 0.1) ~= math.floor(last / 0.1) then
+		local spot = middle + Vector3.new(random:NextNumber(-9, 9), random:NextNumber(-6, 10), random:NextNumber(-9, 9))
+		puffAt(snowPuff, spot, 4)
+		IceBreakController.Shatter(spot, if isLow() then 1 else 2)
+	end
+	local function thud(foot: string, much: number)
+		local spot = (giant.Part:FindFirstChild(giant.Beast.Feet[foot], true) :: Bone).TransformedWorldCFrame.Position
+		local ground = Vector3.new(spot.X, groundAt(spot), spot.Z)
+		puffAt(snowPuff, ground + Vector3.yAxis, math.floor(10 + much * 30))
+		SoundController.Play("GiantStep", ground)
+		shakeFrom(ground, 0.25 + much, 0.4)
+	end
+	if giant.Clips then
+		if now(told.Arrives + T.Stamps.After + 1.62) then
+			thud("FrontLeft", 0.4)
+		end
+	else
+		for beat = 1, 4 do
+			if now(told.Arrives + T.Stamps.After + T.Stamps.Long / 4 * beat) then
+				thud(if beat % 2 == 1 then "FrontLeft" else "FrontRight", 0.1)
+			end
+		end
+	end
+	local stomp = stompAt(giant)
+	if stomp and now(stomp) then
+		thud("FrontRight", 0.9)
+		SoundController.Play("Crash", middle)
+	end
+end
+
 local frames = 0
 local function step(dt: number)
 	frames += 1
+	local told = getTeller()
 	for index, giant in giants do
 		local began = giant.Began
+		if told and giant ~= told and not began and not giant.Gone then
+			stepOther(giant, told, told.Live)
+			if giant.Frost or giant.Gone then
+				continue
+			end
+		end
 		if giant.Model.Parent == nil then
 			continue
 		elseif not began then
@@ -1319,6 +1837,19 @@ local function step(dt: number)
 		end
 		local t = workspace:GetServerTimeNow() - began
 		local first = zoneFolder:GetAttribute("Champion") == giant.Beast.Name
+		if first then
+			local frozen = if RunService:IsStudio() then workspace:GetAttribute("StoryTime") else nil
+			if type(frozen) == "number" and CameraController.IsCutscene() then
+				t = frozen -- a scene that is held still in Studio (CutscenePlayer)
+			end
+			local talk = getTalk() or 0
+			local waits = t > BeastConfig.TalkAt and t < BeastConfig.TalkAt + talk - 0.5
+			local soft = 1 - math.exp(-dt / 0.35)
+			giant.Live = t
+			giant.Hold += ((if waits then 1 else 0) - giant.Hold) * soft
+			giant.Talk += ((if speaking then 1 else 0) - giant.Talk) * (1 - math.exp(-dt / 0.1))
+			t = if t < BeastConfig.TalkAt then t else math.max(t - talk, BeastConfig.TalkAt)
+		end
 		if not first and t > BeastConfig.Other.GoneAt then
 			giant.Model.Parent = nil -- out of sight
 			continue
@@ -1332,8 +1863,52 @@ local function step(dt: number)
 		local state = getState(giant, t, first)
 		place(giant, state, weigh(giant, t, first, state), dt)
 		playEffects(giant, t, first, state)
+		if first and giant.Told then
+			playTold(giant, giant.Live, state)
+		end
 		giant.Last = t
 	end
+end
+
+-- For the story (EmberStage) -------------------------------------------------------
+
+local function getFirst(): Giant?
+	for _, giant in giants do
+		if giant.Began and zoneFolder:GetAttribute("Champion") == giant.Beast.Name then
+			return giant
+		end
+	end
+	return nil
+end
+
+-- Seconds since the first one began to break free, or nil if none did.
+function BeastController.GetSince(): number?
+	local giant = getFirst()
+	return if giant then workspace:GetServerTimeNow() - (giant.Began :: number) else nil
+end
+
+-- The middle of its head.
+function BeastController.GetHead(): Vector3?
+	local giant = getFirst()
+	if not giant then
+		return nil
+	elseif giant.Clips then
+		return BeastClips.GetBone(giant.Clips, "RigHead")
+	end
+	return BeastRig.GetBone(giant.Rig :: BeastRig.Rig, "Bip01_Head")
+end
+
+-- Seconds after that at which it breaks the ice round the axe (at the latest when it leaves: its talk is cut short when
+-- nobody listens); nil without the story.
+function BeastController.GetStomp(): number?
+	local giant = getFirst()
+	local stomp = if giant and giant.Told then stompAt(giant) else nil
+	return if stomp then math.min(stomp, BeastConfig.TalkAt + (getTalk() or 0) + 1) else nil
+end
+
+-- It is saying something now.
+function BeastController.SetSpeaking(on: boolean)
+	speaking = on
 end
 
 local function setShadows()
@@ -1372,6 +1947,15 @@ function BeastController.Start()
 				Wanted = 0,
 				JoltAt = 0,
 				Rest = nil,
+				Live = 0,
+				Hold = 0,
+				Talk = 0,
+				Told = nil,
+				Bows = 0,
+				Turned = 0,
+				LastLive = 0,
+				Gone = nil,
+				Frost = nil,
 			}
 			buildPhases(giant)
 			freeze(giant)

@@ -380,6 +380,8 @@ function ZoneService.Reset(zoneId: number)
 		folder:SetAttribute("FinaleAt", nil)
 		folder:SetAttribute("Champion", nil)
 		folder:SetAttribute("WallStood", nil)
+		folder:SetAttribute("Talk", nil)
+		folder:SetAttribute("Smashed", nil)
 		folder:SetAttribute("OtherFreeAt", nil)
 	end
 	spawnField(zoneId)

@@ -9,7 +9,9 @@
 --              thawed when it smashes the wall (BeastConfig times). The other piece can still be melted.
 --
 -- Zone folder attributes: FinaleAt (server time the finale began), Thawed.
---   Giants: Champion (the animal that came free), WallStood (there was a wall to smash), OtherFreeAt (server time the second came free).
+--   Giants: Champion (the animal that came free), WallStood (there was a wall to smash), Talk (seconds it talks to
+--           the players first, in the story: scene C4; nil without it), Smashed (in the story: it has run
+--           right through the second one, which is gone), OtherFreeAt (server time the second came free).
 -- Remotes, server -> client:
 --   SelfMelt(points, ice)  unreliable: steam where the zone melts by itself
 --   ZoneResult(zoneId, seconds, share, players)  the result card: time taken, and the player's share of the broken ice (0 to 1)
@@ -27,6 +29,7 @@ local EventService = require(script.Parent.EventService)
 local IceService = require(script.Parent.IceService)
 local InventoryService = require(script.Parent.InventoryService)
 local PetService = require(script.Parent.PetService)
+local StoryService = require(script.Parent.StoryService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneService = require(script.Parent.ZoneService)
 local EventHelpers = require(script.Parent.Events.EventHelpers)
@@ -271,6 +274,36 @@ local function meltRest(zoneId: number, field: MeltField.MeltField, state: State
 	payParty(zoneId, field, state, hp)
 end
 
+-- Until so many seconds of the animal's finale are over. In the story it talks first (attribute Talk); when nobody listens any more,
+-- because all have skipped the scene, it goes on at once.
+local function waitFor(folder: Instance, finaleAt: number, seconds: number)
+	while folder:GetAttribute("FinaleAt") == finaleAt do
+		local now = workspace:GetServerTimeNow() - finaleAt
+		local talk = folder:GetAttribute("Talk")
+		local long = if type(talk) == "number" then talk else 0
+		if long > 0 and now < BeastConfig.TalkAt + long and not StoryService.IsBusy() then
+			long = math.max(now - BeastConfig.TalkAt, 0)
+			folder:SetAttribute("Talk", long)
+		end
+		if now >= seconds + long then
+			return
+		end
+		task.wait(math.clamp(seconds + long - now, 0, 0.1))
+	end
+end
+
+-- In the story the first one runs through the second one: nothing is left of it and its ice. It pays nothing.
+local function smashOther(folder: Instance, field: MeltField.MeltField, part: number)
+	local other = BeastConfig.Beasts[part]
+	folder:SetAttribute("Smashed", true)
+	BeastBodies.Release(other)
+	local middle = (field.Low + field.High) / 2
+	field:RemoveShare(middle, (field.High - field.Low).Magnitude, function(spot: Vector3): boolean
+		return if other.Side < 0 then spot.X < BeastConfig.SplitX else spot.X > BeastConfig.SplitX
+	end)
+	ZoneService.PublishField(BeastConfig.Zone)
+end
+
 local function runFinale(zoneId: number, field: MeltField.MeltField, state: State)
 	local zone = ZoneConfig.Get(zoneId)
 	local folder = ZoneService.GetZoneFolder(zoneId)
@@ -283,6 +316,7 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	local part: number? = nil
 	local beast: BeastConfig.Beast? = nil
 	local wallStood = false
+	local told = false -- the story has its scene now: the animal talks before it goes on
 	if field.Config.SplitX then
 		local chosen = if field:GetPartMelted(1) >= field:GetPartMelted(2) then 1 else 2
 		local champion = BeastConfig.Beasts[chosen]
@@ -290,12 +324,24 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 		wallStood = IceWall.IsClosed(zoneId + 1)
 		folder:SetAttribute("Champion", champion.Name)
 		folder:SetAttribute("WallStood", wallStood)
+		local talk = StoryService.Free(champion.Name)
+		told = talk ~= nil
+		folder:SetAttribute("Talk", talk)
 		BeastBodies.Release(champion)
 	end
 	local finaleAt = workspace:GetServerTimeNow()
 	folder:SetAttribute("FinaleAt", finaleAt)
+	if told and part then
+		local other = 3 - part
+		task.delay(BeastConfig.Told.SmashAt, function()
+			if folder:GetAttribute("FinaleAt") == finaleAt then
+				smashOther(folder, field, other)
+			end
+		end)
+	end
 	if beast then
-		task.delay(BeastConfig.RestAt + BeastConfig.TurnSeconds + 5, function()
+		task.spawn(function()
+			waitFor(folder, finaleAt, BeastConfig.RestAt + BeastConfig.TurnSeconds + 5)
 			if folder:GetAttribute("FinaleAt") == finaleAt then
 				BeastBodies.Rest(beast :: BeastConfig.Beast, folder)
 			end
@@ -308,8 +354,8 @@ local function runFinale(zoneId: number, field: MeltField.MeltField, state: Stat
 	announceRemote:FireAllClients(if beast then `The {string.lower(beast.Name)} is breaking free!` else `{zone.Name} is thawing!`, 4, "Celebrate")
 
 	meltRest(zoneId, field, state, state.LastPosition or (field.Low + field.High) / 2, if beast then BeastConfig.FreeSeconds else FinaleConfig.Seconds, part)
-	if beast and wallStood then
-		task.wait(math.max(finaleAt + BeastConfig.ImpactAt - workspace:GetServerTimeNow(), 0))
+	if beast and (wallStood or told) then
+		waitFor(folder, finaleAt, BeastConfig.ImpactAt)
 	end
 	if folder:GetAttribute("FinaleAt") ~= finaleAt then
 		return -- frozen again meanwhile
@@ -359,7 +405,7 @@ end
 -- After the thaw: the second giant's ice can still be melted. At the same share it comes free too, and strolls down to the sea.
 local function freeOther(zoneId: number, field: MeltField.MeltField, state: State)
 	local folder = ZoneService.GetZoneFolder(zoneId)
-	if not folder or folder:GetAttribute("OtherFreeAt") then
+	if not folder or folder:GetAttribute("OtherFreeAt") or folder:GetAttribute("Smashed") then
 		return
 	end
 	local part = if folder:GetAttribute("Champion") == BeastConfig.Beasts[1].Name then 2 else 1
@@ -391,6 +437,9 @@ local function runZone(zoneId: number, field: MeltField.MeltField)
 			continue
 		end
 		if field:GetMelted() >= FinaleConfig.StartAt then
+			if field.Config.SplitX and StoryService.IsBusy() then
+				continue -- one scene at a time
+			end
 			runFinale(zoneId, field, state)
 			state = newState()
 			states[zoneId] = state

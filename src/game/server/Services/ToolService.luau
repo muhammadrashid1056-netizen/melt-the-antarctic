@@ -239,13 +239,16 @@ function ToolService.Reset(player: Player)
 	publish(player, data)
 end
 
--- Gives the player something they found.
-function ToolService.Grant(player: Player, toolId: string)
+-- Gives the player something they found. `hold`: it is in their hand from now on, also if they had one.
+function ToolService.Grant(player: Player, toolId: string, hold: boolean?)
 	local data = DataService.GetData(player)
-	if not data or data.Tools.Levels[toolId] then
+	if not data or (data.Tools.Levels[toolId] and not hold) then
 		return
 	end
-	data.Tools.Levels[toolId] = 1
+	data.Tools.Levels[toolId] = data.Tools.Levels[toolId] or 1
+	if hold then
+		data.Tools.Equipped = toolId
+	end
 	publish(player, data)
 	task.spawn(DataService.SaveNow, player)
 end

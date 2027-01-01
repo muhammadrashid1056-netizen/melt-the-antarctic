@@ -290,8 +290,10 @@ local function waitForGiant(folder: Instance)
 	if type(finaleAt) ~= "number" or folder:GetAttribute("WallStood") ~= true then
 		return
 	end
+	local talk = folder:GetAttribute("Talk")
+	local over = finaleAt + BeastConfig.CutsceneUntil + (if type(talk) == "number" then talk else 0)
 	local watching = CameraController.IsCutscene()
-	while folder:GetAttribute("Thawed") and workspace:GetServerTimeNow() < finaleAt + BeastConfig.CutsceneUntil do
+	while folder:GetAttribute("Thawed") and workspace:GetServerTimeNow() < over do
 		if watching and not CameraController.IsCutscene() then
 			return
 		end

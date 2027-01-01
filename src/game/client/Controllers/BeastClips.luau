@@ -52,12 +52,12 @@ local SHAKES = { 0, 0.02, 0.03, 0.05, 0.13, 0.16, 0.2 } -- radians each rolls at
 local SHAKE_SPEED = 11
 -- Upper leg, lower leg, paw, toes; and how high the middle of the paw is above its sole.
 local LEGS = {
-	{ Upper = "RigLFLeg1", Lower = "RigLFLeg2", Paw = "RigLFLegAnkle", Toes = "RigLFLegDigit11", Sole = 2.6 },
-	{ Upper = "RigRFLeg1", Lower = "RigRFLeg2", Paw = "RigRFLegAnkle", Toes = "RigRFLegDigit11", Sole = 2.6 },
-	{ Upper = "RigLBLeg1", Lower = "RigLBLeg2", Paw = "RigLBLegAnkle", Toes = "RigLBLegDigit11", Sole = 3.2 },
-	{ Upper = "RigRBLeg1", Lower = "RigRBLeg2", Paw = "RigRBLegAnkle", Toes = "RigRBLegDigit11", Sole = 3.2 },
+	{ Upper = "RigLFLeg1", Lower = "RigLFLeg2", Paw = "RigLFLegAnkle", Toes = "RigLFLegDigit11", Sole = 2.2 },
+	{ Upper = "RigRFLeg1", Lower = "RigRFLeg2", Paw = "RigRFLegAnkle", Toes = "RigRFLegDigit11", Sole = 2.2 },
+	{ Upper = "RigLBLeg1", Lower = "RigLBLeg2", Paw = "RigLBLegAnkle", Toes = "RigLBLegDigit11", Sole = 2.9 },
+	{ Upper = "RigRBLeg1", Lower = "RigRBLeg2", Paw = "RigRBLegAnkle", Toes = "RigRBLegDigit11", Sole = 2.9 },
 }
-local TOES = 0.35 -- the same for the toes
+local TOES = -0.05 -- the same for the toes
 local SETTLE = 0.035 -- seconds a bone takes to follow, twice over: so it speeds up and slows down softly
 local LATER = { RigNeck1 = 0.045, RigNeck2 = 0.055, RigHead = 0.065, RigTail1 = 0.08, RigTail2 = 0.11, RigRigLEar1 = 0.07, RigRigREar1 = 0.07 } :: { [string]: number }
 local SLIDE = 0.09 -- studs a paw is lifted for every stud a second it moves over the ground

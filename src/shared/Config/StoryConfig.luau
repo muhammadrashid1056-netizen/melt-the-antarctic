@@ -10,6 +10,7 @@
 -- other leader. <i> marks a stressed word.
 
 local BeastConfig = require(script.Parent.BeastConfig)
+local EmberConfig = require(script.Parent.EmberConfig)
 local GiantsConfig = require(script.Parent.GiantsConfig)
 local KettleConfig = require(script.Parent.KettleConfig)
 
@@ -33,7 +34,7 @@ export type Shot = {
 	Seconds: number?, -- at least this long; left out: worked out by GetTimings
 	Lines: { Line }?,
 	Screen: string?, -- text on the screen
-	Card: { Tool: string?, Title: string, Text: string }?, -- an item or name card
+	Card: { Tool: string?, Title: string, Text: string, Aside: boolean? }?, -- an item or name card; Aside: on the left, clear of your hand
 	InPerson: boolean?, -- Juno stands there, although the scene has her on the radio
 	Board: boolean?, -- the server takes the player to the Scene's Deck or Spots now
 	Loosen: number?, -- so many seconds before the end the server lets go of the player, who can't walk yet: the jolt is out of sight
@@ -47,7 +48,7 @@ export type Shot = {
 --   Join      a player who hasn't seen it is in the game      Zone      ... enters zone Zone
 --   Near      ... is within Radius of Place, or of the part Marker in Workspace.StoryMarkers
 --   Percent   zone Zone is Percent melted                     Thawed    zone Zone is finished
---   Freed     the first giant breaks free                     After     scene Scene is over
+--   Freed     the first giant breaks free (FinaleService calls StoryService.Free)                     After     scene Scene is over
 --   Manual    another service calls StoryService.Fire
 export type Trigger =
 	{ Kind: "Manual" }
@@ -235,38 +236,46 @@ StoryConfig.Scenes = {
 		},
 	},
 	C4 = {
-		Id = "C4", Title = "The Ember Axe", Ready = false, Trigger = { Kind = "Freed" }, Length = 40, Relic = "EmberAxe",
+		Id = "C4", Title = "The Ember Axe", Ready = true, Trigger = { Kind = "Freed" }, Length = 34, Relic = "EmberAxe", Stage = "Ember",
+		Spots = EmberConfig.Spots, Load = { Vector3.new(0, 20, 130) },
+		-- The finale of the giant waits while it talks: BeastConfig.TalkAt, EmberConfig. Both begin at the same moment.
 		Versions = {
 			Borrin = {
-				{ Note = "The mammoth's ice bursts in a ring of steam. He shakes off the frost and calls out; snow slides off the cliffs." },
-				{ Note = "Behind him the bear's ice clouds over until she is only a shadow." },
-				{ Note = "He lowers his great head to you.", Lines = {
-					{ Who = "Borrin", Text = "A small warm thing. You broke a thousand years of winter... with a little flame." },
-					{ Who = "Borrin", Text = "I am Borrin, Tuskwarden of Frosthold. My people are still frozen beyond that wall, in the middle of a battle with the Bearclan. They took our home." },
+				{ Id = "Free", Seconds = 3.5, Board = true, Note = "The mammoth's ice bursts, and its steam rolls over you. Out of it: he shakes off the frost and calls out." },
+				{ Id = "Other", Seconds = 4.4, Note = "You look round at the other giant: frost creeps up over it until it is white all over. Then yours runs right through it." },
+				{ Id = "Talk", Note = "It comes back in a bow, glad to walk again, shakes itself, and lowers its great head to you.", Lines = {
+					{ Who = "Borrin", Text = "A small warm thing. You broke a thousand years of winter... with a little flame.", Lasts = 4.2 },
+					{ Who = "Borrin", Text = "I am Borrin, Tuskwarden of Frosthold. My people are still frozen beyond that wall, in the middle of a battle with the Bearclan. They took our home.", Lasts = 3.3 },
 				} },
-				{ Note = "He kneels. In the ice where he stood: an axe of worn steel, its amber gem glowing.", Card = { Tool = "EmberAxe", Title = "EMBER AXE", Text = "relic of the Tuskwarden" }, Lines = {
-					{ Who = "Borrin", Text = "The first Tuskwarden carried this. Take it. Where we're going, the ice will not ask nicely." },
+				{ Id = "Axe", Seconds = 4.8, Note = "It stamps its foot: the ice between the two places falls off the axe. You walk up to it, and your hand goes out.", Lines = {
+					{ Who = "Borrin", Text = "The first Tuskwarden carried this. Take it.", Lasts = 3.4 },
 				} },
-				{ Note = "As he turns away his eye flashes pale blue for three frames. Pip steps back behind your legs." },
-				{ Note = "He drives his tusks into the cliff. It shatters: forest, village, castle, the bridge pointing at you.", Lines = {
-					{ Who = "Borrin", Text = "Frosthold. Help me take it back." },
+				{ Id = "Take", Seconds = 3.4, Note = "You take it, lift it up before you and turn it in the light.", Card = { Tool = "EmberAxe", Title = "EMBER AXE", Text = "relic of the Tuskwarden", Aside = true }, Lines = {
+					{ Who = "Borrin", Text = "Where we're going, the ice will not ask nicely.", At = 0.2, Lasts = 3.1 },
 				} },
+				{ Id = "Charge", Seconds = 6.4, Note = "It runs round right past you and through the wall. Behind it: the forest.", Lines = {
+					{ Who = "Borrin", Text = "Frosthold. Help me take it back.", At = 3.2, Lasts = 2.9 },
+				} },
+				{ Id = "Go", Seconds = 0.5, Free = true, Note = "The camera is yours, without a cut." },
 			},
 			Ysolde = {
-				{ Note = "The bear's ice bursts in a ring of steam. She lands on all fours, rises and roars." },
-				{ Note = "Behind her the mammoth's ice clouds over until he is only a shadow." },
-				{ Note = "She looks down at you, then grins.", Lines = {
-					{ Who = "Ysolde", Text = "You're small. You're warm. And your timing is terrible.", Beat = true },
-					{ Who = "Ysolde", Text = "Good. I like terrible timing." },
-					{ Who = "Ysolde", Text = "I'm Ysolde of the White Pelt, captain of the Bearclan. The Tuskfolk have been marching on Frosthold for a thousand years. They're still marching. They're just frozen." },
+				{ Id = "Free", Seconds = 3.5, Board = true, Note = "The bear's ice bursts, and its steam rolls over you. Out of it: she lands on all fours and roars." },
+				{ Id = "Other", Seconds = 4.4, Note = "You look round at the other giant: frost creeps up over it until it is white all over. Then yours runs right through it." },
+				{ Id = "Talk", Note = "It comes back in a bow, glad to walk again, shakes itself, and lowers its great head to you.", Lines = {
+					{ Who = "Ysolde", Text = "You're small. You're warm. And your timing is terrible.", Beat = true, Lasts = 3.2 },
+					{ Who = "Ysolde", Text = "Good. I like terrible timing.", Lasts = 2.2 },
+					{ Who = "Ysolde", Text = "I'm Ysolde of the White Pelt, captain of the Bearclan. The Tuskfolk have been marching on Frosthold for a thousand years. They're still marching. They're just frozen.", Lasts = 3.6 },
 				} },
-				{ Note = "She pulls an axe from the ice and holds it out handle first.", Card = { Tool = "EmberAxe", Title = "EMBER AXE", Text = "relic of the Bearclan" }, Lines = {
-					{ Who = "Ysolde", Text = "This axe has guarded Frosthold since before my grandmother's grandmother. It's warm. It always was. It wants a warm hand." },
+				{ Id = "Axe", Seconds = 4.8, Note = "It stamps its foot: the ice between the two places falls off the axe. You walk up to it, and your hand goes out.", Lines = {
+					{ Who = "Ysolde", Text = "This axe has guarded Frosthold since before my grandmother's grandmother. It's warm. It always was.", Lasts = 4.3 },
 				} },
-				{ Note = "As she turns away her eye flashes pale blue for three frames. Pip steps back behind your legs." },
-				{ Note = "She shoulders through the cliff: forest, village, castle, the bridge pointing at you.", Lines = {
-					{ Who = "Ysolde", Text = "Frosthold. Help me hold it." },
+				{ Id = "Take", Seconds = 3.4, Note = "You take it, lift it up before you and turn it in the light.", Card = { Tool = "EmberAxe", Title = "EMBER AXE", Text = "relic of the Bearclan", Aside = true }, Lines = {
+					{ Who = "Ysolde", Text = "It wants a warm hand.", At = 0.2, Lasts = 3.1 },
 				} },
+				{ Id = "Charge", Seconds = 6.4, Note = "It runs round right past you and through the wall. Behind it: the forest.", Lines = {
+					{ Who = "Ysolde", Text = "Frosthold. Help me hold it.", At = 3.2, Lasts = 2.9 },
+				} },
+				{ Id = "Go", Seconds = 0.5, Free = true, Note = "The camera is yours, without a cut." },
 			},
 		},
 	},
@@ -713,6 +722,19 @@ function StoryConfig.GetTimings(sceneId: string, giant: Giant): ({ number }, num
 		total += share
 	end
 	return timings, total
+end
+
+-- Seconds into the scene at which the shot with this Id begins.
+function StoryConfig.GetStart(sceneId: string, giant: Giant, shotId: string): number
+	local timings = StoryConfig.GetTimings(sceneId, giant)
+	local total = 0
+	for index, shot in StoryConfig.GetShots(sceneId, giant) do
+		if shot.Id == shotId then
+			return total
+		end
+		total += timings[index]
+	end
+	error(`StoryConfig: {sceneId} has no shot {shotId}`)
 end
 
 return StoryConfig

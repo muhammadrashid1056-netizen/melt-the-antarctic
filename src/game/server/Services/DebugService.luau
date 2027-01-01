@@ -28,6 +28,8 @@ local ZoneEventService = require(script.Parent.ZoneEventService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
+local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
+local EmberConfig = require(ReplicatedStorage.Shared.Config.EmberConfig)
 local FinaleConfig = require(ReplicatedStorage.Shared.Config.FinaleConfig)
 local MeltConfig = require(ReplicatedStorage.Shared.Config.MeltConfig)
 local GrenadeConfig = require(ReplicatedStorage.Shared.Config.GrenadeConfig)
@@ -351,13 +353,42 @@ end
 
 -- The story: "Info", "Skip", "Next" (each press the next scene) or a scene id. A scene played here changes no save.
 local nextScene = 1
+-- C4 begins with the giant's own finale: the shore freezes again, and this giant comes free in the next moment.
+local function watchFreed(player: Player, giant: StoryConfig.Giant): string
+	local field = ZoneService.GetField(BeastConfig.Zone)
+	if not field then
+		return "No ice here"
+	elseif StoryService.IsBusy() then
+		return "Another scene is playing"
+	end
+	ZoneEventService.Refreeze(BeastConfig.Zone)
+	ZoneAccessService.Reset(player)
+	teleportTo(player, Vector3.new(0, 6, 92))
+	StoryService.DebugArm()
+	local part = if giant == "Borrin" then 1 else 2
+	local middle = (field.Low + field.High) / 2
+	local z = field.Low.Z
+	while z < field.High.Z and field:GetPartMelted(part) < FinaleConfig.StartAt + 0.02 do
+		field:RemoveShare(Vector3.new(middle.X, field.Low.Y, z), 460, function(spot: Vector3): boolean
+			return spot.Z < z and (if part == 1 then spot.X < BeastConfig.SplitX else spot.X > BeastConfig.SplitX)
+		end)
+		z += 4
+	end
+	ZoneService.PublishField(BeastConfig.Zone)
+	return `The shore froze again, {giant} breaks free now (forest locked)`
+end
+
 handlers.Story = function(player, arg)
+	local id, giant = string.match(if type(arg) == "string" then arg else "", "^(%w+):(%w+)$")
+	if id == EmberConfig.Id and giant then
+		return watchFreed(player, giant :: StoryConfig.Giant)
+	end
 	if arg == "Skip" then
 		return StoryService.DebugSkip(player)
 	elseif arg == "Next" then
 		local sceneId = StoryConfig.Order[nextScene]
 		nextScene = nextScene % #StoryConfig.Order + 1
-		return StoryService.DebugPlay(sceneId)
+		return if sceneId == EmberConfig.Id then watchFreed(player, StoryService.GetGiant()) else StoryService.DebugPlay(sceneId)
 	elseif type(arg) == "string" and arg ~= "Info" then
 		return StoryService.DebugPlay(arg)
 	end

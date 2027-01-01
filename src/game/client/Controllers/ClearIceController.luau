@@ -24,6 +24,7 @@ local SLICE, SLICE_LOW = 0.004, 0.002 -- seconds a frame
 type Ice = { Part: Instance, Set: (Ice, x: number, y: number, z: number, look: number) -> (), Update: (Ice, seconds: number) -> boolean }
 
 local player = Players.LocalPlayer
+local drawn: Instance? = nil -- the ice of the giants
 
 local function watch(zoneFolder: Instance, config: MeltConfig.Field)
 	local model = zoneFolder:WaitForChild("ClearIce")
@@ -41,6 +42,7 @@ local function watch(zoneFolder: Instance, config: MeltConfig.Field)
 	end
 	local ice: Ice = (smooth or ClearIceRocks.new(cells, isHidden)) :: any
 	ice.Part.Parent = workspace
+	drawn = ice.Part
 
 	-- A cold light in the heart of each piece, as strong as there is ice left around it.
 	local lights: { PointLight } = {}
@@ -137,6 +139,14 @@ local function watch(zoneFolder: Instance, config: MeltConfig.Field)
 	RunService.PreRender:Connect(function()
 		ice:Update(if player:GetAttribute("LowPerformance") == true then SLICE_LOW else SLICE)
 	end)
+end
+
+-- All of it has just burst: gone at once, and not only when its shape is worked out again.
+function ClearIceController.SetHidden(on: boolean)
+	local ice = drawn
+	if ice and ice:IsA("BasePart") then
+		ice.Transparency = if on then 1 else MeltConfig.ClearIce.Transparency
+	end
 end
 
 function ClearIceController.Start()

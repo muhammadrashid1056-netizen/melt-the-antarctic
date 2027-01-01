@@ -27,6 +27,7 @@ local CameraController = require(script.Parent.CameraController)
 local SoundController = require(script.Parent.SoundController)
 local ToolPicture = require(script.Parent.ToolPicture)
 local AshoreStage = require(script.Parent.AshoreStage)
+local EmberStage = require(script.Parent.EmberStage)
 local GiantsStage = require(script.Parent.GiantsStage)
 local HeadMotion = require(script.Parent.HeadMotion)
 local KettleStage = require(script.Parent.KettleStage)
@@ -41,9 +42,10 @@ export type Stage = {
 	Close: () -> (),
 	Warm: (() -> ({ Instance }, { CFrame }))?, -- what to load, and the views to look at behind the black; after Open
 	IsReady: ((what: string) -> boolean)?, -- for Shot.Wait
+	Since: (() -> number?)?, -- seconds the scene is on already: it goes along with something of the game
 	IsSoft: (() -> boolean)?, -- after Open: it goes on from what the player sees, so there is no black before it
 }
-local Stages: { [string]: Stage } = { Kettle = KettleStage, Ashore = AshoreStage, Giants = GiantsStage }
+local Stages: { [string]: Stage } = { Kettle = KettleStage, Ashore = AshoreStage, Giants = GiantsStage, Ember = EmberStage }
 
 local BIND = "StoryCutscene"
 local WHITE = Color3.new(1, 1, 1)
@@ -461,6 +463,8 @@ local function showTake(now: Playing, index: number)
 		if item.Tool then
 			ToolPicture.Draw(cardPicture, item.Tool, 1)
 		end
+		local size = barScreen.AbsoluteSize
+		card.Position = UDim2.fromScale(if item.Aside and size.X > size.Y then 0.25 else 0.5, 0.4)
 		cardScale.Scale = 0.7
 		TweenService:Create(cardScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
@@ -672,6 +676,10 @@ local function stepLoading(now: Playing): boolean
 	return past >= StoryConfig.LoadMost or (seen and loading.Left == 0 and here == now.Token and past >= StoryConfig.LoadLeast)
 end
 
+local function sinceOf(stage: Stage?): number
+	return if stage and stage.Since then stage.Since() or 0 else 0
+end
+
 local function step(dt: number)
 	local now = playing
 	if not now then
@@ -685,12 +693,12 @@ local function step(dt: number)
 			return
 		end
 		now.Ready = stepLoading(now)
-		now.Began = os.clock() - fade -- the scene's clock starts when it is loaded
+		now.Began = os.clock() - fade - sinceOf(now.Stage) -- the scene's clock starts when it is loaded
 		if not now.Ready then
 			return
 		end
 		loads.Visible = false
-		t = 0
+		t = sinceOf(now.Stage)
 	end
 	local frozen = if RunService:IsStudio() then workspace:GetAttribute("StoryTime") else nil
 	if type(frozen) == "number" then
@@ -828,7 +836,7 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 		Takes = takes,
 		Words = words,
 		Length = length,
-		Began = os.clock() - (if black or soft then StoryConfig.FadeSeconds else 0),
+		Began = os.clock() - (if black or soft then StoryConfig.FadeSeconds else 0) - (if soft then sinceOf(stage) else 0),
 		SkipFrom = if first then scene.SkipAfter or 0 else 0,
 		Before = own.CFrame,
 		Lens = own.Lens,

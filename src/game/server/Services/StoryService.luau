@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BeastConfig = require(ReplicatedStorage.Shared.Config.BeastConfig)
+local EmberConfig = require(ReplicatedStorage.Shared.Config.EmberConfig)
 local KettleConfig = require(ReplicatedStorage.Shared.Config.KettleConfig)
 local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
 local ZoneConfig = require(ReplicatedStorage.Shared.Config.ZoneConfig)
@@ -50,6 +51,7 @@ local running: Running? = nil
 local partyGiant: Giant? = nil
 local expedition = 0 -- counts up, so a scene that began before a Refreeze doesn't count for the new one
 local lastToken = 0
+local armed = false -- Studio: the next giant that comes free plays its scene as a test
 local endedAt = -math.huge -- os.clock() when the last scene was over
 local endedCallbacks: { (string) -> () } = {}
 local seenCallbacks: { (Player, string) -> () } = {}
@@ -371,7 +373,7 @@ local function isMet(sceneId: string, trigger: StoryConfig.Trigger): boolean
 	if trigger.Kind == "Join" then
 		return true
 	elseif trigger.Kind == "Freed" then
-		return champion() ~= nil
+		return false -- Free: it begins together with the giant's finale
 	elseif trigger.Kind == "After" then
 		return done[trigger.Scene] == true
 	elseif trigger.Kind == "Thawed" then
@@ -411,8 +413,7 @@ local function checkTriggers()
 	for _, sceneId in StoryConfig.Order do
 		local scene = StoryConfig.Scenes[sceneId]
 		if scene.Ready and scene.Place == nil and not done[sceneId] and not isPending(sceneId) and isMet(sceneId, scene.Trigger) then
-			-- What just happened on the shore counts, whatever an older save says.
-			request(sceneId, if scene.Trigger.Kind == "Freed" then champion() else nil)
+			request(sceneId)
 		end
 	end
 end
@@ -421,6 +422,28 @@ end
 
 function StoryService.IsPlaying(): boolean
 	return running ~= nil
+end
+
+-- True while a scene plays or is about to.
+function StoryService.IsBusy(): boolean
+	return running ~= nil or #queue > 0
+end
+
+-- This animal breaks free now (FinaleService): its scene begins at this moment. Returns the seconds it talks to the players before it
+-- goes on to the wall, or nil if nobody here needs the scene. What just happened counts, whatever an older save says.
+function StoryService.Free(beast: string): number?
+	local sceneId = EmberConfig.Id
+	local giant = StoryConfig.GiantOf(beast)
+	local test = armed
+	armed = false
+	if not giant or not StoryConfig.Scenes[sceneId].Ready or #readyPlayers() == 0 then
+		return nil
+	elseif test then
+		table.insert(queue, { Id = sceneId, Giant = giant, Test = true })
+	elseif done[sceneId] or isPending(sceneId) or not request(sceneId, giant) then
+		return nil
+	end
+	return StoryConfig.GetStart(sceneId, giant, "Charge") - EmberConfig.Leaves - BeastConfig.TalkAt
 end
 
 -- The giant of this party's story.
@@ -464,7 +487,7 @@ function StoryService.GiveRelic(player: Player, toolId: string)
 	local story = getStory(player)
 	if story then
 		story.Relics[toolId] = true
-		ToolService.Grant(player, toolId)
+		ToolService.Grant(player, toolId, true)
 	end
 end
 
@@ -496,6 +519,11 @@ function StoryService.DebugPlay(sceneId: string): string
 	table.insert(queue, { Id = sceneId, Test = true })
 	local _, seconds = StoryConfig.GetTimings(sceneId, StoryService.GetGiant())
 	return `{sceneId} "{scene.Title}" for {StoryService.GetGiant()}, {math.floor(seconds)} s`
+end
+
+-- Studio only: the scene of the next giant that comes free is a test (nothing saved), also if everyone knows it.
+function StoryService.DebugArm()
+	armed = true
 end
 
 -- Studio only: ends the scene for this player, as a skip does.

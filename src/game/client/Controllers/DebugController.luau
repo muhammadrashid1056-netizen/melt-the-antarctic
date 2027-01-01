@@ -71,6 +71,13 @@ local function listScenes(): { { any } }
 	for _, id in StoryConfig.Order do
 		local scene = StoryConfig.Scenes[id]
 		if scene and scene.Ready and scene.Place == nil then
+			if scene.Trigger.Kind == "Freed" then
+				-- It needs the giant to break free: one for each (this freezes the shore again).
+				for giant in StoryConfig.Giants do
+					table.insert(entries, { `Watch {id}: {scene.Title} ({giant})`, "Story", `{id}:{giant}` })
+				end
+				continue
+			end
 			table.insert(entries, { `Watch {id}: {scene.Title}`, "Story", id })
 		end
 	end

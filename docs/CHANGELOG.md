@@ -6,6 +6,18 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.143 · 2027-01-01 · Milestone 8c: C4, second version
+- **Added:** the Ember Axe stands frozen in a crystal between the two giants from the start: what they froze fighting over. In C4 the giant stamps its foot, the ice falls off, and you walk up and take it.
+- **Changed:** in C4 you look over at the other giant as frost and crystals creep up it; about two seconds later yours runs right through it and it bursts into ice. Its ice is gone then and pays nothing.
+- **Changed:** the giant you freed walks back in a bow, shakes off the frost, tries its legs and strolls nearer while it talks. Then it runs round past you and straight through the wall.
+- **Changed:** the side cliffs of Zone 1 are back to broad snow, grey-blue rock and a few whole frozen falls; the gate wall is paler. Same shapes as before.
+- **Fixed:** the bear's paws hovered above the snow.
+
+## 0.8.142 · 2027-01-01 · Milestone 8c: C4, "The Ember Axe"
+- **Added:** scene C4 for both giants. The one you free bursts out of its ice, talks to you, and you take the Ember Axe out of a lump of its ice; then it breaks the wall, and you play on with the axe in your hand. 34 s with Borrin, 38 s with Ysolde, all through your own eyes.
+- **Changed:** the giant's finale waits while it talks, and goes on at once when everyone has skipped. Its old camera flight only plays when nobody needs the scene.
+- **Design:** the pale-blue flash in the giant's eye, and Pip stepping back at it, are cut from C4 by the owner.
+
 ## 0.8.141 · 2027-01-01 · Milestone 8c: a short C3, no frozen penguins
 - **Changed:** C3 "Two Giants" takes 11 seconds: you walk in between the giants, Juno hears their hearts, and the choice is yours. The giants no longer speak and their ice no longer cracks in it.
 - **Added:** half way to Zone 1's checkpoint (45%) something pale drifts once through the ice you look at while you melt; Pip honks quietly and looks there.

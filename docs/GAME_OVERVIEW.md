@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2027-01-01**, version **0.8.141**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2027-01-01**, version **0.8.143**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -82,6 +82,8 @@ There are also **Thermite grenades** (key G).
 | 0.8.139 | The cutscene camera moves like a person's head |
 | 0.8.140 | Story scene C3: between the two giants, and the choice |
 | 0.8.141 | C3 in 11 seconds; the pale shape shows while you melt; no frozen penguins in Zone 1 |
+| 0.8.143 | C4, second version: the axe frozen between the giants, the other giant freezes over and is shattered, natural walking; Zone 1's cliffs as before |
+| 0.8.142 | C4: the giant you free talks to you, gives you the Ember Axe and breaks the wall |
 | 0.8.138 | The next zone loads while you watch a scene, join or see a finale; the wreck lies far out; Pip's mouth is solid |
 | 0.8.137 | The Kettle lies broken in two and smoking off the shore; every cutscene loads behind black first; you move Pip off in one sweep |
 | 0.8.136 | C2: the raised hand sinks sooner, a quicker turn to the radio; "Pick up" hangs over Pip |

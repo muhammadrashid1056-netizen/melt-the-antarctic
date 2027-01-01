@@ -116,6 +116,29 @@ BeastConfig.TrunkCurl = 0.55 -- ... and its tip curls in and out
 BeastConfig.Shift = 0.9 -- studs the bear leans from one side to the other while it stands
 BeastConfig.OtherAt = 3.5 -- it looks at the other one
 BeastConfig.YouAt = 6.1 -- it looks at you
+BeastConfig.TalkAt = 8 -- in the story it stays so, looking at you, for as many seconds as the zone's attribute Talk says; all times after this come that much later
+BeastConfig.TalkTo = Vector3.new(0, 5, 114) -- where it looks then, instead of You
+-- What it does in the story (scene C4), in seconds after FinaleAt: it runs right through the other one, which has just frozen over,
+-- comes back in a bow, glad to walk again, and stops before you. Then it strolls a little nearer, and when its talk is over
+-- it runs round past you and through the wall.
+BeastConfig.Told = {
+	RunAt = 3.5,
+	SmashAt = 5.9, -- the other one bursts (also on the server: its ice is gone from then on)
+	HitAfter = 64, -- studs it has run by then
+	Frost = { From = 3.9, To = 5.5, Crystals = 42, CrystalsLow = 14, Height = NumberRange.new(3.5, 8.5), Color = Color3.fromRGB(206, 231, 246) },
+	-- The way of the one from the west; the other's is the mirror image. The last spot is where it talks to you.
+	Way = { Vector3.new(-22, 0, 159), Vector3.new(8, 0, 163), Vector3.new(50, 0, 158), Vector3.new(76, 0, 166), Vector3.new(76, 0, 186), Vector3.new(56, 0, 196), Vector3.new(37, 0, 187), Vector3.new(27, 0, 172) },
+	Strolls = 15, -- studs before the end it stops first ...
+	StrollAt = 0.45, -- ... and goes on at this share of its talk
+	Leave = { Vector3.new(11, 0, 153), Vector3.new(-10, 0, 154), Vector3.new(-20, 0, 169), Vector3.new(-10, 0, 186) }, -- round past you, to the wall
+	Walk = 19, Stroll = 11, -- studs a second
+	Calms = 0.75, -- seconds: how soon it gets from a run to a walk
+	Brakes = 13, -- studs/s2
+	Bends = 0.8, -- how much its back and neck follow a bow
+	Shakes = 1.7, -- seconds it shakes the frost off, once it is back
+	Stamps = { After = 2.3, Long = 2.4, High = 6 }, -- then it tries its legs: seconds, studs
+}
+BeastConfig.Bows = 0.3 -- radians it lowers its head to you then
 BeastConfig.CrouchSeconds = 0.9 -- the bear gathers itself
 BeastConfig.ChargeAt = 10 -- off to the wall
 BeastConfig.ImpactAt = 11.6 -- the wall breaks
@@ -158,7 +181,7 @@ BeastConfig.Shore = Vector3.new(2, 0, 40) -- its front feet are in the water her
 BeastConfig.OutToSea = Vector3.new(-60, 0, -456)
 BeastConfig.SwimSpeed = 16 -- studs per second
 BeastConfig.WaterLevel = -4
-BeastConfig.Lump = Vector3.new(0, 0, 136) -- a low lump of ice between the two (IceShapes)
+BeastConfig.Lump = Vector3.new(0, 0, 136) -- the ice between the two with the Ember Axe in it (AxeIceController)
 BeastConfig.SeaBed = -36 -- in the channel they swim out through (made in the place)
 BeastConfig.SwimDepth = 0.6 -- share of Tall under water when it swims
 
