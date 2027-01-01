@@ -91,6 +91,9 @@ CreditsConfig.Credits = {
 	{ Asset = "Oversized Orange Turtleneck Sweater", Creator = "Eternos Digital", AssetId = 16357316541 },
 	{ Asset = "Military Cargo Pants Navy Black Boots", Creator = "ChromicViper Industry", AssetId = 78403248096721 },
 	{ Asset = "All other sounds (ids in SoundConfig)", Creator = "Pro Sound Effects", AssetId = 9114858583 },
+	{ Asset = "Cute Pinguin (sketchfab.com/3d-models/d5057a837d1648eb99df2d7c2e7e03b8)", Creator = "rizalale777", Note = "CC BY 4.0 (creativecommons.org/licenses/by/4.0), changed: smaller, a red scarf and a skeleton added, his eyes and brows replaced by drawn ones, converted" },
+	{ Asset = "Red ROBLOX Scarf", Creator = "Fooglesed, mesh by Roblox", AssetId = 144725403 },
+	{ Asset = "Field radio (AN PRC 152)", Creator = "APETTR2", AssetId = 12199918721 },
 	{ Asset = "Low Rumble Hit (sound)", Creator = "APMOfficial", AssetId = 1845133529 },
 	{ Asset = "Blizzard (sound)", Creator = "Nate_BlazerX", AssetId = 4175285709 },
 } :: { Credit }

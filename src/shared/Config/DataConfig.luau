@@ -29,7 +29,7 @@ export type PlayerData = {
 	Daily: { LastClaimDay: number, Streak: number }, -- UTC day number of the last daily gift claim, and the streak it reached
 	Settings: { Music: number, Sfx: number, Performance: string, Camera: string, Vibration: string }, -- see SettingsConfig
 	Tutorial: { EggGiven: boolean, Skipped: boolean, PenguinFound: boolean, ShipDown: boolean }, -- the guaranteed first egg was given; the player skipped the tutorial; the shore's lone penguin was freed; ShipDown: picked a giant (it was a ship once)
-	Story: { FreedGiant: string, Seen: { [string]: boolean }, EverSeen: { [string]: boolean }, Relics: { [string]: boolean } }, -- see StoryService; EverSeen outlives a Refreeze
+	Story: { FreedGiant: string, Seen: { [string]: boolean }, EverSeen: { [string]: boolean }, Relics: { [string]: boolean }, PipRides: boolean }, -- see StoryService; EverSeen outlives a Refreeze; PipRides: on your shoulder (PipService)
 	Codes: { [string]: boolean }, -- redeem codes this player has used (upper case)
 	PaidBoosts: { [string]: number }, -- bought boost kind -> os.time() when it ends (counts while offline)
 	TamedCreatures: { [string]: boolean }, -- pet species id -> already tamed from a creature thaw (once per save)
@@ -98,7 +98,7 @@ DataConfig.Template = {
 	PaidBoosts = {},
 	Codes = {},
 	Tutorial = { EggGiven = false, Skipped = false, PenguinFound = false, ShipDown = false },
-	Story = { FreedGiant = "", Seen = {}, EverSeen = {}, Relics = {} },
+	Story = { FreedGiant = "", Seen = {}, EverSeen = {}, Relics = {}, PipRides = false },
 	Settings = { Music = 0.7, Sfx = 1, Performance = "Auto", Camera = "First", Vibration = "On" },
 	Daily = { LastClaimDay = 0, Streak = 0 },
 	Receipts = {},

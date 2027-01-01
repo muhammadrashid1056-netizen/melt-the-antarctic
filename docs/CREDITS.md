@@ -10,7 +10,7 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Tree Dead Snow Winter | blutzer | 12796081586 |
 | igloo | ayziloz | 5529124801 |
 | Walk-in Dome Tent - Free Sample | ntbkt6 | 112963285613936 |
-| ship (frozen in, Zone 1) | d5dtdyfi | 13021161207 |
+| ship (was frozen in, Zone 1; now only kept in ServerStorage) | d5dtdyfi | 13021161207 |
 | snow rock | sylviaaaloves | 110712464641099 |
 | iceberg platform (ice floes) | Kerubalt | 5543530568 |
 | Yughues Rock Pack (ice around the giants) | Alsara2k | 3359141004 |
@@ -74,7 +74,7 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | wand (the Sunfall Staff) | xherox20 | 18166773887 |
 | The Great Stellated Dodecahedron, The Small Stellated Dodecahedron (the falling star of the Sunfall Staff) | snow87534 | 6919226083, 6919212247 |
 | Wolf model (the Dire Wolf Pup and, reshaped, the Arctic Fox; ice crystals added) | iiWxlfieCxteii | 9348718273 |
-| Tugboat (the Kettle; new materials and colours) | huichaga | 9898133582 |
+| Tugboat (the Kettle and her wreck; new materials and colours, cut in two) | huichaga | 9898133582 |
 | Lantern (lanterns on the Kettle) | KazukoTamson | 16814194034 |
 | Industrial_Light_Wall (the lamp on her cabin) | watamelnKalashnikov | 8217816335 |
 | PBR texture packs (materials `ShipPaint`, `ShipWhite`, `ShipSteel`, `ShipDeck`, `ShipTrim`) | MaliqMLQ, glorykid_v2 | 9795485463, 17356523139 |
@@ -88,6 +88,9 @@ Third-party models used in the map. All are free Creator Store assets, inserted 
 | Military Cargo Pants Navy Black Boots (Captain Juno) | ChromicViper Industry | 78403248096721 |
 | Woman body and dynamic head (Captain Juno) | Roblox | bundle 239, 10725626210 |
 | Our own pictures: the dusk sky of Zone 2, the violet flame, the lightning glow, the ice of the castle and the village | us | 98469034204154 and others, in `ZoneLookConfig`, `EffectsConfig` and the materials `PalaceIce`, `PalaceCore`, `CrackedIce` |
+| "Cute Pinguin" (https://sketchfab.com/3d-models/cute-pinguin-d5057a837d1648eb99df2d7c2e7e03b8): Pip. Licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/). Changed: smaller, a red scarf and a skeleton added, his eyes and brows replaced by drawn ones, converted | rizalale777 | `ReplicatedStorage.KettleStage.Pip` |
+| Red ROBLOX Scarf (Pip; only the shape, in our own red) | Fooglesed, mesh by Roblox | 144725403 |
+| Field radio (AN PRC 152) | APETTR2 | 12199918721 |
 | Low Rumble Hit (sound, the tsunami's blow) | APMOfficial | 1845133529 |
 | All other sounds (every id is in `SoundConfig`) | Pro Sound Effects | 9114858583 and others |
 | Blizzard: the wind at sea in the opening | Nate_BlazerX | 4175285709 |

@@ -1,6 +1,6 @@
 # Melt The Antarctic: overview
 
-State of **2027-01-01**, version **0.8.131**. New here? Read [START_HERE.md](../START_HERE.md) first.
+State of **2027-01-01**, version **0.8.139**. New here? Read [START_HERE.md](../START_HERE.md) first.
 
 ## The game in short
 A progression simulator for 1 to 8 players, mobile first, suitable for all ages. You melt a frozen continent zone by zone, collect the shards that fall out, sell them for **Meltwater**, and buy better weapons, upgrades and vehicles. Along the way you find frozen eggs that hatch into pets, and things frozen in the ice.
@@ -79,6 +79,14 @@ There are also **Thermite grenades** (key G).
 | 0.8.126 | The opening: no jerk after waking, a faster wave without ice, a better looking ship, cutscenes in the debug menu |
 | 0.8.127 | The opening: shorter before the wave, new sea, wind and wave sounds, shaking in the fog, a new last shot |
 | 0.8.128 | The opening: real rumble and tsunami sounds, no song, a smooth wave, your hand held up against it |
+| 0.8.139 | The cutscene camera moves like a person's head |
+| 0.8.138 | The next zone loads while you watch a scene, join or see a finale; the wreck lies far out; Pip's mouth is solid |
+| 0.8.137 | The Kettle lies broken in two and smoking off the shore; every cutscene loads behind black first; you move Pip off in one sweep |
+| 0.8.136 | C2: the raised hand sinks sooner, a quicker turn to the radio; "Pick up" hangs over Pip |
+| 0.8.135 | Pip on your shoulder: pick him up after C2, a button puts him down; a slower radio part; he is matte |
+| 0.8.134 | Pip alive: a skeleton, drawn cartoon eyes with 15 expressions; he runs for the radio while you reach; the title goes over into the game without a fade |
+| 0.8.133 | Washed Ashore in the owner's order, with Pip: he pecks you awake and pushes you the radio; the light of Zone 1, no violet flicker |
+| 0.8.132 | Washed Ashore: waking on the beach, the radio, the two giants, the violet flicker and the title |
 | 0.8.131 | The opening: no grey fade, a longer black before three glimpses under water, Juno's warning just before the blow |
 | 0.8.130 | The opening: a tsunami that only gets faster, a massive thud on the cut, wilder glimpses under water |
 | 0.8.129 | The opening: a rumble small speakers can play, a thick breaking crest that lands on you, glimpses under water |

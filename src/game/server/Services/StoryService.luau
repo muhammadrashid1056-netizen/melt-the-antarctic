@@ -30,6 +30,7 @@ local BoostService = require(script.Parent.BoostService)
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
 local HazardService = require(script.Parent.HazardService)
+local LoadAheadService = require(script.Parent.LoadAheadService)
 local MovementService = require(script.Parent.MovementService)
 local ToolService = require(script.Parent.ToolService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -49,6 +50,7 @@ local partyGiant: Giant? = nil
 local expedition = 0 -- counts up, so a scene that began before a Refreeze doesn't count for the new one
 local lastToken = 0
 local endedCallbacks: { (string) -> () } = {}
+local seenCallbacks: { (Player, string) -> () } = {}
 
 local stateFolder: Folder
 local playRemote: RemoteEvent
@@ -153,6 +155,9 @@ local function finishFor(player: Player, scene: Running)
 	letGo(player, scene)
 	BoostService.Extend(player, os.clock() - scene.Began)
 	scene.Watched = true
+	for _, callback in seenCallbacks do
+		task.spawn(callback, player, scene.Id)
+	end
 	local story = getStory(player)
 	if not story or scene.Test then
 		return
@@ -179,7 +184,16 @@ local function stepDeck(player: Player, scene: Running, step: unknown)
 	local deck = StoryConfig.Scenes[scene.Id].Deck
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not deck or not scene.Waiting[player] or not character or not root or not root:IsA("BasePart") then
+	if not scene.Waiting[player] or not character or not root or not root:IsA("BasePart") then
+		return
+	end
+	if not deck then
+		-- A scene where they stand: it gives them back before it is over (a Free shot).
+		if step == "Walk" and scene.Still[player] then
+			scene.Still[player] = nil
+			root.Anchored = false
+			easeIn(player)
+		end
 		return
 	end
 	if step == "Loosen" then
@@ -204,26 +218,33 @@ local function stepDeck(player: Player, scene: Running, step: unknown)
 	end
 end
 
--- The camera goes where the player isn't: loads what is there in time.
-local function loadPlaces(player: Player, sceneId: string)
-	for _, place in StoryConfig.Scenes[sceneId].Load or {} do
-		task.spawn(function()
-			pcall(player.RequestStreamAroundAsync, player, place, StoryConfig.Grace)
-		end)
-	end
+-- The camera goes where the player isn't: loads what is there in time. Player attribute StoryLoaded: the scene's token once it is there
+-- (CutscenePlayer stays black until then).
+local function loadPlaces(player: Player, sceneId: string, token: number)
+	local places = table.clone(StoryConfig.Scenes[sceneId].Load or {})
 	local from = positionOf(player)
 	local markers = workspace:FindFirstChild(StoryConfig.MarkerFolder)
-	if not from or not markers then
-		return
-	end
-	local last = from
-	for _, marker in markers:GetChildren() do
-		if marker:IsA("BasePart") and marker.Name:find(`^{sceneId}_`) and (marker.Position - from).Magnitude > StoryConfig.StreamBeyond and (marker.Position - last).Magnitude > 100 then
-			last = marker.Position
-			task.spawn(function()
-				pcall(player.RequestStreamAroundAsync, player, marker.Position, StoryConfig.Grace)
-			end)
+	if from and markers then
+		local last = from
+		for _, marker in markers:GetChildren() do
+			if marker:IsA("BasePart") and marker.Name:find(`^{sceneId}_`) and (marker.Position - from).Magnitude > StoryConfig.StreamBeyond and (marker.Position - last).Magnitude > 100 then
+				last = marker.Position
+				table.insert(places, marker.Position)
+			end
 		end
+	end
+	local left = #places
+	if left == 0 then
+		player:SetAttribute("StoryLoaded", token)
+	end
+	for _, place in places do
+		task.spawn(function()
+			pcall(player.RequestStreamAroundAsync, player, place, StoryConfig.LoadMost)
+			left -= 1
+			if left == 0 then
+				player:SetAttribute("StoryLoaded", token)
+			end
+		end)
 	end
 end
 
@@ -250,6 +271,7 @@ local function play(request: Request)
 	hold(true)
 	stateFolder:SetAttribute("Scene", request.Id)
 	for _, player in audience do
+		LoadAheadService.Next(player) -- what comes after the scene, while they watch
 		local story = getStory(player)
 		if not scene.Playable or scene.Deck then
 			holdStill(player, current)
@@ -258,12 +280,12 @@ local function play(request: Request)
 		if sea and sea:IsA("Model") then
 			sea:AddPersistentPlayer(player) -- all of it is there before they are
 		end
-		loadPlaces(player, request.Id)
+		loadPlaces(player, request.Id, current.Token)
 		playRemote:FireClient(player, request.Id, giant, current.Token, story ~= nil and not story.EverSeen[request.Id])
 	end
 
 	local _, seconds = StoryConfig.GetTimings(request.Id, giant)
-	local deadline = os.clock() + (if scene.Playable then scene.Limit or seconds else seconds) + StoryConfig.Grace
+	local deadline = os.clock() + (if scene.Playable then scene.Limit or seconds else seconds) + StoryConfig.LoadMost + StoryConfig.Grace
 	-- (StoryTime: a scene that is held still in Studio, see CutscenePlayer.)
 	while next(current.Waiting) and (os.clock() < deadline or RunService:IsStudio() and workspace:GetAttribute("StoryTime") ~= nil) do
 		task.wait(0.1)
@@ -399,6 +421,11 @@ end
 -- Runs callback(sceneId) when a scene is over for everyone.
 function StoryService.OnSceneEnded(callback: (string) -> ())
 	table.insert(endedCallbacks, callback)
+end
+
+-- Runs callback(player, sceneId) when a scene is over for this player, watched or skipped (also one of the debug menu).
+function StoryService.OnSceneSeen(callback: (Player, string) -> ())
+	table.insert(seenCallbacks, callback)
 end
 
 -- A relic of the story: noted in the save, and the tool if the player has none.

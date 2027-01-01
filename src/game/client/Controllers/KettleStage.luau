@@ -18,6 +18,7 @@ local StoryConfig = require(ReplicatedStorage.Shared.Config.StoryConfig)
 local ViewConfig = require(ReplicatedStorage.Shared.Config.ViewConfig)
 local AtmosphereController = require(script.Parent.AtmosphereController)
 local ClearIceMesh = require(script.Parent.ClearIceMesh)
+local HeadMotion = require(script.Parent.HeadMotion)
 local HandRig = require(script.Parent.HandRig)
 local IceBreakController = require(script.Parent.IceBreakController)
 local SoundController = require(script.Parent.SoundController)
@@ -47,6 +48,7 @@ type Under = {
 }
 type Set = {
 	Folder: Folder,
+	Head: HeadMotion.HeadMotion,
 	Sample: Folder,
 	Cube: Ice,
 	Hits: number,
@@ -371,7 +373,7 @@ local function build(): Set
 		Lift = rootPart.Position.Y - (foot.Position.Y - foot.Size.Y / 2), Pose = {},
 		Wave = wave, Back = back, Spray = spray, SprayPart = sprayPart,
 		Smoke = smoke, Lamps = lights, Mist = mist, Spear = spear, Bolts = bolts,
-		Signs = signs, Shot = "", Clock = 0, Done = {}, Shake = 0, Storm = 0,
+		Signs = signs, Shot = "", Clock = 0, Done = {}, Shake = 0, Storm = 0, Head = HeadMotion.new(),
 	}
 end
 
@@ -626,6 +628,11 @@ end
 local GIANTS = BeastConfig.Beasts[1].Frozen.Position:Lerp(BeastConfig.Beasts[2].Frozen.Position, 0.5)
 local SKY_AT = Vector3.new(90, 400, 560) -- where the spear strikes
 
+-- Getting up is work: a first push of `first` (of the whole way), a moment to gather yourself, and the rest.
+local function pushes(x: number, first: number): number
+	return first * ease(x / 0.42) + (1 - first) * ease((x - 0.48) / 0.52)
+end
+
 local function look(from: Vector3, at: Vector3, roll: number?): CFrame
 	return CFrame.lookAt(from, at) * CFrame.Angles(0, 0, math.rad(roll or 0))
 end
@@ -733,7 +740,7 @@ local SHOTS: { [string]: Shot } = {
 		end)
 		-- Slumped against the rail: two blinks at the sky. Your head comes up, she is straight across; you stand, and it is you.
 		local open = math.clamp(math.max(ease(into / 0.6) * 0.6 * (1 - ease((into - 0.7) / 0.3)), ease((into - 1.5) / 0.9)), 0, 1)
-		local rise, stand = ease((into - 2.2) / 2.4), ease((into - lasts + 2.4) / 2.3)
+		local rise, stand = pushes((into - 2.2) / 2.5, 0.35), pushes((into - lasts + 2.6) / 2.4, 0.4)
 		local seat = ship * KettleConfig.Seat
 		local hers = ship * (WALK[1] + Vector3.new(0, 4.6, 0))
 		local ahead = CFrame.lookAt(seat, hers).Rotation
@@ -741,7 +748,7 @@ local SHOTS: { [string]: Shot } = {
 		local at = low_:Lerp(up, rise) * CFrame.Angles(math.sin(rise * math.pi) * -0.06, 0, 0)
 		local eyes = eyesOf(hers)
 		if eyes then
-			at = at:Lerp(CFrame.lookAt(eyes, hers), stand) * CFrame.Angles(math.sin(stand * math.pi) * -0.08, 0, 0)
+			at = at:Lerp(CFrame.lookAt(eyes, hers), stand) * CFrame.new(0.18 * math.sin(stand * math.pi), 0, 0) * CFrame.Angles(math.sin(stand * math.pi) * -0.11, 0, math.sin(stand * math.pi) * -0.05)
 		end
 		return at, ViewConfig.FieldOfView, 1 - open, BLACK -- the lens you keep: a change of it would feel like a push
 	end,
@@ -1168,6 +1175,23 @@ function KettleStage.Open()
 	task.spawn(buildMesh, new.Cube)
 end
 
+-- What CutscenePlayer loads, and looks at behind the black, before the scene: the deck and the sea all round.
+function KettleStage.Warm(): ({ Instance }, { CFrame })
+	local now = set :: Set
+	now.Folder.Parent = workspace
+	local eyes = ship * KettleConfig.Seat
+	local views = {}
+	for _, way in { Vector3.new(-1, -0.1, 0), Vector3.new(0, 0, -1), Vector3.new(-0.3, 0.15, 1), Vector3.new(1, 0, -0.3) } do
+		table.insert(views, CFrame.lookAlong(eyes, way))
+	end
+	local things: { Instance } = { now.Folder }
+	local sea = workspace:FindFirstChild(KettleConfig.Place)
+	if sea then
+		table.insert(things, sea)
+	end
+	return things, views
+end
+
 -- Melting: you have begun with the ice. Melted: it is gone.
 function KettleStage.IsReady(what: string): boolean
 	local now = set
@@ -1208,6 +1232,7 @@ function KettleStage.Step(shot: string, into: number, lasts: number, dt: number,
 	local t, hard = now.Clock, if still then 0 else math.max(now.Shake, rough * (0.75 + 0.35 * math.noise(now.Clock * 0.9, 12)))
 	local swell = if still then 0 else math.sin(t / KettleConfig.Swell.RollSeconds * math.pi * 2) * math.rad(KettleConfig.Swell.Roll) * (1 + 2 * rough)
 	if free then
+		now.Head:Reset()
 		-- The player has the camera: it rolls with the sea, and trembles when it gets rough.
 		return { CFrame = CFrame.Angles(math.noise(t * 9, 2) * 0.03 * hard, math.noise(t * 8, 6) * 0.024 * hard, swell + math.noise(t * 7, 4) * 0.026 * hard), Lens = 0, Cover = cover, CoverColor = color }
 	end
@@ -1221,6 +1246,9 @@ function KettleStage.Step(shot: string, into: number, lasts: number, dt: number,
 	-- It calms down before the camera is yours (Wake), so nothing stops dead.
 	local calm = if shot == "Wake" then 1 - ease((into - lasts + 2) / 1.9) else 1
 	local sway = CFrame.Angles(0, 0, if OUTSIDE[shot] then 0 else swell) * CFrame.Angles(math.noise(t * 0.4, 1) * 0.012 * calm + math.noise(t * 9, 2) * 0.018 * hard, math.noise(t * 0.35, 5) * 0.014 * calm + math.noise(t * 8, 6) * 0.018 * hard, math.noise(t * 0.3, 9) * 0.006 * calm + math.noise(t * 7, 4) * 0.012 * hard)
+	if shot ~= "Under" and shot ~= "Strike" and picture then
+		at = now.Head:Step(at, dt, calm) -- thrown about, it has no will of its own
+	end
 	if shot == "Hit" then
 		holdHand(now, at * sway, into - lasts + KettleConfig.Shield.Before)
 	end

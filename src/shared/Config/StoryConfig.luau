@@ -39,6 +39,7 @@ export type Shot = {
 	Free: boolean?, -- the player looks, walks and melts themself; without it the scene has the camera
 	Wait: string?, -- the scene goes on only when its Stage says this has happened (IsReady) ...
 	WaitMost: number?, -- ... or after this many seconds more
+	Ask: string?, -- a button with these words: the scene goes on when it is pressed (or the mouse, or A), or after WaitMost
 	Only: Giant?,
 }
 -- What starts a scene. It plays once per expedition.
@@ -68,6 +69,7 @@ export type Scene = {
 	Place: string?, -- "Lobby": not for the Game place
 	Radio: boolean?, -- Juno is on the radio
 	Stage: string?, -- a set of its own moves the camera, not the markers (CutscenePlayer.Stages)
+	Follow: boolean?, -- the next scene comes straight after it: the screen stays black for it (FollowSeconds)
 	Load: { Vector3 }?, -- places to load before the camera is there
 	SkipAfter: number?, -- seconds before it can be skipped the first time
 	Relic: string?, -- the tool everyone in the scene gets
@@ -92,6 +94,13 @@ StoryConfig.DriftMost = 4 -- ... unless it is further than this
 StoryConfig.DriftLeast = 0.03 -- (a smaller step than this can't be seen)
 StoryConfig.FirstSteps = 0.7 -- and the time from standing to full speed, for a player who already holds a key
 StoryConfig.FadeSeconds = 0.4 -- to black and back, before and after a scene
+StoryConfig.FollowSeconds = 1.6 -- the longest that black lasts between two scenes
+-- While a scene plays, what comes after it is loaded (LoadAheadConfig has the rule), so a scene finds its things ready and starts at
+-- once. Only if something is still missing it stays black for a moment (CutscenePlayer, stepLoading).
+StoryConfig.LoadLeast = 0.25 -- seconds to look at the scene's views once, behind the black
+StoryConfig.LoadMost = 5 -- the longest it waits: then it starts with what there is
+StoryConfig.LoadHint = 2.5 -- after this long the player is told that it loads
+StoryConfig.LoadFrames = 3 -- how long it looks at each view
 StoryConfig.HoldSeconds = 0.8 -- how long the skip button is held
 StoryConfig.CardSeconds = 5 -- an item card stays at most this long
 StoryConfig.Lens = 60 -- degrees, for a marker without its own
@@ -145,8 +154,8 @@ StoryConfig.Scenes = {
 	-- about the deck with the first melt, fog, the wave. The Kettle lies far out at sea (Workspace.KettleSea); KettleStage does the rest.
 	-- Juno never turns to you. Pip comes out of the ice later (phase S0d).
 	C1 = {
-		Id = "C1", Title = "The Kettle", Ready = true, Trigger = { Kind = "Join" }, Length = 103, SkipAfter = 5, Stage = "Kettle",
-		Playable = true, Limit = 220, Deck = KettleConfig.GetSpots(), Load = { Vector3.new(0, 20, 130), KettleConfig.Heart },
+		Id = "C1", Title = "The Kettle", Ready = true, Trigger = { Kind = "Join" }, Length = 103, SkipAfter = 5, Stage = "Kettle", Follow = true,
+		Playable = true, Limit = 220, Deck = KettleConfig.GetSpots(), Load = { KettleConfig.Heart },
 		Shots = {
 			{ Id = "Heart", Seconds = 2.4, Note = "Filler. Black. A heartbeat." },
 			{ Id = "Giants", Seconds = 3.6, Note = "Filler. The two giants under a violet sky." },
@@ -188,23 +197,25 @@ StoryConfig.Scenes = {
 		},
 	},
 	C2 = {
-		Id = "C2", Title = "Washed Ashore", Ready = false, Trigger = { Kind = "After", Scene = "C1" }, Length = 40, Radio = true,
+		Id = "C2", Title = "Washed Ashore", Ready = true, Trigger = { Kind = "After", Scene = "C1" }, Length = 72, Radio = true, Stage = "Ashore",
+		Load = { Vector3.new(0, 20, 130) },
 		Shots = {
-			{ Note = "Silence, wind. You wake on cold sand; Pip pecks your nose." },
-			{ Note = "Half buried beside you: the ship's radio.", Screen = "Pick up the radio.", Lines = {
-				{ Who = "Juno", Tone = "ragged", Text = "...anyone. This is Juno Hale of the Kettle. Is anyone receiving? Recruit?", Beat = true },
-				{ Who = "Juno", Text = "...Please." },
+			{ Id = "Wake", Seconds = 9.2, Note = "Black. Wind, water. Your eyes open on the sky: you lie on your back. Pip hops on your chest and pecks you awake, face to face. You hold up a hand, he jumps back. Something crackles." },
+			{ Id = "Call", Seconds = 13.8, Note = "You look to your side: the ship's radio. You reach for it, too far. While you still stretch, Pip runs round your head to it; you see him behind it, let your arm sink, and he pushes it to you.", Lines = {
+				{ Who = "Juno", Tone = "ragged", Text = "...anyone. This is Juno Hale of the Kettle. Is anyone receiving? Recruit?", Beat = true, At = 0.5 },
+				{ Who = "Juno", Text = "...Please.", At = 6.9 },
 			} },
-			{ Note = "You with the radio.", Lines = {
+			{ Id = "Grab", Seconds = 0.5, Ask = "Pick up the radio", WaitMost = 6, Note = "It waits for you, and so does Pip." },
+			{ Id = "Take", Seconds = 3.4, Note = "You take it and roll on your back again." },
+			{ Id = "Rise", Note = "You answer on your back. While she talks you slowly sit up and get to your feet; the sea comes into sight.", Lines = {
 				{ Who = "Juno", Text = "Oh, you're alive. Oh, thank goodness.", Beat = true },
-				{ Who = "Juno", Text = "I washed up somewhere... else. Rocks, snow, no Kettle. I think I'm on the other side of the bay. Maybe the other side of everything." },
-				{ Who = "Juno", Text = "I'm fine. I've got a flare gun, a blanket and one emergency biscuit. I'll find my way to you. Don't wait for me." },
+				{ Who = "Juno", Text = "I washed up somewhere... else. Rocks, snow, no Kettle. I think I'm on the other side of the bay. Maybe the other side of everything.", Lasts = 3.4 },
+				{ Who = "Juno", Text = "I'm fine. I've got a flare gun, a blanket and one emergency biscuit. I'll find my way to you. Don't wait for me.", Lasts = 3.5 },
+				{ Who = "Juno", Text = "Okay, recruit. New plan. You melt your way to whatever did that, and I'll walk until I find you. I'll ration the biscuit.", Lasts = 3.6 },
 			} },
-			{ Note = "You turn: the wave, frozen over the beach, two giants inside mid-roar. The glacier's glow pulses once." },
-			{ Note = "For one second the sky flickers violet, like an eye.", Lines = {
-				{ Who = "Juno", Text = "Okay, recruit. New plan. You melt your way to whatever did that, and I'll walk until I find you. I'll ration the biscuit." },
-			} },
-			{ Note = "Title card.", Screen = "MELT THE ANTARCTIC" },
+			{ Id = "Turn", Seconds = 5.8, Note = "You turn round: two giants in the ice, mid-roar, towering over the beach. Far behind them the glacier's glow pulses once. Pip runs ahead. (The violet flicker of the sky is out for now.)" },
+			{ Id = "Title", Seconds = 5.4, Note = "Title card, over the giants. Nothing gets dark: Pip waits by the giants, and the game begins from this picture.", Screen = "MELT THE ANTARCTIC" },
+			{ Id = "Go", Seconds = 0.5, Free = true, Note = "The camera is yours, without a cut." },
 		},
 	},
 	C3 = {
@@ -676,7 +687,7 @@ end
 function StoryConfig.GetLineSeconds(line: Line): number
 	local seconds = if line.Beat then StoryConfig.BeatSeconds else 0
 	for _, piece in StoryConfig.Split(line.Text) do
-		seconds += StoryConfig.GetPieceSeconds(piece)
+		seconds += math.min(StoryConfig.GetPieceSeconds(piece), line.Lasts or math.huge)
 	end
 	return seconds
 end

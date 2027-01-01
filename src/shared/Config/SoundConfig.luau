@@ -90,6 +90,15 @@ SoundConfig.Sfx = {
 	WaveHit = { Clips = { { Id = 9120607089, From = 0.36 } }, Volume = 1.3, PitchMin = 0.7, PitchMax = 0.7, MinInterval = 1 },
 	Underwater = { Clips = { { Id = 9112889917, From = 1 } }, Volume = 0.7, PitchMin = 0.9, PitchMax = 0.9, MinInterval = 1, Loop = true }, -- under the sea
 	UnderBurst = { Clips = { { Id = 9125558770 } }, Volume = 0.8, PitchMin = 0.6, PitchMax = 0.75, MinInterval = 0.5 }, -- you thrash about in it
+	-- Washed ashore
+	ShoreSwell = { Clips = { { Id = 9126201576, From = 0.5, To = 9 } }, Volume = 0.55, PitchMin = 0.95, PitchMax = 0.95, MinInterval = 1, Loop = true },
+	ShoreWind = { Clips = { { Id = 4175285709 } }, Volume = 0.3, PitchMin = 0.85, PitchMax = 0.85, MinInterval = 1, Loop = true },
+	RadioStatic = { Clips = { { Id = 9113733528, From = 1.5, To = 5 } }, Volume = 0.3, PitchMin = 1.15, PitchMax = 1.15, MinInterval = 1, Loop = true },
+	RadioGrip = { Clips = { { Id = 9120388507, To = 0.5 } }, Volume = 0.4, PitchMin = 0.8, PitchMax = 0.9, MinInterval = 0.5 }, -- you take it out of the snow
+	PipChirp = { Clips = { { Id = 9117236949, To = 0.9 } }, Volume = 0.55, PitchMin = 0.72, PitchMax = 0.82, MinInterval = 0.4 }, -- Pip
+	PipPeck = { Clips = { { Id = 9120388507, To = 0.14 } }, Volume = 0.45, PitchMin = 1.5, PitchMax = 1.7, MinInterval = 0.1 },
+	PipStep = { Clips = { { Id = 9119316609, To = 0.3 } }, Volume = 0.12, PitchMin = 1.8, PitchMax = 2.1, MinInterval = 0.1 }, -- small feet in the snow
+	PipPush = { Clips = { { Id = 9119316609, To = 0.7 } }, Volume = 0.35, PitchMin = 1.1, PitchMax = 1.25, MinInterval = 0.3 }, -- the radio slides
 	MammothRoar = { Clips = { { Id = 9114300941 } }, Volume = 1.6, PitchMin = 0.62, PitchMax = 0.68, MinInterval = 1 }, -- the giants of Zone 1
 	BearRoar = { Clips = { { Id = 9116302511 }, { Id = 9125629454 } }, Volume = 1.6, PitchMin = 0.6, PitchMax = 0.66, MinInterval = 1 },
 	GiantStep = { Clips = BIG_CRASHES, Volume = 0.5, PitchMin = 0.55, PitchMax = 0.65, MinInterval = 0.14, Range = 240 },

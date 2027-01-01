@@ -4,12 +4,16 @@
 -- that type out with a blip for each word, item cards and text on the screen. Holding the skip button ends it for this player only.
 -- Everything follows one clock, so a slow frame never puts words and pictures out of step.
 -- In Studio a shot that has no marker yet shows its note, so a scene can be read before it is built.
--- Input Action System: ReplicatedStorage.Inputs.StoryContext, action Skip (E, B on a gamepad, or the button).
--- A scene with a Stage (C1) brings its own set and light and moves the camera itself: see Stages, and KettleStage.
+-- Input Action System: ReplicatedStorage.Inputs.StoryContext, action Skip (E, B on a gamepad, or the button);
+-- StoryAskContext, action Answer (left mouse button, A, or the button), only while a shot asks for something (Shot.Ask).
+-- A scene with a Stage (C1, C2) brings its own set and light and moves the camera itself: see Stages, KettleStage and AshoreStage.
+-- A scene is also time to load what comes next: LoadAheadService does that (the rule is in LoadAheadConfig). So a scene's own things
+-- are there when it begins. In the black before it the camera looks at its views once, and it waits only for what is still missing
+-- (stepLoading). A Stage names its things and views in Warm.
 -- In Studio the workspace attribute StoryTime (seconds) holds a scene at that moment, to look at a picture.
 -- Not in here: a scene you walk about in (Playable: C0, C12). Until those are built they play like any other.
 
-local GuiService = game:GetService("GuiService")
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +26,8 @@ local UiStyleConfig = require(ReplicatedStorage.Shared.Config.UiStyleConfig)
 local CameraController = require(script.Parent.CameraController)
 local SoundController = require(script.Parent.SoundController)
 local ToolPicture = require(script.Parent.ToolPicture)
+local AshoreStage = require(script.Parent.AshoreStage)
+local HeadMotion = require(script.Parent.HeadMotion)
 local KettleStage = require(script.Parent.KettleStage)
 
 local CutscenePlayer = {}
@@ -32,9 +38,10 @@ export type Stage = {
 	Open: () -> (), -- builds the set, out of sight
 	Step: (shot: string, into: number, lasts: number, dt: number, speaker: string?) -> View,
 	Close: () -> (),
+	Warm: (() -> ({ Instance }, { CFrame }))?, -- what to load, and the views to look at behind the black; after Open
 	IsReady: ((what: string) -> boolean)?, -- for Shot.Wait
 }
-local Stages: { [string]: Stage } = { Kettle = KettleStage }
+local Stages: { [string]: Stage } = { Kettle = KettleStage, Ashore = AshoreStage }
 
 local BIND = "StoryCutscene"
 local WHITE = Color3.new(1, 1, 1)
@@ -65,18 +72,24 @@ type Playing = {
 	HoldUntil: number,
 	Loose: boolean, -- the server has let go of the player, out of sight (Shot.Loosen)
 	Drift: Vector3?, -- studs from the player's eyes to where the scene had them: fades away while they have the camera
-	Waited: number, -- seconds this shot waits already (Shot.Wait)
+	Waited: number, -- seconds this shot waits already (Shot.Wait, Shot.Ask)
+	Answered: boolean, -- Shot.Ask
+	Loading: { Since: number, Views: { CFrame }, Frame: number, Left: number }?,
+	Ready: boolean, -- loaded: the clock runs
+	Head: HeadMotion.HeadMotion, -- for scenes of markers; a Stage has its own
 }
 
 local player = Players.LocalPlayer
 local playing: Playing? = nil
 local holding = false
 local held = 0 -- seconds the skip button is down
+local followed = false -- the screen is black for a scene that follows (Scene.Follow)
 
 local doneRemote: RemoteEvent
 local stepRemote: RemoteEvent
 local finish: (taken: boolean?) -> ()
 local context: InputContext
+local askContext: InputContext
 local screen: ScreenGui
 local barScreen: ScreenGui
 local curtain: ScreenGui? = nil
@@ -93,9 +106,12 @@ local cardScale: UIScale
 local cardPicture: ViewportFrame
 local cardTitle: TextLabel
 local cardText: TextLabel
+local loads: TextLabel
 local skip: TextButton
 local skipFill: Frame
 local skipLabel: TextLabel
+local ask: TextButton
+local askLabel: TextLabel
 
 local function ease(x: number): number
 	local way = math.clamp(x, 0, 1)
@@ -165,6 +181,14 @@ local function buildScreen()
 	dark.BackgroundColor3 = Color3.new(0, 0, 0)
 	dark.BorderSizePixel = 0
 	dark.Parent = barScreen
+	loads = newLabel("Loads", barScreen)
+	loads.Text = "Loading..."
+	loads.TextSize = 20
+	loads.TextStrokeTransparency = 1
+	loads.AnchorPoint = Vector2.new(0.5, 1)
+	loads.Position = UDim2.fromScale(0.5, 0.94)
+	loads.ZIndex = dark.ZIndex + 1
+	loads.Visible = false
 
 	-- A dark strip that fades out to its sides, so words can be read on snow.
 	subtitle = Instance.new("Frame")
@@ -198,7 +222,6 @@ local function buildScreen()
 	title.AnchorPoint = Vector2.new(0.5, 0.5)
 	title.Position = UDim2.fromScale(0.5, 0.42)
 	title.Size = UDim2.fromScale(0.86, 0)
-	title.TextStrokeTransparency = 1
 	titleScale = Instance.new("UIScale")
 	titleScale.Parent = title
 
@@ -266,6 +289,24 @@ local function buildScreen()
 	skipLabel.Size = UDim2.fromScale(1, 1)
 	skipLabel.TextSize = 18
 	skipLabel.ZIndex = 2
+
+	ask = Instance.new("TextButton")
+	ask.Name = "Ask"
+	ask.AnchorPoint = Vector2.new(0.5, 1)
+	ask.BackgroundColor3 = UiStyleConfig.Navy
+	ask.BackgroundTransparency = 0.1
+	ask.Text = ""
+	ask.Visible = false
+	ask.Parent = screen
+	round(ask, UDim.new(0, UiStyleConfig.ButtonCorner))
+	local rim = Instance.new("UIStroke")
+	rim.Thickness = UiStyleConfig.ButtonStroke
+	rim.Color = UiStyleConfig.GoldBottom
+	rim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	rim.Parent = ask
+	askLabel = newLabel("Label", ask)
+	askLabel.AutomaticSize = Enum.AutomaticSize.None
+	askLabel.Size = UDim2.fromScale(1, 1)
 end
 
 -- Sizes for this display: a phone lying down, one standing up, or a monitor.
@@ -287,6 +328,9 @@ local function layout()
 	subtitle.Position = UDim2.new(0.5, 0, 1, -bar - 8)
 	skip.Position = UDim2.new(1, -14, 0, bar + 8)
 	note.Position = UDim2.new(0.5, 0, 0, bar + 6)
+	askLabel.TextSize = text
+	ask.Size = UDim2.fromOffset(text * 12, math.max(text * 2.2, 48))
+	ask.Position = UDim2.new(0.5, 0, 1, -bar - 18)
 	for _, frame in bars do
 		frame.Size = UDim2.new(1, 0, 0, bar)
 	end
@@ -387,7 +431,7 @@ end
 
 local function showTake(now: Playing, index: number)
 	now.Take = index
-	now.Waited, now.Loose = 0, false
+	now.Waited, now.Loose, now.Answered = 0, false, false
 	if now.Takes[index].Shot.Board then
 		stepRemote:FireServer(now.Token, "Board")
 	end
@@ -399,6 +443,9 @@ local function showTake(now: Playing, index: number)
 	title.Visible = shot.Screen ~= nil
 	titleScale.Scale = if shot.Free then 0.5 else 1 -- a hint while you play, above the crosshair
 	title.Position = UDim2.fromScale(0.5, if shot.Free then 0.2 else 0.42)
+	ask.Visible = shot.Ask ~= nil
+	askLabel.Text = shot.Ask or ""
+	askContext.Enabled = shot.Ask ~= nil
 	note.Visible = RunService:IsStudio() and take.Start == nil and now.Stage == nil
 	note.Text = `{StoryConfig.GetMarker(now.Scene.Id, index)}: {shot.Note}`
 	local item = shot.Card
@@ -455,7 +502,7 @@ local function lensOf(marker: BasePart): number
 	return if type(lens) == "number" then lens else StoryConfig.Lens
 end
 
-local function stepCamera(now: Playing, t: number)
+local function stepCamera(now: Playing, t: number, dt: number)
 	local take = now.Takes[now.Take]
 	local start = take.Start
 	local at, lens = now.Came.CFrame, now.Came.Lens
@@ -474,9 +521,7 @@ local function stepCamera(now: Playing, t: number)
 	end
 	now.Shown = { CFrame = at, Lens = lens }
 	local camera = workspace.CurrentCamera
-	-- Held by hand: never quite still.
-	local sway = if start and not GuiService.ReducedMotionEnabled then CFrame.Angles(math.noise(t * 0.4, 1) * 0.012, math.noise(t * 0.35, 5) * 0.014, math.noise(t * 0.3, 9) * 0.006) else CFrame.identity
-	camera.CFrame = at * sway
+	camera.CFrame = if start then now.Head:Step(at, dt) else at
 	camera.FieldOfView = lens
 end
 
@@ -517,8 +562,9 @@ function finish(taken: boolean?)
 	playing = nil
 	CameraController.SetHint(true)
 	holding, held = false, 0
-	context.Enabled = false
+	context.Enabled, askContext.Enabled = false, false
 	RunService:UnbindFromRenderStep(BIND)
+	loads.Visible = false
 	screen.Enabled = false
 	cardPicture:ClearAllChildren()
 	if now.Stage then
@@ -532,7 +578,9 @@ function finish(taken: boolean?)
 		end
 	end
 	ProximityPromptService.Enabled = now.Prompts
-	dark.BackgroundTransparency = if taken then 1 else 0
+	local deck = now.Scene.Deck
+	local soft = now.Free and deck == nil -- the player has the camera already: nothing to hide
+	dark.BackgroundTransparency = if taken or soft then 1 else 0
 	local function reveal()
 		TweenService:Create(dark, TweenInfo.new(StoryConfig.FadeSeconds), { BackgroundTransparency = 1 }):Play()
 		slideBars(false)
@@ -542,8 +590,8 @@ function finish(taken: boolean?)
 			end
 		end)
 	end
-	local deck = now.Scene.Deck
 	if deck then
+		followed = now.Scene.Follow == true and not taken
 		-- Black until the server has brought you back.
 		task.spawn(function()
 			local until_ = os.clock() + 4
@@ -558,13 +606,18 @@ function finish(taken: boolean?)
 				return
 			end
 			task.wait(0.5)
+			local follows = os.clock() + (if now.Scene.Follow then StoryConfig.FollowSeconds else 0)
+			while not playing and os.clock() < follows do
+				task.wait()
+			end
 			if not playing then
+				followed = false
 				workspace.CurrentCamera.CFrame = now.Before.Rotation + workspace.CurrentCamera.CFrame.Position
 				reveal()
 			end
 		end)
 	end
-	if not taken then
+	if not taken and not soft then
 		-- Out of the dark, back in the player's own eyes, looking where they looked.
 		workspace.CurrentCamera.CFrame = now.Before
 		CameraController.SetCutscene(false)
@@ -575,6 +628,46 @@ function finish(taken: boolean?)
 	end
 end
 
+-- Behind the black: loads what the scene needs and looks at its views, round and round. True when it may begin.
+local function stepLoading(now: Playing): boolean
+	local loading = now.Loading
+	if not loading then
+		local things: { Instance }, views: { CFrame } = {}, {}
+		if now.Stage and now.Stage.Warm then
+			local ok, first, second = pcall(now.Stage.Warm)
+			if ok then
+				things, views = first, second
+			else
+				warn(`CutscenePlayer: {now.Scene.Id} could not warm up: {first}`)
+			end
+		end
+		for _, take in now.Takes do
+			for _, marker in { take.Start, take.End } do
+				table.insert(views, (marker :: BasePart).CFrame)
+			end
+		end
+		local new = { Since = os.clock(), Views = views, Frame = 0, Left = 1 }
+		now.Loading = new
+		task.spawn(function()
+			pcall(ContentProvider.PreloadAsync, ContentProvider, things)
+			new.Left = 0
+		end)
+		return false
+	end
+	local past = os.clock() - loading.Since
+	loading.Frame += 1
+	local seen = #loading.Views == 0 or loading.Frame > #loading.Views * StoryConfig.LoadFrames
+	if #loading.Views > 0 then
+		local camera = workspace.CurrentCamera
+		camera.CFrame = loading.Views[loading.Frame // StoryConfig.LoadFrames % #loading.Views + 1]
+		camera.FieldOfView = StoryConfig.Lens
+	end
+	loads.Visible = past > StoryConfig.LoadHint
+	loads.TextTransparency = 0.45 + 0.3 * math.sin(past * 3)
+	local here = player:GetAttribute("StoryLoaded")
+	return past >= StoryConfig.LoadMost or (seen and loading.Left == 0 and here == now.Token and past >= StoryConfig.LoadLeast)
+end
+
 local function step(dt: number)
 	local now = playing
 	if not now then
@@ -582,6 +675,19 @@ local function step(dt: number)
 	end
 	local fade = StoryConfig.FadeSeconds
 	local t = os.clock() - now.Began - fade
+	if not now.Ready then
+		dark.BackgroundTransparency = math.clamp(-t / fade, 0, 1) -- the player's own view goes dark first
+		if t < 0 then
+			return
+		end
+		now.Ready = stepLoading(now)
+		now.Began = os.clock() - fade -- the scene's clock starts when it is loaded
+		if not now.Ready then
+			return
+		end
+		loads.Visible = false
+		t = 0
+	end
 	local frozen = if RunService:IsStudio() then workspace:GetAttribute("StoryTime") else nil
 	if type(frozen) == "number" then
 		t = frozen
@@ -589,19 +695,19 @@ local function step(dt: number)
 			now.Take, now.Word = 0, 0
 		end
 	end
-	if t < 0 then
-		dark.BackgroundTransparency = -t / fade -- the player's own view goes dark first
-		return
-	end
 	if t >= now.Length then
 		finish()
 		return
 	end
 	local current = now.Takes[now.Take]
-	local wait = if current then current.Shot.Wait else nil
+	local wait = if current then current.Shot.Wait or current.Shot.Ask else nil
 	if current and wait and t >= current.Until and type(frozen) ~= "number" then
 		local stage = now.Stage
-		if now.Waited < (current.Shot.WaitMost or 0) and stage and stage.IsReady and not stage.IsReady(wait) then
+		local ready = now.Answered
+		if not current.Shot.Ask then
+			ready = stage == nil or stage.IsReady == nil or stage.IsReady(wait)
+		end
+		if now.Waited < (current.Shot.WaitMost or 0) and not ready then
 			local late = t - current.Until + 0.001
 			now.Waited += late
 			now.Began += late -- the clock stands still
@@ -631,12 +737,13 @@ local function step(dt: number)
 		dark.BackgroundColor3 = if shown < 1 then Color3.new(0, 0, 0) else view.CoverColor
 		shown = math.min(shown, 1 - view.Cover)
 	else
-		stepCamera(now, t)
+		stepCamera(now, t, dt)
 	end
 	dark.BackgroundTransparency = shown
 	screen.Enabled = true
 	local into, left = t - take.From, if take.Shot.Wait then math.huge else take.Until - t
 	title.TextTransparency = 1 - math.clamp(math.min(into / 0.6, left / 0.5), 0, 1)
+	title.TextStrokeTransparency = 0.35 + 0.65 * title.TextTransparency
 	if card.Visible and into > StoryConfig.CardSeconds then
 		card.Visible = false
 	end
@@ -686,7 +793,8 @@ end
 
 local function play(sceneId: string, giant: StoryConfig.Giant, token: number, first: boolean)
 	finish(true) -- of a scene that is still on
-	local black = curtain ~= nil
+	local black = curtain ~= nil or followed
+	followed = false
 	if curtain then
 		curtain:Destroy()
 		curtain = nil
@@ -731,12 +839,16 @@ local function play(sceneId: string, giant: StoryConfig.Giant, token: number, fi
 		Waited = 0,
 		HoldUntil = 0,
 		Loose = false,
+		Answered = false,
+		Loading = nil,
+		Ready = false,
+		Head = HeadMotion.new(),
 	}
 	ProximityPromptService.Enabled = false
 	holding, held = false, 0
 	layout()
 	nameSkip()
-	subtitle.Visible, title.Visible, card.Visible, note.Visible, skip.Visible = false, false, false, false, false
+	subtitle.Visible, title.Visible, card.Visible, note.Visible, skip.Visible, ask.Visible = false, false, false, false, false, false
 	screen.Enabled = false
 	barScreen.Enabled = true
 	dark.BackgroundTransparency = if black then 0 else 1
@@ -774,6 +886,31 @@ local function buildInputs()
 	context.Parent = inputs
 	action.StateChanged:Connect(function(state: any)
 		holding = state == true
+	end)
+
+	askContext = Instance.new("InputContext")
+	askContext.Name = "StoryAskContext"
+	askContext.Priority = 3001
+	askContext.Enabled = false
+	local answer = Instance.new("InputAction")
+	answer.Name = "Answer"
+	answer.Type = Enum.InputActionType.Bool
+	for name, key in { Mouse = Enum.KeyCode.MouseLeftButton, Gamepad = Enum.KeyCode.ButtonA } do
+		local binding = Instance.new("InputBinding")
+		binding.Name = name
+		binding.KeyCode = key
+		binding.Parent = answer
+	end
+	local press = Instance.new("InputBinding")
+	press.Name = "Button"
+	press.UIButton = ask
+	press.Parent = answer
+	answer.Parent = askContext
+	askContext.Parent = inputs
+	answer.StateChanged:Connect(function(state: any)
+		if state == true and playing then
+			playing.Answered = true
+		end
 	end)
 end
 

@@ -207,14 +207,14 @@ Played once, alone, on a player’s very first join, in a small sealed stage ins
 
 ### C2 · “Washed Ashore” (about 40 s)
 
-1. *Silence. No waves. Only wind. You wake face-down on cold sand. Something pecks your nose: Pip.*
-2. *Half-buried beside you, a ship’s radio crackles.*
+1. *Silence. No waves. Only wind. You wake on your back, the sky above you. Pip hops on your chest and pecks your face. You hold up a hand, and he jumps back.*
+2. *To your side, out of reach, a ship’s radio crackles. While you still stretch for it, Pip runs round your head; you see him behind it, let your arm sink, and he pushes it to you.*
    - **JUNO** (on the radio, ragged): “...anyone. This is Juno Hale of the Kettle. Is anyone receiving? Recruit?” *Beat.* “...Please.”
-   - *On screen:* **Pick up the radio.**
+   - *On screen:* **Pick up the radio.** *You answer on your back, and slowly get up while she talks. Her last words come as you look at the sea.*
 3. **JUNO:** “Oh, you’re alive. Oh, thank goodness.” *Beat.* “I washed up somewhere... else. Rocks, snow, no Kettle. I think I’m on the other side of the bay. Maybe the other side of everything.”
    - **JUNO:** “I’m fine. I’ve got a flare gun, a blanket and one emergency biscuit. I’ll find my way to you. Don’t wait for me.”
 4. *You stand and turn around. The wave that capsized you froze solid as it broke on the shore: a wall of curling ice towering over the beach. Inside it, lit from behind like insects in amber, a mammoth and a polar bear face each other mid-roar. Beyond the cliff, the tips of ice towers. Far away, the glacier’s blue glow pulses once.*
-5. *For one second, the sky overhead flickers violet, like an eye opening and closing. Nobody comments.*
+5. *(Left out for now, by the owner: for one second, the sky overhead flickers violet, like an eye opening and closing. Nobody comments.) Juno’s next line is spoken before you turn.*
    - **JUNO:** “Okay, recruit. New plan. You melt your way to whatever did that, and I’ll walk until I find you. I’ll ration the biscuit.”
 6. *Title card:* **MELT THE ANTARCTIC**
 

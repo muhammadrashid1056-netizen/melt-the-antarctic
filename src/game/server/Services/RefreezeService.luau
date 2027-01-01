@@ -19,6 +19,7 @@ local StoryService = require(script.Parent.StoryService)
 local ToolService = require(script.Parent.ToolService)
 local ZoneAccessService = require(script.Parent.ZoneAccessService)
 local ZoneEventService = require(script.Parent.ZoneEventService)
+local LoadAheadService = require(script.Parent.LoadAheadService)
 local ZoneService = require(script.Parent.ZoneService)
 local Remotes = require(script.Parent.Parent.Remotes)
 
@@ -32,6 +33,8 @@ local function sendToSpawn(player: Player)
 	local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation")
 	if character and spawn then
 		character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+		LoadAheadService.Zone(player, 1)
+		LoadAheadService.Zone(player, 2)
 	end
 end
 

@@ -61,12 +61,16 @@ local CometController = require(Controllers:WaitForChild("CometController"))
 local ToolController = require(Controllers:WaitForChild("ToolController"))
 local FinaleController = require(Controllers:WaitForChild("FinaleController"))
 local CutscenePlayer = require(Controllers:WaitForChild("CutscenePlayer"))
+local LoadAheadController = require(Controllers:WaitForChild("LoadAheadController"))
+local PipController = require(Controllers:WaitForChild("PipController"))
 local FinaleMomentsController = require(Controllers:WaitForChild("FinaleMomentsController"))
 local MoveSpeedSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("MoveSpeedSimulation"))
 local PitClimbSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("PitClimbSimulation"))
 local GeyserSimulation = require(ReplicatedStorage.Shared:WaitForChild("Simulation"):WaitForChild("GeyserSimulation"))
 
 CutscenePlayer.LowerCurtain() -- black until we know whether the story opens with a scene
+
+LoadAheadController.Start() -- uses that time, and every scene after it
 
 -- Effects show everyone's melting and drops, so they start straight away.
 NotificationController.Start()
@@ -133,6 +137,7 @@ VipChat.Start()
 CreditsController.Start()
 DebugController.Start() -- Studio only
 DepositController.Start()
+PipController.Start() -- before the scenes: one of them hands Pip over
 CutscenePlayer.Start()
 
 print(`[{GameInfo.Name}] Game client started.`)

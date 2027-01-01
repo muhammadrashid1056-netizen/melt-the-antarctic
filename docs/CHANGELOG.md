@@ -6,6 +6,51 @@ Types: **Added** · **Changed** · **Fixed** · **Removed** · **Design** (plan 
 
 ---
 
+## 0.8.139 · 2027-01-01 · Milestone 8c: the camera moves like a person's head
+- **Changed:** in every cutscene the camera follows with some weight, goes a touch too far and settles, leans into turns, breathes, and is never quite still (`HeadMotion`, `HeadMotionConfig`). Exactly on the spot when it becomes the player's.
+- **Changed:** C1 and C2: you wake, sit up and stand in two pushes, leaning to the side you push from; your head turns to the giants before your body does; you look at the wreck for a while instead of sweeping past it.
+- **Fixed:** the view jerked within one frame at each of Pip's pecks.
+
+## 0.8.138 · 2027-01-01 · Milestone 8c: loading ahead, and the wreck far out
+- **Added:** whenever the player is busy anyway (joining, a cutscene, a zone's finale, a Refreeze), the game loads the next place: the zone they are in and the one after it.
+- **Changed:** cutscenes don't wait in black for two seconds any more; they start as soon as their things are there, which they normally are.
+- **Changed:** the broken Kettle lies about twice as far out, and in C2 you first see it as you get up with the radio.
+- **Fixed:** you could look through Pip's open mouth and out of his back.
+
+## 0.8.137 · 2027-01-01 · Milestone 8c: the wreck, and loading before every scene
+- **Added:** what is left of the Kettle off the shore of Zone 1: broken in two, both torn ends up, smoke from the funnel and the break, a faint glow inside, crates and a drum afloat. It replaces the sailing ship (14 parts instead of 252).
+- **Added:** every cutscene starts from black and only once it is loaded (`CutscenePlayer`, `StoryConfig.Load...`): places streamed in, things loaded, every view looked at behind the black; 2 to 7 seconds, "Loading..." after 2.5.
+- **Changed:** in C2 your hand moves Pip off your chest in one sweep; he braces, hops off, and your eyes follow him.
+- **Removed:** the hidden little picture of Pip that kept his colours loaded; the loading does that now.
+
+## 0.8.136 · 2027-01-01 · Milestone 8c: C2 timing, Pip's prompt
+- **Changed:** in C2 your raised hand sinks as soon as Pip has jumped back (1.4 s sooner), and you turn to the radio 1.5 s sooner and faster.
+- **Changed:** "Pick up" hangs over Pip's head instead of on him, and he is put down a little further ahead, clear of the weapon bar.
+
+## 0.8.135 · 2027-01-01 · Milestone 8c: Pip on your shoulder
+- **Added:** once you have seen C2, Pip is your companion (`PipService`, `PipController`, `PipConfig.Companion`). Pick him up (E) and he hops on your left shoulder. You don't see him there in first person; others do, and you in third person. The red button (P, D-pad down) puts him down before you, or calls him back. Saved as `Story.PipRides`.
+- **Changed:** Pip waits for you at the end of C2; he no longer runs off behind the rock.
+- **Changed:** the radio part of C2 is slower: you listen, turn your head a little, then all the way, reach out slowly and strain twice; taking the radio and rolling back is slower too.
+- **Changed:** Pip is matte instead of shiny, and the dark lines on his white parts are gone (new import).
+
+## 0.8.134 · 2027-01-01 · Milestone 8c: Pip alive
+- **Changed:** Pip has a skeleton (49 bones, `tools/pip/rig_pip.py`) and is animated by code (`PipRig`, `PipConfig`): beak and tongue, feet, flippers, head, tail and tuft. His eyes are flat drawings, one for each expression (`PipConfig.Faces`, 15 of them), with blush, tears, sweat and an anger mark; no eyelids.
+- **Changed:** in C2 he hops on your chest and pecks you face to face, runs to the radio while you still reach for it, and is livelier in every shot.
+- **Changed:** nothing gets dark at the end of C2: the title stands over the giants and the game goes on from that picture. Pip runs on and is taken away behind a rock, out of sight.
+- **Fixed:** your arm no longer goes into the snow as you reach for the radio and take it.
+
+## 0.8.133 · 2027-01-01 · Milestone 8c: Washed Ashore, the owner's order, and Pip
+- **Added:** Pip, a small penguin in a red scarf (free model "Cute Pinguin", see `CREDITS.md`; `ReplicatedStorage.KettleStage.Pip`). He pecks you awake, waddles round your head, pushes the radio to you, sits with you by the sea, and runs ahead to the giants. He is moved by code (`AshoreConfig.Pip`).
+- **Changed:** C2 begins on your back, looking at the sky. You shield yourself from Pip with a hand, hear the radio, look to your side and reach for it, too far; Pip pushes it over, and you answer on your back. While Juno talks you slowly sit up and stand; her last line, over the sea, ends before you turn to the giants.
+- **Removed:** the violet flicker of the sky, for now, and the grey light: C2 has the sky and light of Zone 1 from its first frame to its last.
+- **Fixed:** a line with `Lasts` also makes its shot shorter, so no gap is left after it (`StoryConfig.GetLineSeconds`).
+
+## 0.8.132 · 2027-01-01 · Milestone 8c: Washed Ashore (C2, first version)
+- **Added:** scene C2, straight after the opening, all first person (`AshoreStage`, `AshoreConfig`): you wake with your cheek in the snow, find the ship's radio half buried, pick it up, hear that Juno is alive, get to your feet, turn round to the two giants in the ice while the far glacier glows once, see the sky flicker violet, and get the title card. Dialogue as written in `STORY.md`.
+- **Added:** a shot can ask for something (`Ask` in `StoryConfig`): a button, also the left mouse button or A. After 6 seconds the scene goes on by itself.
+- **Added:** a scene can follow another without a break (`Follow`, `FollowSeconds`): the screen stays black between C1 and C2. A scene whose last shot is `Free` ends without a cut.
+- **Added:** sounds of the shore and the radio (`ShoreSwell`, `ShoreWind`, `RadioStatic`, `RadioGrip`, `VioletBreath`) and a free radio model (`CREDITS.md`).
+
 ## 0.8.131 · 2027-01-01 · Milestone 8c: the opening, eighth round of the owner's notes
 - **Removed:** the grey fade when the scene takes over from you in the fog. What it hid now happens by itself: your tool goes down first, the wave is on its way behind the fog already, Juno moves into her pose, and the camera goes round the crate with the ice.
 - **Changed:** two and a half seconds of black after the blow, then three glimpses under water, was four (`KettleConfig.Under`; the shot is 7.5 seconds).
